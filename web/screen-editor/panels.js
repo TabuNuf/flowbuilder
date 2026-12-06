@@ -1,6 +1,7 @@
 // The side panels of the screen editor: the screen list and the properties of the selection. Thin DOM over controller snapshots.
 import { layoutModel, renderLayout } from './layout-panel.js';
-import { propertiesModel, colourField, rgbToHex } from './props-model.js';
+import { propertiesModel } from './props-model.js';
+import { colourRow } from '../colour-field/index.js';
 import { createPanelFocus } from './panel-focus.js';
 
 function el(tag, className, text) {
@@ -50,16 +51,6 @@ export function createScreenList(host, { onPick }) {
   };
 }
 
-// A token's colour as a colour input takes it, read from the page.
-function tokenHex(token) {
-  const probe = el('span');
-  probe.style.color = `var(${token})`;
-  document.body.append(probe);
-  const hex = rgbToHex(getComputedStyle(probe).color);
-  probe.remove();
-  return hex;
-}
-
 const COLOURS = [
   { key: 'backgroundColor', name: 'Fill', rest: '--paper' },
   { key: 'borderColor', name: 'Line', rest: '--wire-stroke' },
@@ -70,23 +61,7 @@ const COLOURS = [
 // picker rests on the colour the component draws with. Several selected elements take one change together.
 function colourControls(props, onStyle) {
   const target = props.ids ?? props.id;
-  return COLOURS.map(({ key, name, rest }) => {
-    const f = colourField(props.colours?.[key] ?? null, tokenHex(rest));
-    const wrap = el('div', 'se-colour');
-    const input = el('input');
-    input.type = 'color';
-    input.dataset.field = `colour:${key}`;
-    if (f.shown) input.value = f.shown;
-    input.classList.toggle('is-default', f.isNone);
-    input.addEventListener('change', () => onStyle(target, { [key]: input.value }));
-    const none = el('button', 'se-none', 'None');
-    none.type = 'button';
-    none.dataset.field = `colour-none:${key}`;
-    none.disabled = f.isNone;
-    none.addEventListener('click', () => onStyle(target, { [key]: null }));
-    wrap.append(input, none);
-    return field(name, wrap);
-  });
+  return COLOURS.map(({ key, name, rest }) => field(name, colourRow({ stored: props.colours?.[key], rest, key, onPick: (value) => onStyle(target, { [key]: value }) })));
 }
 
 export function createProperties(host, { onSize, onLabel, onType, onItems, onStyle, onDelete, onLeads }) {

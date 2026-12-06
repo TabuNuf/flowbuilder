@@ -48,13 +48,18 @@ function drawNoteLines(g, lines, node, size) {
   });
 }
 
+// The colours an object carries as CSS custom properties, so hover and selection can still draw over them; '' when none is set.
+const colourVars = (vars) => Object.entries(vars).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('; ');
+
 // Selected as one of several, or alone.
 const isSelected = (snap, kind, id) => (snap.selectedIds ? snap.selectedIds.has(id) : snap.selection?.kind === kind && snap.selection.id === id);
 
 function drawNode(node, snap) {
   const selected = isSelected(snap, 'node', node.id);
   const alone = selected && (snap.count ?? 1) === 1;
-  const g = svgEl('g', { class: `node node-${node.type}${selected ? ' selected' : ''}${snap.draft?.target === node.id ? ' link-target' : ''}`, 'data-id': node.id });
+  const g = svgEl('g', { class: `node node-${node.type}${selected ? ' selected' : ''}${snap.draft?.target === node.id ? ' link-target' : ''}${node.line ? ' has-line' : ''}`, 'data-id': node.id });
+  const colours = colourVars({ '--node-fill': node.fill, '--node-line': node.line });
+  if (colours) g.setAttribute('style', colours);
   g.append(svgEl('title', {}, node.name), shape(node), ...screenBands(node));
   if (node.type === 'note') g.append(noteFold(node));
   if (selected) g.append(shape(node, 'outline', OUTLINE_GAP));
@@ -91,7 +96,9 @@ function drawNode(node, snap) {
 function drawArea(area, snap) {
   const selected = isSelected(snap, 'area', area.id);
   const alone = selected && (snap.count ?? 1) === 1;
-  const g = svgEl('g', { class: `area${selected ? ' selected' : ''}`, 'data-id': area.id });
+  const g = svgEl('g', { class: `area${selected ? ' selected' : ''}${area.line ? ' has-line' : ''}`, 'data-id': area.id });
+  const colours = colourVars({ '--area-fill': area.fill, '--area-line': area.line });
+  if (colours) g.setAttribute('style', colours);
   g.append(svgEl('rect', { class: 'area-body', x: area.x, y: area.y, width: area.w, height: area.h, rx: 10 }));
   g.append(svgEl('rect', { class: 'area-title', x: area.x, y: area.y, width: area.w, height: TITLE_H, rx: 10 }));
   g.append(svgEl('text', { class: 'area-name', x: area.x + 12, y: area.y + TITLE_H / 2 }, fitLabel(area.name, Math.max(4, Math.floor(area.w / 8)))));
@@ -114,8 +121,9 @@ function drawLink(link, snap, byId) {
   if (!from || !to) return null;
   const selected = snap.selection?.kind === 'link' && snap.selection.id === link.id;
   const curve = linkCurve(from, to, isCurved(link, snap.links), link);
-  const g = svgEl('g', { class: `link${link.note ? ' note-link' : ''}${selected ? ' selected' : ''}${link.weight === 'bold' ? ' bold' : ''}`, 'data-id': link.id });
-  const arrow = link.note ? null : `url(#${selected ? 'flow-arrow-selected' : 'flow-arrow'})`;
+  const g = svgEl('g', { class: `link${link.note ? ' note-link' : ''}${selected ? ' selected' : ''}${link.weight === 'bold' ? ' bold' : ''}${link.color ? ' coloured' : ''}`, 'data-id': link.id });
+  const arrow = link.note ? null : `url(#${selected ? 'flow-arrow-selected' : link.color ? markerId(link.color) : 'flow-arrow'})`;
+  if (link.color) g.setAttribute('style', `--link-line: ${link.color}`);
   const bent = link.points?.length ? polyline(from, to, link.points, link) : null;
   const attrs = { class: 'line', d: bent ? polyPath(bent) : curvePath(curve) };
   if (arrow) attrs['marker-end'] = arrow;
@@ -140,10 +148,22 @@ function drawLink(link, snap, byId) {
   return g;
 }
 
-function arrowMarker(id, cls) {
+// An arrowhead per link colour, added to the defs as links use it.
+const markerId = (hex) => `flow-arrow-${hex.slice(1)}`;
+
+function arrowMarker(id, cls, fill) {
   const marker = svgEl('marker', { id, markerWidth: 12, markerHeight: 12, refX: 11, refY: 6, orient: 'auto-start-reverse', markerUnits: 'userSpaceOnUse' });
-  marker.append(svgEl('path', { class: cls, d: 'M0 0 L12 6 L0 12 Z' }));
+  marker.append(svgEl('path', cls ? { class: cls, d: 'M0 0 L12 6 L0 12 Z' } : { fill, d: 'M0 0 L12 6 L0 12 Z' }));
   return marker;
+}
+
+// Adds the marker of any link colour not yet in the defs; `made` remembers them (a handful at most).
+function syncMarkers(defs, made, links) {
+  for (const link of links) {
+    if (!link.color || link.note || made.has(link.color)) continue;
+    made.add(link.color);
+    defs.append(arrowMarker(markerId(link.color), null, link.color));
+  }
 }
 
 const DOTS_ID = 'flow-dots';
@@ -161,6 +181,7 @@ export function createCanvas() {
   const defs = svgEl('defs');
   defs.append(arrowMarker('flow-arrow', 'arrow'), arrowMarker('flow-arrow-selected', 'arrow arrow-selected'));
   defs.append(dotPattern());
+  const made = new Set();
   const world = svgEl('g', { class: 'world' });
   // Inside the world group, so the dots pan and zoom with the flow.
   const paper = svgEl('rect', { class: 'paper', x: -PAPER, y: -PAPER, width: PAPER * 2, height: PAPER * 2, fill: `url(#${DOTS_ID})` });
@@ -171,6 +192,7 @@ export function createCanvas() {
       const { x, y, k } = snap.view;
       svg.setAttribute('class', snap.drawing ? 'flow-canvas drawing-area' : 'flow-canvas');
       world.setAttribute('transform', `translate(${x} ${y}) scale(${k})`);
+      syncMarkers(defs, made, snap.links);
       const byId = new Map(snap.nodes.map((n) => [n.id, n]));
       const layers = [
         paper,

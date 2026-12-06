@@ -5,6 +5,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+// The lowest page modules: every editor may import them, and they import no other page module.
+const SHARED = ['web/wireframe', 'web/viewport', 'web/colour-field'];
 const posix = (p) => p.split(path.sep).join('/');
 
 const IMPORT = /(?:\bimport\s*(?:[^'"()]*?\s*from\s*)?|\bexport\s*[^'"()]*?\s*from\s*|\bimport\s*\(\s*)(['"])([^'"]+)\1/g;
@@ -70,12 +72,12 @@ export function violationsIn(file, specs) {
     if (targetModule && targetModule !== moduleOf(file) && !/\/index\.js$/.test(target)) {
       bad('other modules are imported through their index.js only');
     }
-    // Page modules at the same level never import each other; only the lower-level wireframe and viewport modules are shared.
-    if (tier === 'web' && targetTier === 'web' && targetModule && moduleOf(file) && targetModule !== moduleOf(file) && targetModule !== 'web/wireframe' && targetModule !== 'web/viewport') {
-      bad('page modules do not import each other (only web/wireframe and web/viewport are shared)');
+    // Page modules at the same level never import each other; only the lower-level wireframe, viewport and colour-field modules are shared.
+    if (tier === 'web' && targetTier === 'web' && targetModule && moduleOf(file) && targetModule !== moduleOf(file) && !SHARED.includes(targetModule)) {
+      bad('page modules do not import each other (only web/wireframe, web/viewport and web/colour-field are shared)');
     }
-    if (tier === 'web' && ['web/wireframe', 'web/viewport'].includes(moduleOf(file)) && targetTier === 'web' && targetModule !== moduleOf(file)) {
-      bad('web/wireframe and web/viewport are the lowest page modules and import no other');
+    if (tier === 'web' && SHARED.includes(moduleOf(file)) && targetTier === 'web' && targetModule !== moduleOf(file)) {
+      bad('web/wireframe, web/viewport and web/colour-field are the lowest page modules and import no other');
     }
     if (tier === 'domain' && targetTier === 'domain' && targetModule !== moduleOf(file)) {
       // domain modules reference lower ones only: flow, screens, editor

@@ -3,6 +3,8 @@
 
 import { COMPONENTS, CLICKABLE_TYPES, STYLE_KEYS } from '/domain/screens/index.js';
 
+export { colourField, rgbToHex } from '../colour-field/index.js';
+
 // The colour keys every element shows in the panel, in order: fill, line, text.
 export const COLOUR_KEYS = Object.freeze(['backgroundColor', 'borderColor', 'color']);
 const coloursOf = (style) => Object.fromEntries(COLOUR_KEYS.map((k) => [k, style?.[k] ?? null]));
@@ -54,18 +56,4 @@ export function propertiesModel({ screenId, props }) {
   if (props.items) sections.push('items');
   sections.push('layout', 'colour', 'delete');
   return { mode: 'element', heading: props.typeName, sections };
-}
-
-// A colour field: what is stored (null for none), and what the picker shows, which is the resting colour (the paper for
-// a fill, the marker for a line or text) while none is set.
-export function colourField(stored, paperHex) {
-  return { value: stored ?? null, shown: stored ?? paperHex, isNone: stored == null };
-}
-
-// A computed colour as the browser reports it (functional notation, three channels) to the hex form a colour input takes;
-// null when it is not that shape.
-export function rgbToHex(text) {
-  const m = /^rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/.exec(String(text));
-  if (!m) return null;
-  return `#${[m[1], m[2], m[3]].map((n) => Math.min(255, Number(n)).toString(16).padStart(2, '0')).join('')}`;
 }

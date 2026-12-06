@@ -199,6 +199,7 @@ export class CanvasController {
   startLabel(id) { this.#edits.startLabel(id); }
   setLinkStyle(id, patch) { this.#edits.setLinkStyle(id, patch); }
   flipLink(id) { this.#edits.flipLink(id); }
+  setColour(kind, id, key, value) { this.#edits.setColour(kind, id, key, value); }
 
   removeSelection() {
     if (this.#sel.count) this.#removals.remove(this.#sel.items);

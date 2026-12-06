@@ -895,3 +895,24 @@ test('the Label field in Link settings commits one style change on a change and 
     assert.equal(input.value, 'old');
   } finally { globalThis.document = real; }
 });
+
+test('a colour change from the panel is one Editor command and one undo step, for a node, an area and a link', () => {
+  const { editor, controller } = setup();
+  const a = editor.addNode('screen', { x: 0, y: 0, name: 'A' }).id;
+  const act = editor.addNode('action', { x: 150, y: 0, name: 'Go' }).id;
+  const link = editor.addLink(a, act).id;
+  const area = editor.addArea({ x: -100, y: -100, w: 500, h: 300 }).id;
+  const before = editor.entries().length;
+  controller.setColour('node', a, 'fill', '#aabbcc');
+  controller.setColour('area', area, 'line', '#112233');
+  controller.setColour('link', link, 'line', '#ff0000');
+  const flow = () => editor.state().flow;
+  assert.equal(editor.entries().length, before + 3);
+  assert.equal(flow().nodes.find((n) => n.id === a).fill, '#aabbcc');
+  assert.equal(flow().areas.find((x) => x.id === area).line, '#112233');
+  assert.equal(flow().links.find((l) => l.id === link).color, '#ff0000');
+  controller.setColour('node', a, 'fill', null);
+  assert.equal(flow().nodes.find((n) => n.id === a).fill, undefined);
+  editor.undo();
+  assert.equal(flow().nodes.find((n) => n.id === a).fill, '#aabbcc');
+});

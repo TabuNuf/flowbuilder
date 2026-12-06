@@ -118,7 +118,7 @@ test('the canvas is marker on paper: darker hover, accent selection, system-font
   const css = (await readFile(new URL('../web/styles.css', import.meta.url), 'utf8')) + (await readFile(new URL('../web/flow-editor/flow-editor.css', import.meta.url), 'utf8'));
   const tokens = await readFile(new URL('../web/tokens.css', import.meta.url), 'utf8');
   assert.match(css, /@font-face \{[^}]*'Patrick Hand'[^}]*\/fonts\/PatrickHand-Regular\.ttf/);
-  assert.match(css, /\.node:hover \.shape \{ stroke: var\(--marker-strong\)/);
+  assert.match(css, /\.node:hover \.shape \{ stroke: var\(--node-line-hover, var\(--marker-strong\)\)/);
   assert.match(css, /\.link:hover \.line \{ stroke: var\(--marker-strong\)/);
   assert.match(css, /\.node\.selected \.shape \{ stroke: var\(--accent\)/);
   for (const sel of ['\\.node text', '\\.link-label', '\\.area \\.area-name']) {
@@ -231,7 +231,7 @@ test('the note colour is a token in light and dark', async () => {
   const tokens = await readFile(new URL('../web/tokens.css', import.meta.url), 'utf8');
   assert.equal(tokens.match(/\s--flow-note: var\(--yellow-/g)?.length, 3);
   const css = await readFile(new URL('../web/flow-editor/flow-editor.css', import.meta.url), 'utf8');
-  assert.match(css, /\.node-note \.shape \{ fill: var\(--flow-note\)/);
+  assert.match(css, /\.node-note \.shape \{ fill: var\(--node-fill, var\(--flow-note\)\)/);
 });
 
 test('a link label sits at the line middle on a paper patch in 13 px; a condition exit reads true until renamed', async () => {
@@ -250,5 +250,49 @@ test('a link label sits at the line middle on a paper patch in 13 px; a conditio
     assert.equal(Number(named.patch.attrs.x) + Number(named.patch.attrs.width) / 2, Number(named.text.attrs.x), 'the patch is centred on the words');
     canvas.draw({ ...snap(null), nodes, links: [{ id: 'l1', from: 'c1', to: 's1' }] });
     assert.equal(find(canvas.svg, (e) => e.className === 'link-label').length, 0);
+  });
+});
+
+test('the colour panel model offers Fill and Line for a node or area and Line for a link, resting on the default look', async () => {
+  const { colourModel, colourCommand } = await import('../web/flow-editor/colour-panel.js');
+  const flow = {
+    nodes: [{ id: 's1', type: 'screen', fill: '#aabbcc' }, { id: 'n2', type: 'note' }],
+    areas: [{ id: 'g1', line: '#112233' }],
+    links: [{ id: 'l1', color: '#ff0000' }, { id: 'l2' }],
+  };
+  assert.deepEqual(colourModel(flow, { kind: 'node', id: 's1' }), { kind: 'node', id: 's1', fields: [{ key: 'fill', name: 'Fill', stored: '#aabbcc', rest: '--paper' }, { key: 'line', name: 'Line', stored: null, rest: '--marker' }] });
+  assert.equal(colourModel(flow, { kind: 'node', id: 'n2' }).fields[0].rest, '--flow-note');
+  assert.equal(colourModel(flow, { kind: 'area', id: 'g1' }).fields[1].stored, '#112233');
+  assert.deepEqual(colourModel(flow, { kind: 'link', id: 'l1' }).fields, [{ key: 'line', name: 'Line', stored: '#ff0000', rest: '--marker' }]);
+  assert.equal(colourModel(flow, null), null);
+  assert.equal(colourModel(flow, { kind: 'node', id: 'gone' }), null);
+  assert.deepEqual(colourCommand('node', 's1', 'fill', '#000000'), ['setNodeColors', 's1', { fill: '#000000' }]);
+  assert.deepEqual(colourCommand('area', 'g1', 'line', null), ['setAreaColors', 'g1', { line: null }]);
+  assert.deepEqual(colourCommand('link', 'l1', 'line', '#00ff00'), ['setLinkStyle', 'l1', { color: '#00ff00' }]);
+});
+
+test('the drawing uses node, area and link colours as custom properties and gives a coloured link its own arrowhead', async () => {
+  await withDocument(async () => {
+    const { createCanvas } = await import('../web/flow-editor/render.js');
+    const canvas = createCanvas();
+    const s = snap(null);
+    s.nodes[0].fill = '#ffeeaa';
+    s.nodes[0].line = '#336699';
+    s.areas = [{ id: 'g1', name: 'Area', x: -50, y: -50, w: 100, h: 100, fill: '#eeffee' }];
+    s.nodes.push({ id: 's9', type: 'screen', name: 'Other', x: 0, y: 300 });
+    s.links = [{ id: 'l1', from: 's1', to: 's9', color: '#cc3300' }];
+    canvas.draw(s);
+    const byId = (id) => find(canvas.svg, (e) => e.attrs['data-id'] === id)[0];
+    assert.equal(byId('s1').attrs.style, '--node-fill: #ffeeaa; --node-line: #336699');
+    assert.match(byId('s1').className, /has-line/);
+    assert.equal(byId('a2').attrs.style, undefined);
+    assert.equal(byId('g1').attrs.style, '--area-fill: #eeffee');
+    const line = find(byId('l1'), (e) => e.className === 'line')[0];
+    assert.equal(byId('l1').attrs.style, '--link-line: #cc3300');
+    assert.equal(line.attrs['marker-end'], 'url(#flow-arrow-cc3300)');
+    const marker = find(canvas.svg, (e) => e.attrs.id === 'flow-arrow-cc3300');
+    assert.equal(marker.length, 1);
+    canvas.draw(s);
+    assert.equal(find(canvas.svg, (e) => e.attrs.id === 'flow-arrow-cc3300').length, 1, 'one marker per colour');
   });
 });

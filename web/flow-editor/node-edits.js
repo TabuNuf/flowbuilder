@@ -4,6 +4,7 @@ import { toWorld, toScreen } from './viewport.js';
 import { halfExtents, freeSpot } from './geometry.js';
 import { nextExit, linkLabel, linkMid } from './links.js';
 import { nextSets } from './properties.js';
+import { colourCommand } from './colour-panel.js';
 import { allowedTargets, FlowGraph } from '/domain/flow/index.js';
 
 const TYPES = ['screen', 'action', 'condition'];
@@ -127,6 +128,13 @@ export class NodeEdits {
   // One setting of a link, or a flip, as one history entry.
   setLinkStyle(id, patch) {
     this.#apply(this.#editor.setLinkStyle(id, patch));
+    this.#ui.changed();
+  }
+
+  // One Fill or Line colour (null for none) of a node, area or link as one history entry.
+  setColour(kind, id, key, value) {
+    const [method, ...args] = colourCommand(kind, id, key, value);
+    this.#apply(this.#editor[method](...args));
     this.#ui.changed();
   }
 
