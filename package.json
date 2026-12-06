@@ -8,6 +8,28 @@
     "start": "node bin/server.js",
     "test": "node --test \"test/**/*.test.js\"",
     "test:audit": "node --test \"test/**/*.audit.test.js\"",
-    "test:performance": "node --test \"test/**/*.perf.test.js\""
+    "test:performance": "node --test \"test/**/*.perf.test.js\"",
+    "app": "electron .",
+    "dist:mac": "electron-builder --mac dir"
+  },
+  "devDependencies": {
+    "electron": "45.6.1",
+    "electron-builder": "26.18.0"
+  },
+  "main": "electron/main.js",
+  "build": {
+    "appId": "local.flowbuilder",
+    "productName": "Flow Builder",
+    "files": [
+      "electron/",
+      "src/",
+      "web/",
+      "package.json"
+    ],
+    "mac": {
+      "identity": null,
+      "icon": "build/icon.png",
+      "category": "public.app-category.developer-tools"
+    }
   }
 }

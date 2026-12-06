@@ -29,6 +29,7 @@ Filled by the build tasks: one line per module, its job, its public surface, wha
 | Module | Job | Public surface | Given by the root |
 |---|---|---|---|
 | `src/server/` | Serves `web/` at `/` and the domain at `/domain/` on 127.0.0.1; refuses writes with a foreign Host or Origin | `createServer({webDir, domainDir, flowsDir})` returning `listen(port)` → `{url, close()}` | the three folders |
+| `electron/` | Desktop shell: single instance, one window on the server URL, closes the server on quit | `electron/main.js` (composition root, nothing imports it) | |
 | `src/root.js` | Server composition root | `start({port, flowsDir})` → `{url, close()}` | |
 
 ## Class diagram
@@ -46,6 +47,10 @@ classDiagram
         +url
         +close()
     }
+    class ElectronMain {
+        -openWindow(url)
+    }
+    ElectronMain --> Root : start(port 0)
     Root --> Server : creates
     Server --> Running : returns
 ```
