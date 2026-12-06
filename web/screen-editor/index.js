@@ -63,6 +63,7 @@ export function createScreenEditor({ selection, isTyping, isMod, isZoomWheel, no
 
       function draw() {
         const snap = controller.snapshot();
+        wrap.dataset.cursor = snap.cursor ?? '';
         list.update(snap);
         layers.update(snap);
         if (!snap.size) { props.update(snap); canvas.replaceChildren(); return; }
@@ -116,19 +117,21 @@ export function createScreenEditor({ selection, isTyping, isMod, isZoomWheel, no
       };
       const on = (target, type, fn) => { target.addEventListener(type, fn); return () => target.removeEventListener(type, fn); };
       const offs = [
-        on(canvas, 'pointerdown', (e) => {
-          if (e.button !== 0) return;
-          canvas.setPointerCapture(e.pointerId);
-          controller.pointerDown(point(e), e.timeStamp);
+        // The whole canvas area takes the press, so a pan starts beside the screen too; a plain press there does nothing.
+        on(wrap, 'pointerdown', (e) => {
+          if (e.button !== 0 && e.button !== 1) return;
+          if (e.button === 1) e.preventDefault(); // no autoscroll
+          wrap.setPointerCapture(e.pointerId);
+          controller.pointerDown(point(e), e.timeStamp, { button: e.button, page: { x: e.clientX, y: e.clientY }, beside: !canvas.contains(e.target) });
         }),
         on(canvas, 'contextmenu', (e) => {
           const id = e.target.closest?.('[data-id]')?.dataset.id;
           e.preventDefault();
           if (id && id !== 'root') openMenu(id, e);
         }),
-        on(canvas, 'pointermove', (e) => controller.pointerMove(point(e))),
-        on(canvas, 'pointerup', () => controller.pointerUp()),
-        on(canvas, 'pointercancel', () => controller.pointerUp()),
+        on(wrap, 'pointermove', (e) => controller.pointerMove(point(e), { x: e.clientX, y: e.clientY })),
+        on(wrap, 'pointerup', () => controller.pointerUp()),
+        on(wrap, 'pointercancel', () => controller.pointerUp()),
         on(canvas, 'dragover', (e) => {
           if (!e.dataTransfer?.types.includes(DRAG_TYPE)) return;
           e.preventDefault();
@@ -151,8 +154,11 @@ export function createScreenEditor({ selection, isTyping, isMod, isZoomWheel, no
           draw();
         }),
         on(window, 'resize', draw),
+        on(document, 'keyup', (e) => { if (e.key === ' ') controller.space(false); }),
+        on(window, 'blur', () => controller.space(false)),
         on(document, 'keydown', (e) => {
           if (isTyping(e)) return;
+          if (e.key === ' ') { e.preventDefault(); controller.space(true); return; }
           const zoom = isMod(e) && !e.altKey ? zoomKey(e.key) : null;
           if (zoom) { if (zoom === 'fit') controller.view.fit(); else controller.view.zoomCentre(zoom); draw(); e.preventDefault(); return; }
           const name = isMod(e) && !e.altKey ? { c: 'copy', v: 'paste', d: 'duplicate' }[e.key.toLowerCase()] : null;

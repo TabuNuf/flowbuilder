@@ -49,6 +49,9 @@ export class ScreenView {
   // Wheel or two-finger scroll: pan by the deltas.
   pan(dx, dy) { this.#view = panBy(this.view, -dx, -dy); }
 
+  // A pan drag (middle button or Space): the canvas follows the pointer by its page-pixel move.
+  drag(dx, dy) { this.#view = panBy(this.view, dx, dy); }
+
   // Zooms around (px, py), a page point in the canvas area.
   zoom(px, py, factor) { this.#view = zoomAt(this.view, this.#context().fit, px, py, factor); }
 

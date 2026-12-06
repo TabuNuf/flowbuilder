@@ -65,7 +65,7 @@ Source: recording `~/Documents/ScreenCaptures/Bandicam_20261206_190847.mp4` with
 
 ## Tasks
 
-- [ ] T-009.1 Split ScreenController before it grows (done when: web/screen-editor/controller.js is under 240 lines with no behaviour change; npm test passes)
+- [x] T-009.1 Split ScreenController before it grows (done when: web/screen-editor/controller.js is under 240 lines with no behaviour change; npm test passes)
 - [ ] T-009.2 Space and middle-drag pan in Screens (done when: a controller test shows a Space-held or middle-button drag panning the Screens view; npm test passes)
 - [ ] T-009.3 Shift-click multi-select in Screens (done when: tests show Shift-click toggling, a style set on two elements as one undo step, and delete, duplicate and arrows acting on all; npm test passes)
 - [ ] T-009.4 Tab stays in the Screens properties panel (done when: Tab and Shift-Tab step through the panel fields in reading order after a value commits (a DOM-free test of the focus rule, or a page check noted for Check in play); npm test passes)

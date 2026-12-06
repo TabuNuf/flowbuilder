@@ -1,6 +1,7 @@
 // The canvas press with no DOM: a press on a corner of the selection resizes it; otherwise it selects by tree level
 // (hits.js), a second press on the same element within DOUBLE_MS steps one level in, and dragging moves what is selected.
-// host: {root(), boxes(), scale(), selected(), select(ids), run(command), changed()}; points are in canvas units.
+// A pan press (middle button, or Space held) drags the view instead, by page pixels, and selects nothing.
+// host: {root(), boxes(), scale(), selected(), select(ids), run(command), pan(dx, dy), changed()}; points are in canvas units.
 import { hitHandle } from './geometry.js';
 import { pickAt, stepIn } from './hits.js';
 import { startGesture, previewTree } from './drag.js';
@@ -12,12 +13,13 @@ const DOUBLE_MS = 500; // two presses on one element this close in time are a do
 // Chromium sends no click or dblclick. The pointer counts presses itself, from their timestamps.
 export class CanvasPointer {
   #host;
-  #press = null; // { start, moved, id, gesture } while the pointer is down
+  #press = null; // { start, moved, id, gesture } while the pointer is down, or { pan, last } while it pans
   #lastPress = null; // { id, p, time } of the last plain press on an element, for the double press
 
   constructor(host) { this.#host = host; }
 
   get dragging() { return Boolean(this.#press?.moved); }
+  get panning() { return Boolean(this.#press?.pan); }
 
   // A selection made elsewhere (the layer tree, a command) is never the first half of a double press.
   forget() { this.#lastPress = null; }
@@ -35,8 +37,14 @@ export class CanvasPointer {
   }
 
   // `time` is the event's timestamp in ms; without it a press never counts toward a double press.
-  down(p, time) {
+  // With `pan`, `page` is the press in page pixels; the view follows it from then on.
+  down(p, time, { pan = false, page = null } = {}) {
     const h = this.#host;
+    if (pan) {
+      this.#press = { pan: true, last: page ?? { x: 0, y: 0 } };
+      h.changed();
+      return;
+    }
     const root = h.root();
     if (!root) return;
     const boxes = h.boxes();
@@ -68,9 +76,16 @@ export class CanvasPointer {
       && Math.hypot(p.x - last.p.x, p.y - last.p.y) * this.#host.scale() < THRESHOLD * 2;
   }
 
-  move(p) {
+  move(p, page = null) {
     const d = this.#press;
     if (!d) return;
+    if (d.pan) {
+      if (!page) return;
+      this.#host.pan(page.x - d.last.x, page.y - d.last.y);
+      d.last = page;
+      this.#host.changed();
+      return;
+    }
     const dx = p.x - d.start.x;
     const dy = p.y - d.start.y;
     if (!d.moved && Math.hypot(dx, dy) * this.#host.scale() < THRESHOLD) return;
@@ -83,7 +98,7 @@ export class CanvasPointer {
   up() {
     const d = this.#press;
     this.#press = null;
-    if (d?.moved) {
+    if (d?.moved && !d.pan) {
       this.#lastPress = null; // a drag is not the first half of a double press
       this.#host.run(d.gesture?.command());
     }

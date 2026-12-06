@@ -497,6 +497,35 @@ test('the open screen opens fitted, zooms and pans, and hits stay right after a 
   assert.equal(controller.scale, 0.5, 'and so does coming back');
 });
 
+test('a middle-button drag, or a left drag with Space held, pans the view by the page pixels and selects nothing', () => {
+  const { editor, controller, play, box } = setup();
+  const b = box(play().id);
+  const on = { x: b.x + 40, y: b.y + 20 };
+  const entries = editor.entries().length;
+  const start = controller.snapshot().zoom;
+  controller.pointerDown(on, 1000, { button: 1, page: { x: 100, y: 100 } });
+  assert.equal(controller.snapshot().cursor, 'grabbing');
+  controller.pointerMove(on, { x: 130, y: 80 });
+  controller.pointerMove(on, { x: 140, y: 90 });
+  controller.pointerUp();
+  assert.deepEqual([controller.snapshot().zoom.x, controller.snapshot().zoom.y], [start.x + 40, start.y - 10]);
+  assert.deepEqual(controller.selected, [], 'no selection change');
+  assert.equal(controller.snapshot().cursor, null);
+  controller.space(true);
+  assert.equal(controller.snapshot().cursor, 'grab');
+  controller.pointerDown(on, 2000, { button: 0, page: { x: 0, y: 0 } });
+  controller.pointerMove(on, { x: -20, y: 5 });
+  controller.pointerUp();
+  assert.deepEqual([controller.snapshot().zoom.x, controller.snapshot().zoom.y], [start.x + 20, start.y - 5]);
+  assert.deepEqual(controller.selected, []);
+  controller.space(false);
+  controller.pointerDown({ x: -50, y: -50 }, 3000, { button: 0, page: { x: 0, y: 0 }, beside: true });
+  controller.pointerUp();
+  click(controller, on);
+  assert.deepEqual(controller.selected, [play().id], 'Space released: a press selects again');
+  assert.equal(editor.entries().length, entries, 'no Editor command');
+});
+
 test('a wheel zooms with Cmd or ctrl held (a pinch arrives as ctrl), and pans otherwise', async () => {
   const { isZoomWheel } = await import('../web/shell/index.js');
   assert.equal(isZoomWheel({ metaKey: true, ctrlKey: false }, 'MacIntel'), true);

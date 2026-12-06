@@ -21,6 +21,7 @@ export class ScreenController {
   #boxes = {};
   #pointer;
   #drops;
+  #space = false; // Space held: a left press pans
   #view = new ScreenView(() => ({ screenId: this.screenId, size: this.screen?.size ?? null, area: areaOf(this.#getSize()), fit: this.screen ? fitScale(this.screen.size, this.#getSize()) : 1 }));
   selected = []; // the selected element's id, or empty; never the screen root
 
@@ -39,6 +40,7 @@ export class ScreenController {
       select: (ids) => { this.selected = ids; },
       parentId: () => this.selectedId,
       run: (command) => this.#run(command),
+      pan: (dx, dy) => this.#view.drag(dx, dy),
       apply: (result) => this.#apply(result),
       changed: () => this.#ui.changed(),
     };
@@ -93,6 +95,7 @@ export class ScreenController {
       root,
       selected: [...this.selected],
       dragging: this.#pointer.dragging,
+      cursor: this.#pointer.panning ? 'grabbing' : this.#space ? 'grab' : null,
       props: this.properties(),
       layout: this.layout(),
     };
@@ -136,10 +139,21 @@ export class ScreenController {
     this.#ui.changed();
   }
 
-  // The canvas press, move and release (pointer.js): select by level, double press, move and resize.
-  pointerDown(p, time) { this.#pointer.down(p, time); }
-  pointerMove(p) { this.#pointer.move(p); }
+  // The canvas press, move and release (pointer.js): select by level, double press, move and resize. A middle press, or
+  // a left one while Space is held, pans by `page`, the pointer in page pixels. A press `beside` the screen only pans.
+  pointerDown(p, time, { button = 0, page = null, beside = false } = {}) {
+    const pan = button === 1 || (button === 0 && this.#space);
+    if (pan || (button === 0 && !beside)) this.#pointer.down(p, time, { pan, page });
+  }
+  pointerMove(p, page = null) { this.#pointer.move(p, page); }
   pointerUp() { this.#pointer.up(); }
+
+  // Space pressed or released (never while typing; the page checks): the cursor shows a pan is ready.
+  space(held) {
+    if (this.#space === held) return;
+    this.#space = held;
+    this.#ui.changed();
+  }
 
   // Arrow keys nudge an absolute selection (Shift for 10) or move a relative one among its siblings; Delete removes it.
   // Returns true when the key was used.
