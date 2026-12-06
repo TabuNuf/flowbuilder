@@ -1,29 +1,27 @@
 // The flow canvas's behaviour with no DOM: pointer gestures, selection, linking and deleting. Naming and adding live in
-// node-edits.js, areas in area-gestures.js. The page feeds it pointer positions in canvas pixels; it changes the flow only
+// node-edits.js, areas in area-gestures.js, the drags it starts in node-gestures.js. The page feeds it pointer positions in canvas pixels; it changes the flow only
 // through the Editor, so every change is recorded, and shows a refusal's reason through ui.notify. Selecting a screen tells
 // `selection`, the screen the modes share. ui: {changed(), notify(text), edit(spec), menu(point, items, pick), drop(point, {items, reason}, pick)}.
 import { toWorld, zoomAt, fitView } from './viewport.js';
 import { wheelFactor, panBy } from '../viewport/index.js';
-import { hitNode, hitHandle, hitResize, dragSize, topLeft, snapDelta } from './geometry.js';
-import { hitLink, nextExit } from './links.js';
+import { hitNode, hitHandle, hitResize } from './geometry.js';
+import { hitLink } from './links.js';
 import { contextItems } from './actions.js';
 import { DoublePress } from './double-press.js';
 import { NodeEdits } from './node-edits.js';
 import { AreaGestures } from './area-gestures.js';
 import { SelectionSet } from './selection-set.js';
-import { boxRect, touched, groupMove } from './group.js';
 import { LinkGestures } from './link-gestures.js';
 import { buildSnapshot } from './snapshot.js';
 import { Removals } from './removal.js';
-
-const THRESHOLD = 3; // pixels a press must travel before it is a drag
+import { NodeGestures } from './node-gestures.js';
 
 export class CanvasController {
   #editor;
   #selection;
   #ui;
   #getSize;
-  #drag = null;
+  #gestures;
   #presses = new DoublePress(); // the double-click counter, shared with the areas
   #edits;
   #areas;
@@ -39,9 +37,11 @@ export class CanvasController {
     this.#getSize = getSize;
     this.view = view;
     const apply = (result) => this.#apply(result);
-    this.#edits = new NodeEdits({ editor, ui, view: () => this.view, getSize, apply, selectNode: (n) => this.#selectNode(n) });
+    const select = (item) => { this.selection = item; };
+    this.#edits = new NodeEdits({ editor, ui, view: () => this.view, getSize, apply, select, selectNode: (n) => this.#selectNode(n) });
     this.#areas = new AreaGestures({ editor, ui, view: () => this.view, select: (sel) => { this.selection = sel; }, apply, presses: this.#presses });
     this.#links = new LinkGestures({ editor, ui, view: () => this.view, apply, presses: this.#presses });
+    this.#gestures = new NodeGestures({ editor, view: () => this.view, setView: (v) => { this.view = v; }, sel: this.#sel, apply, edits: this.#edits, presses: this.#presses, select, syncShared: () => this.#syncShared() });
     this.#removals = new Removals({ editor, shared: selection, ui, apply, areas: this.#areas, clear: () => { this.selection = null; } });
     const shared = editor.state().flow.nodes.find((n) => n.id === selection.get());
     if (shared) this.selection = { kind: 'node', id: shared.id };
@@ -53,7 +53,7 @@ export class CanvasController {
 
   // What to draw: the flow with a drag shown where it would land.
   snapshot() {
-    return buildSnapshot({ flow: this.#editor.state().flow, drag: this.#drag, areas: this.#areas, links: this.#links, sel: this.#sel, selection: this.selection, view: this.view });
+    return buildSnapshot({ flow: this.#editor.state().flow, drag: this.#gestures.drag, areas: this.#areas, links: this.#links, sel: this.#sel, selection: this.selection, view: this.view });
   }
 
   fit() {
@@ -73,64 +73,49 @@ export class CanvasController {
   pointerDown(p, time, mods = {}) {
     const w = toWorld(this.view, p.x, p.y);
     const flow = this.#editor.state().flow;
-    if (mods.pan) {
-      this.#drag = { kind: 'pan', start: p, view: { ...this.view } };
-      this.#presses.clear();
-      this.#ui.changed();
-      return;
-    }
-    if (this.#areas.pressEarly(p, w, this.selection?.kind === 'area' ? this.selection.id : null)) {
-      this.#ui.changed();
-      return;
-    }
-    if (this.#links.pressEarly(p, w, this.selection?.kind === 'link' ? this.selection.id : null, time)) {
+    if (mods.pan) return this.#begin({ kind: 'pan', start: p, view: { ...this.view } });
+    // The area and link handles of the selection come before the nodes.
+    const sel = this.selection;
+    if (this.#areas.pressEarly(p, w, sel?.kind === 'area' ? sel.id : null) || this.#links.pressEarly(p, w, sel?.kind === 'link' ? sel.id : null, time)) {
       this.#ui.changed();
       return;
     }
     const top = hitNode(flow.nodes, w.x, w.y);
     const grip = hitHandle(flow.nodes, w.x, w.y, this.view.k);
     const picked = this.selection?.kind === 'node' ? flow.nodes.find((n) => n.id === this.selection.id) : null;
-    if (picked && hitResize(picked, w.x, w.y, this.view.k)) {
-      this.#drag = { kind: 'resize', id: picked.id, start: p, size: null, moved: false };
-      this.#presses.clear();
-      this.#ui.changed();
-      return;
-    }
+    if (picked && hitResize(picked, w.x, w.y, this.view.k)) return this.#begin({ kind: 'resize', id: picked.id, start: p, size: null, moved: false });
     // A handle wins unless another node is drawn over it.
     if (grip && (!top || flow.nodes.indexOf(top) <= flow.nodes.indexOf(grip))) {
       this.#selectNode(grip);
-      this.#drag = { kind: 'link', from: grip.id, start: p, cursor: w, target: null, moved: false };
+      this.#gestures.start({ kind: 'link', from: grip.id, start: p, cursor: w, target: null, moved: false });
     } else if (top && mods.shift) {
       this.#sel.toggle({ kind: 'node', id: top.id });
       this.#syncShared();
-      this.#drag = null;
+      this.#gestures.start(null);
     } else if (top && this.#presses.second(top.id, p, time)) {
       this.#selectNode(top);
-      this.#drag = { kind: 'rename', id: top.id };
+      this.#gestures.start({ kind: 'rename', id: top.id });
     } else if (top) {
       if (!this.#sel.has(top.id) || this.#sel.count < 2) this.#selectNode(top);
-      this.#drag = { kind: 'node', id: top.id, items: [...this.#sel.items], start: p, delta: { dx: 0, dy: 0 }, moved: false };
+      this.#gestures.start({ kind: 'node', id: top.id, items: [...this.#sel.items], start: p, delta: { dx: 0, dy: 0 }, moved: false });
     } else {
       const link = hitLink(flow.nodes, flow.links, w.x, w.y, this.view.k);
       const title = link ? null : this.#areas.titleAt(w);
       if (title && mods.shift) {
         this.#sel.toggle({ kind: 'area', id: title.id });
-        this.#drag = null;
+        this.#gestures.start(null);
       } else if (!link && this.#areas.pressTitle(p, w, time)) {
         this.#ui.changed();
         return;
       } else if (link) {
         this.selection = { kind: 'link', id: link.id };
         this.#links.pressLine(p, w, link);
-        this.#drag = null;
+        this.#gestures.start(null);
       } else {
-        // Empty canvas: a drag draws the selection box; Shift keeps what is selected.
-        const base = mods.shift ? this.#sel.items.filter((i) => i.kind !== 'link') : [];
-        this.#sel.set(base);
-        this.#drag = { kind: 'box', start: p, from: w, to: w, base, moved: false };
+        this.#gestures.startBox(p, w, mods.shift);
       }
     }
-    const d = this.#drag;
+    const d = this.#gestures.drag;
     if (d?.kind === 'node') this.#presses.note(d.id, p, time);
     else this.#presses.clear();
     this.#ui.changed();
@@ -139,59 +124,12 @@ export class CanvasController {
   // mods.free (Alt held) turns the grid snap off.
   pointerMove(p, mods = {}) {
     if (this.#areas.move(p, mods.free) || this.#links.move(p)) return;
-    const d = this.#drag;
-    if (!d) return;
-    const dx = p.x - d.start.x;
-    const dy = p.y - d.start.y;
-    if (d.kind === 'pan') {
-      this.view = { ...d.view, x: d.view.x + dx, y: d.view.y + dy };
-    } else if (d.kind === 'box') {
-      if (!d.moved && Math.hypot(dx, dy) < THRESHOLD) return;
-      d.moved = true;
-      d.to = toWorld(this.view, p.x, p.y);
-      const flow = this.#editor.state().flow;
-      const inside = touched(flow.nodes, flow.areas ?? [], boxRect(d.from, d.to));
-      this.#sel.set([...d.base, ...inside.filter((i) => !d.base.some((b) => b.id === i.id))]);
-    } else if (d.kind === 'resize') {
-      if (!d.moved && Math.hypot(dx, dy) < THRESHOLD) return;
-      d.moved = true;
-      const node = this.#editor.state().flow.nodes.find((n) => n.id === d.id);
-      const at = toWorld(this.view, p.x, p.y);
-      if (node) d.size = dragSize(node, at.x, at.y);
-    } else if (d.kind === 'link') {
-      if (!d.moved && Math.hypot(dx, dy) < THRESHOLD) return;
-      d.moved = true;
-      d.cursor = toWorld(this.view, p.x, p.y);
-      d.target = hitNode(this.#editor.state().flow.nodes, d.cursor.x, d.cursor.y)?.id ?? null;
-    } else {
-      if (!d.moved && Math.hypot(dx, dy) < THRESHOLD) return;
-      d.moved = true;
-      const node = this.#editor.state().flow.nodes.find((n) => n.id === d.id);
-      d.delta = snapDelta(topLeft(node), dx / this.view.k, dy / this.view.k, mods.free);
-    }
-    this.#ui.changed();
+    if (this.#gestures.move(p, mods.free)) this.#ui.changed();
   }
 
   pointerUp(p) {
     if (this.#areas.release() || this.#links.release()) return;
-    const d = this.#drag;
-    this.#drag = null;
-    if (d?.kind === 'node' && d.moved) {
-      this.#presses.clear(); // a drag is not the first half of a double-click
-      const { dx, dy } = d.delta;
-      const flow = this.#editor.state().flow;
-      const { moves, areaMoves, linkMoves } = groupMove(flow.nodes, flow.areas ?? [], d.items, dx, dy, flow.links);
-      if (dx || dy) this.#apply(this.#editor.moveNodes(moves, areaMoves, linkMoves));
-    }
-    if (d?.kind === 'box') this.#syncShared();
-    if (d?.kind === 'resize' && d.moved && d.size) this.#apply(this.#editor.resizeNode(d.id, d.size.w, d.size.h, d.size.x, d.size.y));
-    if (d?.kind === 'link' && d.moved) {
-      const at = p ? toWorld(this.view, p.x, p.y) : d.cursor;
-      const target = hitNode(this.#editor.state().flow.nodes, at.x, at.y);
-      if (target?.id === d.from) { /* released on its own node: nothing to link */ }
-      else if (target) this.#connect(d.from, target.id);
-      else if (p) this.#edits.startDrop(d.from, at);
-    }
+    const d = this.#gestures.release(p);
     this.#ui.changed();
     // On the release, not the press: the press's own focus change would close the box at once.
     if (d?.kind === 'rename') this.startRename(d.id);
@@ -261,24 +199,7 @@ export class CanvasController {
 
   removeNode(id) { this.#removals.removeNode(id); }
 
-  // Swaps true and false on a condition's exits, as one history entry (links are removed and made again).
-  swapExits(linkId) {
-    const flow = this.#editor.state().flow;
-    const link = flow.links.find((l) => l.id === linkId);
-    const cond = link && flow.nodes.find((n) => n.id === link.from);
-    if (!cond || cond.type !== 'condition') return;
-    const res = this.#apply(this.#editor.swapExits(linkId));
-    if (res?.ok) this.selection = { kind: 'link', id: res.picked };
-    this.#ui.changed();
-  }
-
-  // Makes a link from a handle drag, taking the condition's next free exit, and selects it.
-  #connect(fromId, toId) {
-    const flow = this.#editor.state().flow;
-    const from = flow.nodes.find((n) => n.id === fromId);
-    const res = this.#apply(this.#editor.addLink(fromId, toId, nextExit(from, flow.links)));
-    if (res?.ok) this.selection = { kind: 'link', id: res.id };
-  }
+  swapExits(linkId) { this.#edits.swapExits(linkId); }
 
   // The screen the modes share follows a single selected screen; other selections leave it be.
   #syncShared() {
@@ -291,6 +212,9 @@ export class CanvasController {
     this.selection = { kind: 'node', id: node.id };
     if (node.type === 'screen') this.#selection.select(node.id);
   }
+
+  // Starts a drag that never counts toward a double-click.
+  #begin(drag) { this.#gestures.start(drag); this.#presses.clear(); this.#ui.changed(); }
 
   // Shows a refusal's reason; returns the result so callers can read ok and the new id.
   #apply(result) {

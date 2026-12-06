@@ -15,15 +15,17 @@ export class NodeEdits {
   #view;
   #getSize;
   #apply;
+  #select;
   #selectNode;
 
-  // view(): the current view; apply(result): shows a refusal, returns the result; selectNode(node): selects it.
-  constructor({ editor, ui, view, getSize, apply, selectNode }) {
+  // view(): the current view; apply(result): shows a refusal, returns the result; select(item): one selected item; selectNode(node): selects it.
+  constructor({ editor, ui, view, getSize, apply, select, selectNode }) {
     this.#editor = editor;
     this.#ui = ui;
     this.#view = view;
     this.#getSize = getSize;
     this.#apply = apply;
+    this.#select = select;
     this.#selectNode = selectNode;
   }
 
@@ -126,6 +128,16 @@ export class NodeEdits {
 
   flipLink(id) {
     this.#apply(this.#editor.flipLink(id));
+    this.#ui.changed();
+  }
+
+  // Swaps true and false on a condition's exits, as one history entry (links are removed and made again); the swapped link stays selected.
+  swapExits(linkId) {
+    const flow = this.#editor.state().flow;
+    const link = flow.links.find((l) => l.id === linkId);
+    if (flow.nodes.find((n) => n.id === link?.from)?.type !== 'condition') return;
+    const res = this.#apply(this.#editor.swapExits(linkId));
+    if (res?.ok) this.#select({ kind: 'link', id: res.picked });
     this.#ui.changed();
   }
 

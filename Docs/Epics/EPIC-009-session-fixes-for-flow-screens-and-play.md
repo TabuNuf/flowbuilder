@@ -74,7 +74,7 @@ Source: recording `~/Documents/ScreenCaptures/Bandicam_20261206_190847.mp4` with
 - [x] T-009.7 A too-wide word shrinks the label before it breaks (done when: a label.js test shows "Settings" in a 64 px action drawn whole at a smaller size, and breaking only below 12 px; npm test passes)
 - [x] T-009.8 Condition list shows only with nothing selected (done when: a test shows the Flow panel model without the condition list for a selected node or link and with it for an empty selection; npm test passes)
 - [x] T-009.9 Start marker sits left of the start screen, fully visible (done when: a render test puts "Start" left of the triangle on the node's middle line, outside the node; npm test passes)
-- [ ] T-009.10 Split FlowGraph before it grows (done when: src/domain/flow/index.js is under 230 lines with no behaviour change; npm test passes)
+- [x] T-009.10 Split FlowGraph before it grows (done when: src/domain/flow/index.js is under 230 lines with no behaviour change; npm test passes)
 - [ ] T-009.11 Split the flow CanvasController before it grows (done when: web/flow-editor/controller.js is under 230 lines with no behaviour change; npm test passes)
 - [ ] T-009.12 Note nodes and note links in the flow domain (done when: domain tests show a note added, its multi-line text kept, a note link to any node type accepted, Play and the link rules ignoring note links, and the JSON round trip; npm test passes)
 - [ ] T-009.13 Link label, anchors, animate and colours in the model (done when: domain tests show each new field set, cleared, refused when bad, and round-tripped through JSON, with an old file loading unchanged; npm test passes)
@@ -104,6 +104,7 @@ Source: recording `~/Documents/ScreenCaptures/Bandicam_20261206_190847.mp4` with
 
 Decisions and deviations, newest first.
 
+- 2026-12-06: T-009.11: a pointer move after the press that opens a rename used to throw (that drag has no start point); NodeGestures now ignores it. Swap exits moved into NodeEdits with the drags' split.
 - 2026-12-06: batch B: T-009.7 and .9 committed before .6 and .8 (shared render.js). wrapLabel returns {lines, size}. Play takes isModified from the root so typing ignores shortcuts. A linked slider's drag does not follow its action.
 
 - 2026-12-06: T-009.5: the negative button drops its dashed, transparent look for the red tokens; the positive keeps its 3 px line. A line colour also colours the component's own strokes (knob, box, chevron, track) through `--wf-line`; the visual element's dashed outline is unchanged. backgroundColor's display name is now Fill (saved name unchanged). With several selected, a colour that differs shows as none.
