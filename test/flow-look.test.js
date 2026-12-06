@@ -103,7 +103,7 @@ test('the stylesheet dashes the outline in the accent and drops the thick select
   assert.match(css, /\.paper-dot \{ fill: var\(--[a-z-]+\)/);
 });
 
-test('the canvas is marker on paper: darker hover, accent selection, handwritten labels', async () => {
+test('the canvas is marker on paper: darker hover, accent selection, system-font labels', async () => {
   const { readFile } = await import('node:fs/promises');
   const css = (await readFile(new URL('../web/styles.css', import.meta.url), 'utf8')) + (await readFile(new URL('../web/flow-editor/flow-editor.css', import.meta.url), 'utf8'));
   const tokens = await readFile(new URL('../web/tokens.css', import.meta.url), 'utf8');
@@ -112,7 +112,7 @@ test('the canvas is marker on paper: darker hover, accent selection, handwritten
   assert.match(css, /\.link:hover \.line \{ stroke: var\(--marker-strong\)/);
   assert.match(css, /\.node\.selected \.shape \{ stroke: var\(--accent\)/);
   for (const sel of ['\\.node text', '\\.link-label', '\\.area \\.area-name']) {
-    assert.match(css, new RegExp(`${sel} \\{[^}]*font: [^;]*var\\(--hand\\)`), sel);
+    assert.match(css, new RegExp(`${sel} \\{[^}]*font: [^;]*var\\(--flow-font\\)`), sel);
   }
   assert.match(css, /\.flow-canvas-wrap \{[^}]*background: var\(--paper\)/);
   for (const role of ['--paper', '--marker', '--marker-strong']) {

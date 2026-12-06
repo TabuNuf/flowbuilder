@@ -1,10 +1,10 @@
-/* Patrick Hand (SIL OFL, web/fonts/OFL.txt): the handwriting of the flow canvas and the wireframes. */
+/* Patrick Hand (SIL OFL, web/fonts/OFL.txt): the handwriting of the wireframes (Screens and Play). The flow canvas uses the panels' system font (--flow-font). */
 @font-face {
   font-family: 'Patrick Hand';
   src: url('/fonts/PatrickHand-Regular.ttf') format('truetype');
   font-display: swap;
 }
-:root { --hand: 'Patrick Hand', system-ui, sans-serif; }
+:root { --hand: 'Patrick Hand', system-ui, sans-serif; --flow-font: system-ui, sans-serif; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
@@ -12,7 +12,7 @@ body {
   flex-direction: column;
   background: var(--bg);
   color: var(--text);
-  font: 14px/1.4 system-ui, sans-serif;
+  font: 14px/1.4 var(--flow-font);
 }
 /* The shell mounts into #app, which must fill the window for the mode container to have height. */
 #app { flex: 1; min-height: 0; display: flex; flex-direction: column; }

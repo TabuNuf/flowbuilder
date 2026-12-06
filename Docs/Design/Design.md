@@ -45,7 +45,7 @@ Marker on paper: the app looks like a sketch, so nobody mistakes a wireframe for
 
 - **Paper.** Light: warm off-white paper with dark warm-grey marker. Dark: dark slate paper with chalk-white marker. The app follows the system's light or dark setting unless Settings, Appearance says Light or Dark (Files). Every colour is a token in `web/tokens.css`, in both versions.
 - **Marker.** Strokes are flat and a little heavier than a hairline: no shadows, no gradients. Fills are the paper or a light wash of the marker colour.
-- **Handwriting.** Text on the flow canvas (node, link and area labels) and in the wireframes (Screens and Play) uses Patrick Hand (SIL Open Font License), bundled with the app so it works offline. Menus, panels, dialogs, palette names and the History and Bin lists keep the plain system font.
+- **Handwriting.** Text in the wireframes (Screens and Play) uses Patrick Hand (SIL Open Font License), bundled with the app so it works offline. Text on the flow canvas (node, link and area labels), menus, panels, dialogs, palette names and the History and Bin lists use the plain system font.
 - **Chrome.** The top bar, panels and dialogs use the paper tones of the same tokens.
 
 ## Flow
@@ -76,7 +76,7 @@ Rules:
 - **Selection.** A selected node or area shows a dashed outline a few pixels outside its shape.
 - **Link settings.** Selecting a link shows its settings in the properties panel: direction (one way or both ways), Flip (reverses it, refused with the rule's reason when the reversed link breaks a rule), line (solid, dashed, dotted) and weight (normal, bold). A both-ways link has an arrowhead at each end and is a drawing only: Play follows a link from its start to its end. A condition's link keeps its "Swap true and false" item.
 - **Areas.** "+ Area" in the toolbar, then a drag on the canvas, draws an area: a named, tinted rectangle behind the nodes. Dragging its title bar moves it with every node whose centre is inside it; its corner handle resizes it and moves no node; it is renamed like a node; deleting it leaves its nodes. Areas are saved with the flow.
-- **Look.** The canvas is dotted paper that pans and zooms with the flow. Nodes, links and arrowheads are drawn flat in marker (see Look) with a 1.5 px stroke (a bold link 2.5), labels in the handwriting font. A hovered node or link draws its stroke darker; the selected one is drawn in the accent. Pending in EPIC-007: Tabu picks another font for the flow canvas labels; Patrick Hand stays until then.
+- **Look.** The canvas is dotted paper that pans and zooms with the flow. Nodes, links and arrowheads are drawn flat in marker (see Look) with a 1.5 px stroke (a bold link 2.5), labels in the plain system font. A hovered node or link draws its stroke darker; the selected one is drawn in the accent.
 
 ## Screens
 
@@ -145,7 +145,7 @@ Flow files on disk, in the flows folder, kept until Tabu deletes them. No person
 
 - 2026-12-06, EPIC-001: Settings in the File menu, with Appearance (System, Light, Dark); replaces always following the system (Look, Files).
 
-- 2026-12-06, EPIC-007: Flow works like a diagram tool: floating toolbar with hotkeys, scroll pans and pinch zooms, multi-select with a selection box, grid snap, link bends and reconnecting, every node resizable, thinner strokes; a new canvas font is pending (Flow). Screens: relative clears offsets, Leads to, deleting a generated element deletes its action, copy, paste and duplicate, an element menu, defaults per type, zoom and pan, dotted paper (Screens).
+- 2026-12-06, EPIC-007: Flow works like a diagram tool: floating toolbar with hotkeys, scroll pans and pinch zooms, multi-select with a selection box, grid snap, link bends and reconnecting, every node resizable, thinner strokes; flow canvas labels in the plain system font, wireframes keep Patrick Hand (Look, Flow). Screens: relative clears offsets, Leads to, deleting a generated element deletes its action, copy, paste and duplicate, an element menu, defaults per type, zoom and pan, dotted paper (Screens).
 
 - 2026-12-06, EPIC-006: group renamed visual element, with a background colour; the screen gets its own properties, apart from the selected element's (Screens).
 

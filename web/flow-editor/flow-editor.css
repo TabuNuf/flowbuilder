@@ -33,7 +33,7 @@
 .area .area-body { fill: var(--marker-wash); fill-opacity: 0.6; stroke: var(--marker-soft); stroke-width: 1.25; stroke-linejoin: round; }
 .area .area-title { fill: var(--marker-wash); cursor: move; }
 .area:hover .area-body { stroke: var(--marker-strong); }
-.area .area-name { fill: var(--marker); font: 17px var(--hand); dominant-baseline: central; pointer-events: none; }
+.area .area-name { fill: var(--marker); font: 17px var(--flow-font); dominant-baseline: central; pointer-events: none; }
 .area .outline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
 .area .resize-handle { fill: var(--paper); stroke: var(--accent); stroke-width: 2; cursor: nwse-resize; }
 .flow-canvas.drawing-area { cursor: crosshair; }
@@ -44,7 +44,7 @@
 .node .outline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
 .paper { pointer-events: none; }
 .paper-dot { fill: var(--paper-dot); }
-.node text { fill: var(--marker); font: 17px var(--hand); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.node text { fill: var(--marker); font: 17px var(--flow-font); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .node text.sub { fill: var(--marker-soft); font-size: 13px; }
 .node .start-marker { fill: var(--accent); }
 .node .handle { fill: var(--accent); opacity: 0; cursor: crosshair; }
@@ -85,7 +85,7 @@
 .arrow-selected { fill: var(--accent); }
 .link-label {
   fill: var(--marker-soft);
-  font: 15px var(--hand);
+  font: 15px var(--flow-font);
   text-anchor: middle;
   stroke: var(--paper);
   stroke-width: 4px;
