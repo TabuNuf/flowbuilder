@@ -237,3 +237,44 @@ test('each layout change is one setElementStyle, an empty selection edits the ro
   assert.equal(notes.length, 2, 'the root has no width setting');
   assert.ok(screen);
 });
+
+test('the panel shows only the element with an element selected, and the screen properties otherwise', async () => {
+  const { propertiesModel, colourField, rgbToHex } = await import('../web/screen-editor/props-model.js');
+  const el = { id: 'e1', type: 'button', typeName: 'Button', items: null };
+  assert.deepEqual(propertiesModel({ screenId: 's', props: el }), { mode: 'element', heading: 'Button', sections: ['label', 'type', 'layout', 'delete'] });
+  assert.ok(!propertiesModel({ screenId: 's', props: el }).sections.includes('size'), 'no canvas size with an element selected');
+  assert.deepEqual(propertiesModel({ screenId: 's', props: { ...el, items: ['a'], type: 'list', typeName: 'List' } }).sections, ['label', 'type', 'items', 'layout', 'delete']);
+  assert.deepEqual(propertiesModel({ screenId: 's', props: null }), { mode: 'screen', heading: 'Screen', sections: ['size', 'layout'] });
+  assert.equal(propertiesModel({ screenId: null, props: null }).mode, 'none');
+  const ve = propertiesModel({ screenId: 's', props: { ...el, type: 'visualElement', typeName: 'Visual element' } });
+  assert.deepEqual(ve.sections, ['label', 'type', 'layout', 'colour', 'delete']);
+  assert.deepEqual(colourField(null, '#fdfbf6'), { value: null, shown: '#fdfbf6', isNone: true });
+  assert.deepEqual(colourField('#aabbcc', '#fdfbf6'), { value: '#aabbcc', shown: '#aabbcc', isNone: false });
+  assert.equal(rgbToHex('rgb(253, 251, 246)'), '#fdfbf6');
+  assert.equal(rgbToHex('rgba(0, 0, 0, 0.5)'), '#000000');
+  assert.equal(rgbToHex('transparent'), null);
+});
+
+test('the controller gives the type name and colour, and a colour change or None is one undo step', async () => {
+  const { ScreenController } = await import('../web/screen-editor/controller.js');
+  const { createSelection } = await import('../web/selection/index.js');
+  const { createEvents } = await import('../web/events/index.js');
+  const { editor, screen, root } = layerSetup();
+  const ve = editor.addElement(screen, 'visualElement').id;
+  const controller = new ScreenController({ editor, selection: createSelection({ editor, events: createEvents() }), getSize: () => ({ w: 960, h: 540 }), ui: { changed() {}, notify() {} } });
+  controller.select(ve);
+  assert.deepEqual([controller.properties().typeName, controller.properties().color], ['Visual element', null]);
+  const before = editor.entries().length;
+  controller.setStyle(ve, { backgroundColor: '#ffcc00' });
+  assert.equal(editor.entries().length, before + 1);
+  assert.equal(controller.properties().color, '#ffcc00');
+  controller.setStyle(ve, { backgroundColor: null });
+  assert.equal(editor.entries().length, before + 2);
+  assert.equal(controller.properties().color, null);
+  editor.undo();
+  assert.equal(controller.properties().color, '#ffcc00');
+  controller.select(null);
+  assert.equal(controller.properties(), null, 'nothing selected: the screen properties');
+  assert.equal(controller.layout().isRoot, true);
+  assert.ok(root());
+});

@@ -99,7 +99,7 @@ export class ScreenController {
     const types = (linked ? CLICKABLE_TYPES : Object.keys(COMPONENTS)).map((type) => ({ type, name: COMPONENTS[type].name }));
     const box = this.#boxes[e.id] ?? { x: 0, y: 0, w: 0, h: 0 };
     const [x, y, w, h] = [box.x, box.y, box.w, box.h].map(Math.round);
-    return { id: e.id, label: e.label, type: e.type, types, linked, items: e.items ?? null, x, y, w, h };
+    return { id: e.id, label: e.label, type: e.type, typeName: COMPONENTS[e.type]?.name ?? e.type, color: e.style?.backgroundColor ?? null, types, linked, items: e.items ?? null, x, y, w, h };
   }
 
   // The layout section's content: the selection's style, or the screen root's with nothing selected.
