@@ -41,6 +41,11 @@ Why: a standard changed from inside each project slides, because every project s
 - Each page module owns its stylesheet beside its code (`web/<module>/<module>.css`), linked from `web/index.html`; `web/styles.css` holds only the page base and `web/tokens.css` the tokens.
   Why: in EPIC-003 one shared styles.css had grown to 380 lines across every mode, past the size limit, and a module could not be removed with its look.
 
+## Shared page code
+
+- Code two page modules both need (viewport maths, small helpers) goes in a lower page module both import, as web/wireframe/ sits below the editors; never a copy in each.
+  Why: in EPIC-007 the sibling rule led the Screens zoom to copy Flow's viewport helpers, and the close audit had to file the copy as drift.
+
 ## Install
 
 - After `npm install`, when `node_modules/electron/dist` is missing, run `node node_modules/electron/install.js` once.
@@ -54,3 +59,4 @@ Why: a standard changed from inside each project slides, because every project s
 - 2026-12-06: Page input, from EPIC-004.
 - 2026-12-06: Design doc, from EPIC-005.
 - 2026-12-06: Page styles, from EPIC-003.
+- 2026-12-06: Shared page code, from EPIC-007.

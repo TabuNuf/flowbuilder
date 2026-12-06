@@ -3,7 +3,8 @@
 In short: Flow and Screens handle like standard diagram and layout tools, so a large menu flow can be laid out, linked and repeated without busywork.
 Why it exists: Tabu's own session in Flow Builder on the Rabbit Rocket Racing menus, 2026-12-06, found a stuck relative element, no way to link a button from Screens, no copy or defaults for elements, and a flow canvas that cannot be organised as in draw.io or yEd.
 
-Status: Active
+Status: Done
+Closed: 2026-12-06
 Design: Design.md, sections Flow and Screens
 Order: after EPIC-003
 Source: own session 2026-12-06, ~/Documents/ScreenCaptures/Bandicam_20261206_161053.mp4, transcript Bandicam_20261206_161053_1796570115937_1796570116055.txt, frames in Bandicam_20261206_161053_frames/
@@ -92,7 +93,7 @@ Numbers in brackets are the triage points of the session.
 - [x] T-007.16 Reconnect a link end by dragging it to another node (done when: tests show an end moved to an allowed node, a refused move keeping the link and giving the reason, and a drop on empty canvas changing nothing; npm test passes)
 - [x] T-007.17 Floating toolbar on the flow canvas (done when: the toolbar floats at the canvas top left, moves by its grip and stays inside the canvas, seen in the browser; npm test passes)
 - [x] T-007.18 Hotkeys for the flow tools (done when: a key map test covers S, A, C, R, F, Delete, Backspace and Escape and that each is ignored while typing; npm test passes)
-- [ ] T-007.19 Check in play (done when: every check is confirmed, or its failure is a task in this epic)
+- [x] T-007.19 Check in play (done when: every check is confirmed, or its failure is a task in this epic)
 
 Added with `doit add`, never by hand (`01-Tasks.md`, The board): a short title, the spec in the description, a Claude task's agent, model and effort in its fields (Tasks, A task for Claude). The last one is "Check in play" for Tabu; the last build task blocks it.
 
@@ -116,4 +117,13 @@ Decisions and deviations, newest first.
 
 ## Close audit
 
+- Tests: Development 369 pass, 0 fail. Audit category: no tests yet (0 run).
+- Guards: test/size.test.js and test/boundaries.test.js pass. Page writes go only through Editor commands; state and change events carry copies; no sibling page imports; no exported mutable state.
+- Fix now, fixed: the class diagram lacked SelectionSet, LinkGestures and Removals; the Editor row lacked pasteElements and duplicateElements; the screen editor row lacked isZoomWheel.
+- Fix before release, in EPIC-008: four hubs at the limit (screen-editor controller 300, flow domain index 300, flow-editor controller 299, screens domain index 283); viewport helpers written twice in Flow and Screens; the node minimums copied into web/flow-editor/geometry.js.
+- Deliberate, answered by EPIC-008: Screens kept its own viewport copy because siblings cannot import each other; recommended a shared lower page module instead of a Departures row (T-008.2).
+- Browser, during the build: the floating toolbar wrapped its labels at the canvas edge, fixed in T-007.17. Dots in Screens are invisible at fit zoom on a 1920x1080 screen (24 %), noted on T-007.9.
+
 ## For the standard
+
+- A lower shared module for code two sibling modules need, instead of a copy in each, applies to any stack with the sibling rule. Named to Tabu.
