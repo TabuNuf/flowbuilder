@@ -89,6 +89,8 @@ Source: recording `~/Documents/ScreenCaptures/Bandicam_20261206_190847.mp4` with
 - [x] T-009.22 Cmd-D duplicates the Flow selection (done when: a controller test shows Cmd-D calling duplicateNodes with the selection and selecting the copies; npm test passes)
 - [x] T-009.23 Hide actions shows the screens and their connections (done when: tests show screenArrows giving one arrow per action and reached screen through conditions, the snapshot hiding actions and conditions while on, and linking refused while on; npm test passes)
 - [ ] T-009.24 Check in play (done when: every check is confirmed, or its failure is a task in this epic)
+- [x] T-009.25 Play detects clicks from pointer events; typing respects isTyping (done when: tests show a linked slider following its action after a drag, and Play's typing ignored while isTyping is true; npm test passes)
+- [x] T-009.26 Class diagram matches the flow controller and PlaySession (done when: the class diagram lists CanvasController's duplicateSelection, toggleSwitch, switches, setColour and the current pointer signatures, and PlaySession's current methods; npm test passes)
 
 ## Test plan
 
@@ -104,6 +106,7 @@ Source: recording `~/Documents/ScreenCaptures/Bandicam_20261206_190847.mp4` with
 
 Decisions and deviations, newest first.
 
+- 2026-12-06: T-009.25: the click detector and the typing guard live in a new DOM-free `web/play/press.js` (`PressTracker`, `playTyping`) so tests reach them. The editor refuses to link a slider (`CLICKABLE_TYPES`), so the slider test loads a file whose linked button is a slider; the catalogue is unchanged.
 - 2026-12-06: T-009.23: the hide logic lives in a new `web/flow-editor/hide-actions.js` (`shownFlow`, `arrowLinks`) that the snapshot and the controller share, so hit tests, Select all, Fit and the context menu see only what is drawn; edge handles are not drawn while Hide actions is on, and a selected hidden node or link is deselected when it is switched on. An action not linked from a screen gives no arrow. Two actions between the same screens draw two arrows that may overlap.
 - 2026-12-06: T-009.20: the Screens colour row (`colourField`, `rgbToHex`, token probe, input and None) moved to a new lowest page module `web/colour-field/` that both editors import, per the Shared page code rule; `props-model.js` re-exports `colourField` and `rgbToHex`, and `test/boundaries.test.js` lists the module as shared. Colours reach the SVG as CSS custom properties on the group (not inline fill/stroke) so hover and selection still override; hover on a coloured object mixes its colour with `--marker-strong`. Arrowheads are one `<marker>` per link colour added to the defs (not context-stroke).
 - 2026-12-06: T-009.19: `addLink` and `reconnectLink` take an optional anchor (the "to" end, or the moved end) and set it in the same command, so the link and its anchor are one undo step; domain `FlowGraph` unchanged. A new link's "from" end stays free (the edge handle starts it). Dragging a reconnect end onto another anchor of the same node only sets or frees that anchor (`setLinkAnchor`). `linkCurve` and `polyline` take the link as an optional last argument; with anchors the bend aims between the two attached points.
