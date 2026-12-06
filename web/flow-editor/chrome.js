@@ -1,10 +1,27 @@
 // The small pieces of page furniture the flow canvas needs: toolbar, in-place name box, context menu, notice.
-function button(label, onClick) {
+import { svgEl } from './render.js';
+
+function button(label, onClick, icon) {
   const b = document.createElement('button');
   b.type = 'button';
-  b.textContent = label;
   b.addEventListener('click', onClick);
+  if (!icon) {
+    b.textContent = label;
+    return b;
+  }
+  const name = document.createElement('span');
+  name.textContent = label;
+  b.append(icon, name);
   return b;
+}
+
+// A 14 px picture of a node's shape, drawn in the text colour.
+export function shapeIcon(kind) {
+  const svg = svgEl('svg', { class: 'shape-icon', 'data-shape': kind, width: 14, height: 14, viewBox: '0 0 14 14', 'aria-hidden': 'true' });
+  if (kind === 'circle') svg.append(svgEl('circle', { cx: 7, cy: 7, r: 5.5 }));
+  else if (kind === 'diamond') svg.append(svgEl('polygon', { points: '7,1 13,7 7,13 1,7' }));
+  else svg.append(svgEl('rect', { x: 1.5, y: 3, width: 11, height: 8, rx: 1.5 }));
+  return svg;
 }
 
 export function createToolbar({ onAdd, onFit }) {
@@ -12,9 +29,9 @@ export function createToolbar({ onAdd, onFit }) {
   bar.className = 'flow-toolbar';
   bar.setAttribute('role', 'toolbar');
   bar.append(
-    button('+ Screen', () => onAdd('screen')),
-    button('+ Action', () => onAdd('action')),
-    button('+ Condition', () => onAdd('condition')),
+    button('+ Screen', () => onAdd('screen'), shapeIcon('rect')),
+    button('+ Action', () => onAdd('action'), shapeIcon('circle')),
+    button('+ Condition', () => onAdd('condition'), shapeIcon('diamond')),
     button('Fit view', onFit),
   );
   return bar;

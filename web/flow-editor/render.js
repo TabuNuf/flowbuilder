@@ -11,20 +11,26 @@ export function svgEl(tag, attrs = {}, text) {
   return node;
 }
 
-function shape(node) {
+// The node's outline shape, grown by `pad` on every side (0 for the shape itself).
+function shape(node, cls = 'shape', pad = 0) {
   const { hw, hh } = halfExtents(node);
-  if (node.type === 'action') return svgEl('circle', { class: 'shape', cx: node.x, cy: node.y, r: hw });
+  if (node.type === 'action') return svgEl('circle', { class: cls, cx: node.x, cy: node.y, r: hw + pad });
   if (node.type === 'condition') {
-    const pts = [[node.x, node.y - hh], [node.x + hw, node.y], [node.x, node.y + hh], [node.x - hw, node.y]];
-    return svgEl('polygon', { class: 'shape', points: pts.map((p) => p.join(',')).join(' ') });
+    const grow = 1 + (pad * Math.hypot(hw, hh)) / (hw * hh);
+    const w = hw * grow, h = hh * grow;
+    const pts = [[node.x, node.y - h], [node.x + w, node.y], [node.x, node.y + h], [node.x - w, node.y]];
+    return svgEl('polygon', { class: cls, points: pts.map((p) => p.join(',')).join(' ') });
   }
-  return svgEl('rect', { class: 'shape', x: node.x - hw, y: node.y - hh, width: hw * 2, height: hh * 2, rx: 6 });
+  return svgEl('rect', { class: cls, x: node.x - hw - pad, y: node.y - hh - pad, width: (hw + pad) * 2, height: (hh + pad) * 2, rx: 6 + pad });
 }
+
+export const OUTLINE_GAP = 4;
 
 function drawNode(node, snap) {
   const selected = snap.selection?.kind === 'node' && snap.selection.id === node.id;
   const g = svgEl('g', { class: `node node-${node.type}${selected ? ' selected' : ''}${snap.draft?.target === node.id ? ' link-target' : ''}`, 'data-id': node.id });
   g.append(svgEl('title', {}, node.name), shape(node));
+  if (selected) g.append(shape(node, 'outline', OUTLINE_GAP));
   const { hw, hh } = halfExtents(node);
   if (node.type === 'condition') {
     g.append(svgEl('text', { x: node.x, y: node.y - 8 }, fitLabel(node.name, 16)));
@@ -66,12 +72,25 @@ function arrowMarker(id, cls) {
   return marker;
 }
 
+const DOTS_ID = 'flow-dots';
+const DOT_SPACING = 20;
+const PAPER = 50000;
+
+function dotPattern() {
+  const pattern = svgEl('pattern', { id: DOTS_ID, width: DOT_SPACING, height: DOT_SPACING, patternUnits: 'userSpaceOnUse' });
+  pattern.append(svgEl('circle', { class: 'paper-dot', cx: DOT_SPACING / 2, cy: DOT_SPACING / 2, r: 1.2 }));
+  return pattern;
+}
+
 // Builds the SVG once: a layer that pans and zooms, holding the links (under) and the nodes.
 export function createCanvas() {
   const svg = svgEl('svg', { class: 'flow-canvas', role: 'img', 'aria-label': 'Flow diagram' });
   const defs = svgEl('defs');
   defs.append(arrowMarker('flow-arrow', 'arrow'), arrowMarker('flow-arrow-selected', 'arrow arrow-selected'));
+  defs.append(dotPattern());
   const world = svgEl('g', { class: 'world' });
+  // Inside the world group, so the dots pan and zoom with the flow.
+  const paper = svgEl('rect', { class: 'paper', x: -PAPER, y: -PAPER, width: PAPER * 2, height: PAPER * 2, fill: `url(#${DOTS_ID})` });
   svg.append(defs, world);
   return {
     svg,
@@ -80,6 +99,7 @@ export function createCanvas() {
       world.setAttribute('transform', `translate(${x} ${y}) scale(${k})`);
       const byId = new Map(snap.nodes.map((n) => [n.id, n]));
       const layers = [
+        paper,
         ...snap.links.map((l) => drawLink(l, snap, byId)).filter(Boolean),
         ...snap.nodes.map((n) => drawNode(n, snap)),
       ];

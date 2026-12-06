@@ -155,6 +155,8 @@ body {
   font: inherit;
   cursor: pointer;
 }
+.flow-toolbar button { display: inline-flex; align-items: center; gap: 6px; }
+.shape-icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .flow-toolbar button:hover, .flow-menu button:hover { background: var(--surface-raised); }
 .flow-canvas-wrap {
   position: relative;
@@ -169,7 +171,9 @@ body {
 .flow-canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; cursor: grab; }
 .node { cursor: move; }
 .node .shape { fill: var(--wire-fill); stroke: var(--wire-stroke); stroke-width: 2; }
-.node.selected .shape { stroke: var(--accent); stroke-width: 4; }
+.node .outline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
+.paper { pointer-events: none; }
+.paper-dot { fill: var(--border); }
 .node text { fill: var(--text); font: 14px system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .node text.sub { fill: var(--text-muted); font-size: 11px; }
 .node .start-marker { fill: var(--accent); }

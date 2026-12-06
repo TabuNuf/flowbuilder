@@ -1,0 +1,103 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import './helpers/web.js';
+
+// A bare-bones document: enough to build the toolbar and the canvas and read them back.
+function fakeDocument() {
+  const make = (tag) => {
+    const el = { tag, children: [], attrs: {}, listeners: {}, className: '', textContent: '' };
+    el.append = (...kids) => { el.children.push(...kids); };
+    el.replaceChildren = (...kids) => { el.children = kids; };
+    el.setAttribute = (k, v) => { el.attrs[k] = v; if (k === 'class') el.className = v; };
+    el.addEventListener = (type, fn) => { el.listeners[type] = fn; };
+    return el;
+  };
+  return { createElement: make, createElementNS: (ns, tag) => make(tag) };
+}
+const find = (el, test) => {
+  const out = [];
+  (function walk(e) { if (test(e)) out.push(e); e.children.forEach(walk); })(el);
+  return out;
+};
+
+async function withDocument(fn) {
+  const real = globalThis.document;
+  globalThis.document = fakeDocument();
+  try { return await fn(); } finally { globalThis.document = real; }
+}
+
+const snap = (selectionId) => ({
+  view: { x: 30, y: 40, k: 2 },
+  nodes: [
+    { id: 's1', type: 'screen', name: 'Main', x: 0, y: 0 },
+    { id: 'a2', type: 'action', name: 'Go', x: 200, y: 0 },
+    { id: 'c3', type: 'condition', name: 'Dev', condition: 'Dev', x: 400, y: 0 },
+  ],
+  links: [],
+  selection: selectionId ? { kind: 'node', id: selectionId } : null,
+  startScreenId: 's1',
+  draft: null,
+});
+
+test('each add button carries a 14 px icon of its shape before its name', async () => {
+  await withDocument(async () => {
+    const { createToolbar } = await import('../web/flow-editor/chrome.js');
+    const bar = createToolbar({ onAdd() {}, onFit() {} });
+    const buttons = bar.children.slice(0, 3);
+    const shapes = buttons.map((b) => {
+      assert.equal(b.children[0].className, 'shape-icon', 'the icon comes first');
+      assert.equal(b.children[0].attrs.width, '14');
+      assert.equal(b.children[1].tag, 'span');
+      return b.children[0].attrs['data-shape'];
+    });
+    assert.deepEqual(shapes, ['rect', 'circle', 'diamond']);
+    assert.deepEqual(buttons.map((b) => b.children[1].textContent), ['+ Screen', '+ Action', '+ Condition']);
+    assert.equal(bar.children[3].textContent, 'Fit view');
+  });
+});
+
+test('the dotted paper sits inside the world group, under everything, and moves with its transform', async () => {
+  await withDocument(async () => {
+    const { createCanvas } = await import('../web/flow-editor/render.js');
+    const canvas = createCanvas();
+    canvas.draw(snap(null));
+    const world = find(canvas.svg, (e) => e.className === 'world')[0];
+    assert.equal(world.attrs.transform, 'translate(30 40) scale(2)');
+    assert.equal(world.children[0].className, 'paper');
+    assert.equal(world.children[0].attrs.fill, 'url(#flow-dots)');
+    const pattern = find(canvas.svg, (e) => e.tag === 'pattern')[0];
+    assert.equal(pattern.attrs.id, 'flow-dots');
+    assert.equal(pattern.attrs.width, '20');
+    assert.equal(find(pattern, (e) => e.className === 'paper-dot').length, 1);
+    canvas.draw(snap(null));
+    assert.equal(find(world, (e) => e.className === 'paper').length, 1, 'redrawing keeps one paper');
+  });
+});
+
+test('only the selected node gets a dashed outline, a few pixels outside its shape', async () => {
+  await withDocument(async () => {
+    const { createCanvas, OUTLINE_GAP } = await import('../web/flow-editor/render.js');
+    const canvas = createCanvas();
+    canvas.draw(snap(null));
+    assert.equal(find(canvas.svg, (e) => e.className === 'outline').length, 0);
+    for (const [id, tag] of [['s1', 'rect'], ['a2', 'circle'], ['c3', 'polygon']]) {
+      canvas.draw(snap(id));
+      const outlines = find(canvas.svg, (e) => e.className === 'outline');
+      assert.equal(outlines.length, 1, id);
+      assert.equal(outlines[0].tag, tag);
+      const group = find(canvas.svg, (e) => e.attrs['data-id'] === id)[0];
+      const shapeEl = group.children.find((e) => e.className === 'shape');
+      if (tag === 'rect') assert.equal(Number(outlines[0].attrs.width), Number(shapeEl.attrs.width) + 2 * OUTLINE_GAP);
+      if (tag === 'circle') assert.equal(Number(outlines[0].attrs.r), Number(shapeEl.attrs.r) + OUTLINE_GAP);
+    }
+    assert.equal(OUTLINE_GAP, 4);
+  });
+});
+
+test('the stylesheet dashes the outline in the accent and drops the thick selected border', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const css = await readFile(new URL('../web/styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.node \.outline \{[^}]*stroke: var\(--accent\)[^}]*stroke-dasharray/);
+  assert.doesNotMatch(css, /\.node\.selected \.shape/);
+  assert.match(css, /\.paper-dot \{ fill: var\(--[a-z-]+\)/);
+});
