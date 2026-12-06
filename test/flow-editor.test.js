@@ -1,15 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Editor } from '../src/domain/editor/index.js';
-import { toWorld, toScreen, zoomAt, fitView, MIN_ZOOM, MAX_ZOOM } from '../web/flow-editor/viewport.js';
-import { wheelFactor } from '../web/viewport/index.js';
-import { contains, hitNode, hitHandle, handlePoint, edgePoint, freeSpot, fitLabel, halfExtents } from '../web/flow-editor/geometry.js';
-import { wrapLabel, labelBox } from '../web/flow-editor/label.js';
-import { hitResize, dragSize } from '../web/flow-editor/geometry.js';
-import { contextItems } from '../web/flow-editor/actions.js';
 import './helpers/web.js';
+import { Editor } from '../src/domain/editor/index.js';
+import { wheelFactor } from '../web/viewport/index.js';
+import { wrapLabel, labelBox } from '../web/flow-editor/label.js';
+import { contextItems } from '../web/flow-editor/actions.js';
 import { createSelection } from '../web/selection/index.js';
 
+const { toWorld, toScreen, zoomAt, fitView, MIN_ZOOM, MAX_ZOOM } = await import('../web/flow-editor/viewport.js');
+const { contains, hitNode, hitHandle, handlePoint, edgePoint, freeSpot, fitLabel, halfExtents, hitResize, dragSize } = await import('../web/flow-editor/geometry.js');
 const { CanvasController } = await import('../web/flow-editor/controller.js');
 
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} is not ${b}`);

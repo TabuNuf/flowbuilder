@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Editor } from '../src/domain/editor/index.js';
-import { nextExit, linkLabel, isCurved, linkCurve, curvePoint, distanceToCurve, hitLink, linkEnds } from '../web/flow-editor/links.js';
-import { handlePoint } from '../web/flow-editor/geometry.js';
-import { contextItems } from '../web/flow-editor/actions.js';
 import './helpers/web.js';
+import { Editor } from '../src/domain/editor/index.js';
+import { contextItems } from '../web/flow-editor/actions.js';
 import { createSelection } from '../web/selection/index.js';
+const { nextExit, linkLabel, isCurved, linkCurve, curvePoint, distanceToCurve, hitLink, linkEnds } = await import('../web/flow-editor/links.js');
+const { handlePoint } = await import('../web/flow-editor/geometry.js');
 
 const { CanvasController } = await import('../web/flow-editor/controller.js');
 

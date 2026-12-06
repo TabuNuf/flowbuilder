@@ -1,4 +1,6 @@
 // Node shapes and hit testing in world coordinates, with no DOM. A node's x and y are its centre.
+import { MIN_SCREEN, MIN_ACTION, MIN_CONDITION } from '/domain/flow/index.js';
+
 const HALF = {
   screen: { hw: 80, hh: 32 },
   action: { hw: 40, hh: 40 },
@@ -8,9 +10,6 @@ const HALF = {
 export const HANDLE_RADIUS = 7;
 export const DOT_SPACING = 20; // the dot grid, and what dragged nodes and areas snap to
 
-export const MIN_SCREEN = { w: 120, h: 48 };
-export const MIN_ACTION = 48;
-export const MIN_CONDITION = { w: 64, h: 48 };
 
 // A node with its own size uses it; an older file's node has the fixed shape of its type.
 export function halfExtents(node) {
