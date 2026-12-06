@@ -28,6 +28,7 @@ Filled by the build tasks: one line per module, its job, its public surface, wha
 
 | Module | Job | Public surface | Given by the root |
 |---|---|---|---|
+| `src/domain/flow/` | The flow graph (screen, action and condition nodes, links), the link rules, the bin, condition values, JSON round trip | `FlowGraph`: `addNode`, `renameNode`, `moveNode`, `addLink`, `removeLink`, `removeNode(id, layout)`, `restore(binId)`, `setStartScreen`, `setNodeCondition`, `setActionSets`, `setCondition`, queries returning copies, `toJSON()`, `FlowGraph.fromJSON(data)`; a refused change returns `{ok: false, reason}` | |
 | `src/server/` | Serves `web/` at `/` and the domain at `/domain/` on 127.0.0.1; refuses writes with a foreign Host or Origin | `createServer({webDir, domainDir, flowsDir})` returning `listen(port)` → `{url, close()}` | the three folders |
 | `web/shell/` | Top bar (File menu placeholder, Flow, Screens, Play), mode switching, `isMod` shortcut helper | `createShell({container, modes, editor, events})` → `select(name)`; `keys.js` `isMod(event)`; emits `mode-changed {mode, screenId}` | container, modes, editor, events |
 | `web/events/` | Event bus carrying facts between page modules | `createEvents()` → `on`, `emit` | |
@@ -58,6 +59,14 @@ classDiagram
         <<interface>>
         +mount(container, editor)
         +unmount()
+    }
+    class FlowGraph {
+        +addNode(type, props) Result
+        +addLink(from, to, exit) Result
+        +removeNode(id, layout) Result
+        +restore(binId) Result
+        +toJSON() object
+        +fromJSON(data)$ FlowGraph
     }
     class Events {
         +on(name, handler)
