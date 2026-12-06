@@ -54,7 +54,13 @@ Rules:
 - An action leaves exactly one screen (the screen it is on) and leads to one screen or one condition.
 - A condition names one condition and has two exits, true and false, each to a screen or an action.
 - One screen is the start screen; the first screen made is the start until another is marked.
-- Nodes are added from a toolbar (named where they land, at the view centre), dragged, renamed in place, connected by dragging from a node's edge handle to another node (a refused link shows the rule's reason; a condition's first exit is true, its second false, and the link's menu swaps them; a link can be selected and deleted), and deleted. The canvas pans (drag empty space) and zooms (wheel, around the pointer). A condition node shows the condition it tests and edits it from its context menu; the start screen carries a marker and "Make start screen" in its context menu.
+- Nodes are added from a toolbar whose buttons show each node's shape beside its name (named where they land, at the view centre), dragged, renamed in place (double-click) or in the properties panel (a Name field for any selected node), connected by dragging from a node's edge handle to another node (a refused link shows the rule's reason; a condition's first exit is true, its second false, and the link's menu swaps them; a link can be selected and deleted), and deleted. The canvas pans (drag empty space) and zooms (wheel, around the pointer). A condition node shows the condition it tests and edits it from its context menu; the start screen carries a marker and "Make start screen" in its context menu.
+- **Adding from a link.** A link dragged from a node's handle and dropped on empty canvas opens a small popup at the drop point listing the node types the link rules allow from that node. The picked one is created there, named, and linked, in one undo step. Escape or a click elsewhere drops the link and adds nothing; with no type allowed the popup shows the rule's reason.
+- **Resizing screens.** A selected screen node has a handle at its bottom-right corner; dragging it resizes the node (at least 120 × 48), and the size is saved with the flow. Actions and conditions keep their fixed size.
+- **Selection.** A selected node or area shows a dashed outline a few pixels outside its shape.
+- **Link settings.** Selecting a link shows its settings in the properties panel: direction (one way or both ways), Flip (reverses it, refused with the rule's reason when the reversed link breaks a rule), line (solid, dashed, dotted) and weight (normal, bold). A both-ways link has an arrowhead at each end and is a drawing only: Play follows a link from its start to its end. A condition's link keeps its "Swap true and false" item.
+- **Areas.** "+ Area" in the toolbar, then a drag on the canvas, draws an area: a named, tinted rectangle behind the nodes. Dragging its title bar moves it with every node whose centre is inside it; its corner handle resizes it and moves no node; it is renamed like a node; deleting it leaves its nodes. Areas are saved with the flow.
+- **Look.** The canvas has a dotted-paper background that pans and zooms with the flow. Nodes have soft shadows and a hover state; links and arrowheads are drawn in the token greys, the selected one in the accent.
 
 ## Screens
 
@@ -63,6 +69,7 @@ Every screen node has a screen. A new screen node creates its screen; the screen
 - **Generated elements.** Each action leaving a screen puts one button on it, labelled with the action's name, placed in the first free slot of a column. Renaming the action renames the button. The element can be moved, resized and changed to another clickable type (button, positive, negative, toggle, checkbox, list item, card), but not deleted while its action exists in the flow.
 - **Components** are low-fidelity wireframe pieces in greys, dragged from a palette: label, heading, paragraph, button, positive button, negative button, toggle, checkbox, radio group, dropdown, text field, slider, progress bar, image placeholder, icon, divider, list, tabs, panel. Each can be moved, resized, relabelled and deleted.
 - **Patterns** are groups of components inserted together, in one undo step named "Add pattern <name>": popup (a dimmed backdrop, a panel, a title, body text and a close button), confirm dialog, header bar, tab bar, settings row (label and toggle), list with items, card grid, toast. They are dragged from the palette's Patterns section or clicked to add at the centre. A click on one piece selects the whole pattern and moving it moves all; a double-click selects one piece, which is then edited alone.
+- **Palette.** Each component and pattern shows a small picture of itself, drawn by the wireframe renderer, beside its name. Each group folds open or closed by clicking its heading; all start open, and the state lasts for the session.
 - **Canvas size:** a preset per screen, starting at 1920 × 1080; also 1280 × 720 and 390 × 844 (phone portrait).
 
 ## Conditions
@@ -90,6 +97,8 @@ Starts at the start screen, or at the screen selected in the flow. Clicking an e
 - A flow is one JSON file in the flows folder, `Flow Builder` in the user's Documents folder by default (`~/Documents/Flow Builder/` on macOS, `Documents\\Flow Builder\\` on Windows).
 - File menu: new, save (Cmd-S), open from the flows folder, export. Export saves a copy of the flow file where the user picks, through the system save dialog (in the app; under `npm start` the browser downloads it).
 - New and save ask for a name; a name that is refused or already used is asked again with the reason. An unsaved dot shows by the name, and New or Open ask before discarding changes.
+- The File menu opens in front of every view and panel.
+- Clicking the flow's name in the top bar renames it in place. A saved flow is written under the new name and its old file removed, in one step; a refused or used name is asked again with the reason. An unsaved flow keeps the name for its first save.
 - The file holds the flow, the screens, the bin, the condition values and the start screen. History is kept for the session only.
 
 ## Data
@@ -97,6 +106,8 @@ Starts at the start screen, or at the screen selected in the flow. Clicking an e
 Flow files on disk, in the flows folder, kept until Tabu deletes them. No personal data. The server listens on 127.0.0.1 only: on a free port inside the app, on 4327 with `npm start`.
 
 ## Changelog
+
+- 2026-12-06, EPIC-004: toolbar shapes, rename in the panel, adding from a link, resizing screens, dashed selection, link settings, areas and the canvas look (Flow); palette pictures and folding groups (Screens); File menu in front and renaming a flow by its name (Files).
 
 - 2026-12-06, EPIC-002: pattern insertion and selection written down (Screens).
 - 2026-12-06, EPIC-002: linking gestures written down (Flow).
