@@ -134,11 +134,13 @@ export function fitLabel(text, max) {
   return s.length <= max ? s : s.slice(0, Math.max(1, max - 1)) + '…';
 }
 
-// A position near (x, y) where no node sits on top of another: steps down and right until it is free.
-export function freeSpot(nodes, x, y, step = 32) {
+// A position near (x, y) where a new node of half sizes `size` overlaps no node, boxes kept `gap` apart: steps down and right until free.
+export function freeSpot(nodes, x, y, size = { hw: 0, hh: 0 }, step = 32, gap = 16) {
+  const taken = (at) => nodes.some((n) => {
+    const { hw, hh } = halfExtents(n) ?? { hw: 0, hh: 0 };
+    return Math.abs(n.x - at.x) < hw + size.hw + gap && Math.abs(n.y - at.y) < hh + size.hh + gap;
+  });
   let at = { x, y };
-  for (let i = 0; i < 50 && nodes.some((n) => Math.abs(n.x - at.x) < step && Math.abs(n.y - at.y) < step); i++) {
-    at = { x: at.x + step, y: at.y + step };
-  }
+  for (let i = 0; i < 200 && taken(at); i++) at = { x: at.x + step, y: at.y + step };
   return at;
 }

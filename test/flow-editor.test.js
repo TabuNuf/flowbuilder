@@ -79,6 +79,10 @@ test('arrows meet the outline of each shape', () => {
 test('a new node does not land on another, and long names are cut', () => {
   const nodes = [{ x: 0, y: 0 }, { x: 32, y: 32 }];
   assert.deepEqual(freeSpot(nodes, 0, 0), { x: 64, y: 64 });
+  // A screen 200 wide at the centre: a new screen steps on until the boxes, 16 px apart, no longer overlap.
+  const screen = [{ type: 'screen', x: 0, y: 0, w: 200, h: 64 }];
+  const spot = freeSpot(screen, 0, 0, { hw: 100, hh: 32 });
+  assert.ok(spot.y >= 64 + 16, `the new screen clears the old one, at ${spot.y}`);
   assert.deepEqual(freeSpot([], 7, 9), { x: 7, y: 9 });
   assert.equal(fitLabel('Main menu', 22), 'Main menu');
   assert.equal(fitLabel('A very long screen name indeed', 10), 'A very lo…');

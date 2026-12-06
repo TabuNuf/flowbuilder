@@ -37,9 +37,9 @@ export class NodeEdits {
     const { w, h } = this.#getSize();
     const view = this.#view();
     const c = toWorld(view, w / 2, h / 2);
-    const spot = freeSpot(this.#editor.state().flow.nodes, Math.round(c.x), Math.round(c.y));
-    const at = toScreen(view, spot.x, spot.y);
     const { hw, hh } = halfExtents({ type });
+    const spot = freeSpot(this.#editor.state().flow.nodes, Math.round(c.x), Math.round(c.y), { hw, hh });
+    const at = toScreen(view, spot.x, spot.y);
     this.#ui.edit({
       x: at.x, y: at.y, width: hw * 2 * view.k, height: type === 'note' ? hh * 2 * view.k : 0, multiline: type === 'note', initial: '',
       placeholder: type === 'note' ? 'Write the note' : `Name this ${type}`, label: `${type === 'note' ? 'Text' : 'Name'} of the new ${type}`,
