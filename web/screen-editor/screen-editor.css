@@ -58,7 +58,7 @@
 .se-delete:disabled { opacity: 0.5; cursor: not-allowed; }
 .se-stage { position: relative; display: flex; min-width: 0; min-height: 0; }
 .se-canvas-wrap { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--surface-raised); border: 1px solid var(--border); border-radius: 6px; }
-.se-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; background: var(--paper); outline: 2px solid var(--border); outline-offset: -2px; touch-action: none; user-select: none; }
+.se-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; background: var(--paper) radial-gradient(circle at 8px 8px, var(--paper-dot) 1.2px, transparent 1.6px) 0 0 / 16px 16px; outline: 2px solid var(--border); outline-offset: -2px; touch-action: none; user-select: none; }
 .se-canvas > * { pointer-events: none; }
 .se-handle { position: absolute; width: calc(10px * var(--k)); height: calc(10px * var(--k)); transform: translate(-50%, -50%); background: var(--accent); border: 1px solid var(--surface); }
 .se-insert { position: absolute; background: var(--accent); }

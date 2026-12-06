@@ -503,3 +503,10 @@ test('a wheel zooms with Cmd or ctrl held (a pinch arrives as ctrl), and pans ot
   assert.equal(isZoomWheel({ metaKey: false, ctrlKey: true }, 'MacIntel'), true);
   assert.equal(isZoomWheel({ metaKey: false, ctrlKey: false }, 'MacIntel'), false);
 });
+
+test('the Screens canvas draws the paper dots (16 px, the Flow dot colour) and Play does not', async () => {
+  const fs = await import('node:fs');
+  const se = fs.readFileSync(new URL('../web/screen-editor/screen-editor.css', import.meta.url), 'utf8');
+  assert.match(se, /\.se-canvas \{[^}]*radial-gradient\([^)]*var\(--paper-dot\)[^}]*16px 16px/);
+  assert.ok(!/paper-dot/.test(fs.readFileSync(new URL('../web/play/play.css', import.meta.url), 'utf8')));
+});
