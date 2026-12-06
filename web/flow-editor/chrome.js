@@ -139,6 +139,16 @@ export function createEditBox(host, isMod = () => false) {
   };
 }
 
+// Adds a menu to the canvas at `point`, pulled back so all of it shows: measured at the corner first, where nothing squeezes it.
+function placeMenu(host, menu, point) {
+  menu.style.left = '0px';
+  menu.style.top = '0px';
+  host.append(menu);
+  const at = clampPlace(point, { w: menu.offsetWidth, h: menu.offsetHeight }, { w: host.clientWidth, h: host.clientHeight });
+  menu.style.left = `${at.x}px`;
+  menu.style.top = `${at.y}px`;
+}
+
 export function createContextMenu(host) {
   let menu = null;
   function hide() {
@@ -153,8 +163,6 @@ export function createContextMenu(host) {
       menu = document.createElement('ul');
       menu.className = 'flow-menu';
       menu.setAttribute('role', 'menu');
-      menu.style.left = `${point.x}px`;
-      menu.style.top = `${point.y}px`;
       for (const item of items) {
         const li = document.createElement('li');
         const b = button(item.label, () => { hide(); pick(item.id); });
@@ -162,7 +170,7 @@ export function createContextMenu(host) {
         li.append(b);
         menu.append(li);
       }
-      host.append(menu);
+      placeMenu(host, menu, point);
     },
   };
 }
@@ -186,8 +194,6 @@ export function createDropMenu(host) {
       menu = document.createElement('ul');
       menu.className = 'flow-menu flow-drop';
       menu.setAttribute('role', 'menu');
-      menu.style.left = `${point.x}px`;
-      menu.style.top = `${point.y}px`;
       if (reason) {
         const li = document.createElement('li');
         li.className = 'flow-drop-reason';
@@ -201,7 +207,7 @@ export function createDropMenu(host) {
         li.append(b);
         menu.append(li);
       }
-      host.append(menu);
+      placeMenu(host, menu, point);
       document.addEventListener('pointerdown', outside, true);
     },
   };
