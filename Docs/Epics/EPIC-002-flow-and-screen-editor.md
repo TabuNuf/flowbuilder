@@ -39,10 +39,10 @@ Source: interview brief, 2026-12-06
 - [x] T-002.1 Scaffold the Node server, test runner and boundary test (done when: npm test passes, including the boundary test and its own proof that it catches a forbidden import)
 - [x] T-002.2 Electron shell and macOS app (done when: npm run dist:mac builds Flow Builder.app; opening it shows the page in its own window and quitting leaves no server process; npm test passes)
 - [x] T-002.3 Build the page shell with mode bar and colour tokens (done when: The page shows a top bar with Flow, Screens and Play and a File menu placeholder; npm test passes including the token test)
-- [ ] T-002.4 Domain: the flow graph and its rules (done when: Unit tests cover adding, linking, renaming, moving and deleting nodes, the link rules, the bin and JSON round trip; npm test passes)
-- [ ] T-002.5 Domain: screens generated from the flow, component and pattern catalogues (done when: Unit tests show a new screen node gets a screen, a new action a labelled button, a rename relabels it and a removal removes it; npm test passes)
-- [ ] T-002.6 Domain: editor facade with named commands, undo and redo (done when: Unit tests show every command can be undone and redone, history lists labels, and jumpTo restores an earlier state; npm test passes)
-- [ ] T-002.7 Store and API for flow files in the flows folder (done when: API tests list, save and load a flow in a temp folder and refuse ../x, an absolute path, a hidden name, a Windows reserved name and a wrong extension; npm test passes)
+- [x] T-002.4 Domain: the flow graph and its rules (done when: Unit tests cover adding, linking, renaming, moving and deleting nodes, the link rules, the bin and JSON round trip; npm test passes)
+- [x] T-002.5 Domain: screens generated from the flow, component and pattern catalogues (done when: Unit tests show a new screen node gets a screen, a new action a labelled button, a rename relabels it and a removal removes it; npm test passes)
+- [x] T-002.6 Domain: editor facade with named commands, undo and redo (done when: Unit tests show every command can be undone and redone, history lists labels, and jumpTo restores an earlier state; npm test passes)
+- [x] T-002.7 Store and API for flow files in the flows folder (done when: API tests list, save and load a flow in a temp folder and refuse ../x, an absolute path, a hidden name, a Windows reserved name and a wrong extension; npm test passes)
 - [ ] T-002.8 File menu: new, save, open and export (done when: From the page a flow can be made, saved with Cmd-S (Ctrl-S on Windows), reopened from the list and exported through the save dialog; npm test passes)
 - [ ] T-002.9 Flow canvas: add, drag, rename and delete nodes, pan and zoom (done when: In Flow mode the three node shapes can be added from a toolbar, dragged, renamed in place and deleted, and the canvas pans and zooms; npm test passes)
 - [ ] T-002.10 Flow canvas: connect nodes and show links (done when: Dragging from one node to another creates a link the domain allows, shows the domain's reason when not, and condition exits are labelled true and false; npm test passes)
@@ -71,6 +71,7 @@ Added with `doit add`, never by hand (`01-Tasks.md`, The board): a short title, 
 
 Decisions and deviations, newest first.
 
+- 2026-12-06: Batch B. A condition exit may lead to an action (Design.md, Flow); the one-screen rule applies to links from screens. Flow names are flat (no folders). Saves write a dot-named temp file and rename. FLOWBUILDER_FLOWS overrides the flows folder for tests and hand checks. A refused command returns {ok:false, reason} and is not recorded. History capped at 200 entries. Nothing empties the bin yet.
 - 2026-12-06: Batch A. npm blocked Electron's install script, so the binary was fetched once with `node node_modules/electron/install.js`; a fresh clone needs the same. Windows built as NSIS on the Mac without Wine, no zip fallback. web/events/ (a small event bus) added for the page. Unchecked in play: the top bar and File menu, the app window, the Windows installer.
 - 2026-12-06: Tabu accepted findings 4 and 6, the session-only history in 10 and the flows folder in 11 as written; set Active beside the rolling bug epic EPIC-001 (no tasks) on Tabu's yes. Standard up to date at 9e61abb.
 
