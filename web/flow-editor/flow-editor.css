@@ -30,7 +30,7 @@
   border-radius: 6px;
 }
 .flow-canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; cursor: grab; }
-.area .area-body { fill: var(--marker-wash); fill-opacity: 0.6; stroke: var(--marker-soft); stroke-width: 1.75; stroke-linejoin: round; }
+.area .area-body { fill: var(--marker-wash); fill-opacity: 0.6; stroke: var(--marker-soft); stroke-width: 1.25; stroke-linejoin: round; }
 .area .area-title { fill: var(--marker-wash); cursor: move; }
 .area:hover .area-body { stroke: var(--marker-strong); }
 .area .area-name { fill: var(--marker); font: 17px var(--hand); dominant-baseline: central; pointer-events: none; }
@@ -38,7 +38,7 @@
 .area .resize-handle { fill: var(--paper); stroke: var(--accent); stroke-width: 2; cursor: nwse-resize; }
 .flow-canvas.drawing-area { cursor: crosshair; }
 .node { cursor: move; }
-.node .shape { fill: var(--paper); stroke: var(--marker); stroke-width: 2.25; stroke-linejoin: round; }
+.node .shape { fill: var(--paper); stroke: var(--marker); stroke-width: 1.5; stroke-linejoin: round; }
 .node:hover .shape { stroke: var(--marker-strong); }
 .node.selected .shape { stroke: var(--accent); }
 .node .outline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
@@ -74,11 +74,11 @@
 .flow-drop button { display: flex; align-items: center; gap: 6px; }
 .flow-drop-reason { max-width: 240px; padding: 4px 8px; color: var(--text-muted); font-size: 13px; }
 
-.link .line { fill: none; stroke: var(--marker); stroke-width: 2.25; stroke-linecap: round; }
+.link .line { fill: none; stroke: var(--marker); stroke-width: 1.5; stroke-linecap: round; }
 .link:hover .line { stroke: var(--marker-strong); }
-.link.selected .line { stroke: var(--accent); stroke-width: 4; }
-.link.bold .line { stroke-width: 3.5; }
-.link.selected.bold .line { stroke-width: 5; }
+.link.selected .line { stroke: var(--accent); stroke-width: 3; }
+.link.bold .line { stroke-width: 2.5; }
+.link.selected.bold .line { stroke-width: 3.5; }
 .link { cursor: pointer; }
 .link-properties .link-flip { margin: 0 0 10px; }
 .arrow { fill: var(--marker); }
@@ -94,4 +94,4 @@
 }
 .link.selected .link-label { fill: var(--marker); }
 .draft { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
-.node.link-target .shape { stroke: var(--accent); stroke-width: 4; stroke-dasharray: 6 3; }
+.node.link-target .shape { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 6 3; }
