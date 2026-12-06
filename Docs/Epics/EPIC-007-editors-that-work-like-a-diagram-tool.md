@@ -87,11 +87,11 @@ Numbers in brackets are the triage points of the session.
 - [x] T-007.11 Apply the picked font to flow canvas labels (done when: flow labels draw in the font named on T-007.1, bundled and offline; npm test passes)
 - [x] T-007.12 Resize actions and conditions, with wrapping labels (done when: domain tests cover the minimums and that an action stays round; a label wrap test passes; npm test passes)
 - [x] T-007.13 Multi-select, selection box, and scroll-to-pan in Flow (done when: controller tests cover Shift-click, the box, Cmd-A, moving and deleting the selection as one undo step each, and wheel pan versus Cmd-wheel zoom; npm test passes)
-- [ ] T-007.14 Grid snap for nodes, and no notice on a self-drop (done when: tests show a dragged node lands on the grid, Alt leaves it free, and a handle drag onto its own node gives no notice; npm test passes)
-- [ ] T-007.15 Bend points on flow links (done when: domain tests round-trip link points; controller tests add, move and remove a bend as one undo step each; npm test passes)
-- [ ] T-007.16 Reconnect a link end by dragging it to another node (done when: tests show an end moved to an allowed node, a refused move keeping the link and giving the reason, and a drop on empty canvas changing nothing; npm test passes)
-- [ ] T-007.17 Floating toolbar on the flow canvas (done when: the toolbar floats at the canvas top left, moves by its grip and stays inside the canvas, seen in the browser; npm test passes)
-- [ ] T-007.18 Hotkeys for the flow tools (done when: a key map test covers S, A, C, R, F, Delete, Backspace and Escape and that each is ignored while typing; npm test passes)
+- [x] T-007.14 Grid snap for nodes, and no notice on a self-drop (done when: tests show a dragged node lands on the grid, Alt leaves it free, and a handle drag onto its own node gives no notice; npm test passes)
+- [x] T-007.15 Bend points on flow links (done when: domain tests round-trip link points; controller tests add, move and remove a bend as one undo step each; npm test passes)
+- [x] T-007.16 Reconnect a link end by dragging it to another node (done when: tests show an end moved to an allowed node, a refused move keeping the link and giving the reason, and a drop on empty canvas changing nothing; npm test passes)
+- [x] T-007.17 Floating toolbar on the flow canvas (done when: the toolbar floats at the canvas top left, moves by its grip and stays inside the canvas, seen in the browser; npm test passes)
+- [x] T-007.18 Hotkeys for the flow tools (done when: a key map test covers S, A, C, R, F, Delete, Backspace and Escape and that each is ignored while typing; npm test passes)
 - [ ] T-007.19 Check in play (done when: every check is confirmed, or its failure is a task in this epic)
 
 Added with `doit add`, never by hand (`01-Tasks.md`, The board): a short title, the spec in the description, a Claude task's agent, model and effort in its fields (Tasks, A task for Claude). The last one is "Check in play" for Tabu; the last build task blocks it.
