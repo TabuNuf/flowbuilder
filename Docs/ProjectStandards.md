@@ -46,6 +46,11 @@ Why: a standard changed from inside each project slides, because every project s
 - Code two page modules both need (viewport maths, small helpers) goes in a lower page module both import, as web/wireframe/ sits below the editors; never a copy in each.
   Why: in EPIC-007 the sibling rule led the Screens zoom to copy Flow's viewport helpers, and the close audit had to file the copy as drift.
 
+## Tests
+
+- A test of a page module that imports `/domain/...` loads that module with a dynamic import after `test/helpers/web.js`, which maps the page's `/domain/` URLs to `src/domain/` for Node.
+  Why: in EPIC-008 a static import of web/flow-editor/geometry.js failed once it imported the flow domain's minimums.
+
 ## Install
 
 - After `npm install`, when `node_modules/electron/dist` is missing, run `node node_modules/electron/install.js` once.
@@ -60,3 +65,4 @@ Why: a standard changed from inside each project slides, because every project s
 - 2026-12-06: Design doc, from EPIC-005.
 - 2026-12-06: Page styles, from EPIC-003.
 - 2026-12-06: Shared page code, from EPIC-007.
+- 2026-12-06: Tests, from EPIC-008.
