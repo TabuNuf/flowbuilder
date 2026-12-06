@@ -1,0 +1,189 @@
+// The screen editor's behaviour with no DOM: which screen is open, what is selected, drag to move and resize, nudging,
+// and the property changes. Every change goes through the Editor, so it is recorded; a refusal's reason goes to ui.notify.
+// The page feeds pointer positions in canvas units (page pixels divided by the scale). ui: {changed(), notify(text)}.
+import { COMPONENTS, CLICKABLE_TYPES, SIZE_PRESETS } from '/domain/screens/index.js';
+import { hitElement, hitHandle, moveDelta, resizeRect, nudgeStep, fitScale } from './geometry.js';
+
+const THRESHOLD = 3; // page pixels a press must travel before it is a drag
+
+export class ScreenController {
+  #editor;
+  #selection;
+  #ui;
+  #getSize;
+  #drag = null;
+  selected = [];
+
+  // getSize() is the room the canvas has, in page pixels.
+  constructor({ editor, selection, ui, getSize }) {
+    this.#editor = editor;
+    this.#selection = selection;
+    this.#ui = ui;
+    this.#getSize = getSize;
+  }
+
+  screenNodes() { return this.#editor.state().flow.nodes.filter((n) => n.type === 'screen'); }
+
+  // The selected screen, or the first one when none is selected (or the selected one is gone).
+  get screenId() {
+    const nodes = this.screenNodes();
+    const chosen = this.#selection.get();
+    return nodes.some((n) => n.id === chosen) ? chosen : nodes[0]?.id ?? null;
+  }
+
+  get screen() { return this.screenId ? this.#editor.state().screens[this.screenId] ?? null : null; }
+
+  get scale() { return this.screen ? fitScale(this.screen.size, this.#getSize()) : 1; }
+
+  // What to draw: the open screen with an element being dragged shown where it would land.
+  snapshot() {
+    const screen = this.screen;
+    const d = this.#drag;
+    const elements = (screen?.elements ?? []).map((e) => (d?.moved && d.preview[e.id] ? { ...e, ...d.preview[e.id] } : e));
+    const picked = elements.filter((e) => this.selected.includes(e.id));
+    return {
+      screens: this.screenNodes().map((n) => ({ id: n.id, name: n.name })),
+      screenId: this.screenId,
+      size: screen?.size ?? null,
+      sizes: SIZE_PRESETS,
+      scale: this.scale,
+      elements,
+      selected: [...this.selected],
+      handles: picked.length === 1 ? picked[0] : null,
+      dragging: Boolean(d?.moved),
+      props: this.properties(),
+    };
+  }
+
+  // The properties panel's content for the selection; null when nothing is selected.
+  properties() {
+    const e = this.#selectedElement();
+    if (!e) return null;
+    const linked = e.actionId !== undefined;
+    const types = (linked ? CLICKABLE_TYPES : Object.keys(COMPONENTS)).map((type) => ({ type, name: COMPONENTS[type].name }));
+    return { id: e.id, label: e.label, type: e.type, types, linked, items: e.items ?? null, x: e.x, y: e.y, w: e.w, h: e.h };
+  }
+
+  selectScreen(id) {
+    this.#selection.select(id);
+    this.selected = [];
+    this.#ui.changed();
+  }
+
+  // Drops selected elements that are gone (undo, a new flow, a deleted screen).
+  onModelChanged() {
+    const ids = new Set((this.screen?.elements ?? []).map((e) => e.id));
+    this.selected = this.selected.filter((id) => ids.has(id));
+    this.#ui.changed();
+  }
+
+  pointerDown(p) {
+    const screen = this.screen;
+    if (!screen) return;
+    const k = this.scale;
+    const current = this.#selectedElement();
+    const handle = current ? hitHandle(current, p.x, p.y, k) : null;
+    if (handle) {
+      this.#drag = { kind: 'resize', id: current.id, handle, origin: { x: current.x, y: current.y, w: current.w, h: current.h }, start: p, preview: {}, moved: false };
+    } else {
+      const hit = hitElement(screen.elements, p.x, p.y);
+      this.selected = hit ? [hit.id] : [];
+      this.#drag = hit ? { kind: 'move', id: hit.id, origin: { x: hit.x, y: hit.y }, start: p, preview: {}, moved: false } : null;
+    }
+    this.#ui.changed();
+  }
+
+  pointerMove(p) {
+    const d = this.#drag;
+    if (!d) return;
+    const dx = p.x - d.start.x;
+    const dy = p.y - d.start.y;
+    if (!d.moved && Math.hypot(dx, dy) * this.scale < THRESHOLD) return;
+    d.moved = true;
+    if (d.kind === 'move') {
+      const step = moveDelta(d.origin, dx, dy);
+      d.preview = { [d.id]: { x: d.origin.x + step.dx, y: d.origin.y + step.dy } };
+    } else {
+      d.preview = { [d.id]: resizeRect(d.origin, d.handle, dx, dy) };
+    }
+    this.#ui.changed();
+  }
+
+  pointerUp() {
+    const d = this.#drag;
+    this.#drag = null;
+    if (d?.moved) this.#commit(d);
+    this.#ui.changed();
+  }
+
+  // Arrow keys nudge the selection (Shift for 10); Delete removes it. Returns true when the key was used.
+  key(key, { shift = false } = {}) {
+    const e = this.#selectedElement();
+    if (!e) return false;
+    const step = nudgeStep(key, shift);
+    if (step) {
+      this.#apply(this.#editor.moveElement(this.screenId, e.id, e.x + step.dx, e.y + step.dy));
+      return true;
+    }
+    if (key === 'Delete' || key === 'Backspace') { this.removeSelection(); return true; }
+    return false;
+  }
+
+  removeSelection() {
+    const e = this.#selectedElement();
+    if (!e) return;
+    if (this.#apply(this.#editor.removeElement(this.screenId, e.id))?.ok) this.selected = [];
+    this.#ui.changed();
+  }
+
+  setLabel(id, text) {
+    const e = this.screen?.elements.find((x) => x.id === id);
+    if (e && text !== e.label) this.#apply(this.#editor.setElementLabel(this.screenId, id, text));
+    this.#ui.changed();
+  }
+
+  setType(id, type) {
+    const e = this.screen?.elements.find((x) => x.id === id);
+    if (e && type !== e.type) this.#apply(this.#editor.setElementType(this.screenId, id, type));
+    this.#ui.changed();
+  }
+
+  // One line per item; empty lines are dropped.
+  setItems(id, text) {
+    const items = String(text).split('\n').map((line) => line.trim()).filter(Boolean);
+    const e = this.screen?.elements.find((x) => x.id === id);
+    if (e && JSON.stringify(items) !== JSON.stringify(e.items)) this.#apply(this.#editor.setElementItems(this.screenId, id, items));
+    this.#ui.changed();
+  }
+
+  setSize(value) {
+    const preset = SIZE_PRESETS.find((s) => s.id === value);
+    const size = this.screen?.size;
+    if (preset && size && (preset.w !== size.w || preset.h !== size.h)) this.#apply(this.#editor.setCanvasSize(this.screenId, preset.w, preset.h));
+    this.#ui.changed();
+  }
+
+  #commit(d) {
+    const to = d.preview[d.id];
+    const id = this.screenId;
+    if (d.kind === 'move') {
+      if (to.x !== d.origin.x || to.y !== d.origin.y) this.#apply(this.#editor.moveElement(id, d.id, to.x, to.y));
+      return;
+    }
+    const label = this.screen.elements.find((e) => e.id === d.id)?.label ?? d.id;
+    this.#apply(this.#editor.run(`Resize "${label}"`, ({ screens }) => {
+      const moved = screens.moveElement(id, d.id, to.x, to.y);
+      return moved.ok ? screens.resizeElement(id, d.id, to.w, to.h) : moved;
+    }));
+  }
+
+  #selectedElement() {
+    return this.selected.length === 1 ? this.screen?.elements.find((e) => e.id === this.selected[0]) ?? null : null;
+  }
+
+  // Shows a refusal's reason; returns the result so callers can read ok.
+  #apply(result) {
+    if (result && result.ok === false) this.#ui.notify(result.reason);
+    return result;
+  }
+}

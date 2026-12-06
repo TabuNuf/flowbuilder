@@ -5,14 +5,17 @@ import { nextExit, linkLabel, isCurved, linkCurve, curvePoint, distanceToCurve, 
 import { handlePoint } from '../web/flow-editor/geometry.js';
 import { contextItems } from '../web/flow-editor/actions.js';
 import { CanvasController } from '../web/flow-editor/controller.js';
+import { createSelection } from '../web/selection/index.js';
+import { createEvents } from '../web/events/index.js';
 
 function setup() {
   const editor = new Editor();
-  editor.selectedScreenId = null;
+  const selection = createSelection({ editor, events: createEvents() });
   const notes = [];
   const menus = [];
   const controller = new CanvasController({
     editor,
+    selection,
     getSize: () => ({ w: 800, h: 600 }),
     ui: { changed() {}, notify: (t) => notes.push(t), edit() {}, menu: (p, items, pick) => menus.push({ items, pick }) },
   });
@@ -27,7 +30,7 @@ function setup() {
     controller.pointerMove(to);
     controller.pointerUp(to);
   };
-  return { editor, controller, notes, menus, add, flow, link };
+  return { editor, selection, controller, notes, menus, add, flow, link };
 }
 
 test('a condition takes true first, then false, then the domain refuses a third', () => {
@@ -206,33 +209,37 @@ test('links follow a node while it is dragged', () => {
   assert.ok(s);
 });
 
-test('selecting a screen sets the shared screen id; an action leaves it; deleting or undoing clears it', () => {
-  const { editor, controller, add, flow } = setup();
+test('selecting a screen sets the shared selection; an action leaves it; deleting or undoing clears it', () => {
+  const { editor, selection, controller, add, flow } = setup();
   const s = add('screen', 'Main', 100, 100);
   const a = add('action', 'Play', 400, 100);
   controller.pointerDown({ x: 100, y: 100 });
   controller.pointerUp({ x: 100, y: 100 });
-  assert.equal(editor.selectedScreenId, s);
+  assert.equal(selection.get(), s);
   controller.pointerDown({ x: 400, y: 100 });
   controller.pointerUp({ x: 400, y: 100 });
-  assert.equal(editor.selectedScreenId, s, 'selecting an action keeps the screen');
+  assert.equal(selection.get(), s, 'selecting an action keeps the screen');
   assert.ok(a);
   controller.pointerDown({ x: 100, y: 100 });
   controller.pointerUp({ x: 100, y: 100 });
   controller.removeSelection();
-  assert.equal(editor.selectedScreenId, null);
+  assert.equal(selection.get(), null);
   assert.equal(flow().bin.length, 1);
 
-  editor.selectedScreenId = 's-missing';
-  controller.onModelChanged();
-  assert.equal(editor.selectedScreenId, null);
+  selection.select('s-missing');
+  add('screen', 'Other', 300, 300);
+  assert.equal(selection.get(), null, 'a screen that does not exist is not kept selected');
+  const t = add('screen', 'Third', 500, 400);
+  selection.select(t);
+  editor.undo();
+  assert.equal(selection.get(), null, 'undo that removes the selected screen clears it');
 });
 
 test('opening the mode highlights the shared screen', () => {
-  const { editor, add } = setup();
+  const { editor, selection, add } = setup();
   const s = add('screen', 'Main', 100, 100);
-  editor.selectedScreenId = s;
-  const fresh = new CanvasController({ editor, getSize: () => ({ w: 800, h: 600 }), ui: { changed() {}, notify() {}, edit() {}, menu() {} } });
+  selection.select(s);
+  const fresh = new CanvasController({ editor, selection, getSize: () => ({ w: 800, h: 600 }), ui: { changed() {}, notify() {}, edit() {}, menu() {} } });
   assert.deepEqual(fresh.selection, { kind: 'node', id: s });
 });
 

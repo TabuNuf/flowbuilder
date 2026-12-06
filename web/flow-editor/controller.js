@@ -1,6 +1,6 @@
 // The flow canvas's behaviour with no DOM: pointer gestures, selection, adding, renaming and deleting nodes.
 // The page feeds it pointer positions in canvas pixels; it changes the flow only through the Editor, so every change is
-// recorded, and shows a refusal's reason through ui.notify. Selecting a screen sets editor.selectedScreenId, the screen the modes share. ui: {changed(), notify(text), edit(spec), menu(point, items, pick)}.
+// recorded, and shows a refusal's reason through ui.notify. Selecting a screen tells `selection`, the screen the modes share. ui: {changed(), notify(text), edit(spec), menu(point, items, pick)}.
 import { toWorld, toScreen, zoomAt, wheelFactor, fitView } from './viewport.js';
 import { hitNode, hitHandle, handlePoint, halfExtents, freeSpot } from './geometry.js';
 import { hitLink, nextExit } from './links.js';
@@ -10,18 +10,20 @@ const THRESHOLD = 3; // pixels a press must travel before it is a drag
 
 export class CanvasController {
   #editor;
+  #selection;
   #ui;
   #getSize;
   #drag = null;
   view;
   selection = null;
 
-  constructor({ editor, ui, getSize, view = { x: 0, y: 0, k: 1 } }) {
+  constructor({ editor, selection, ui, getSize, view = { x: 0, y: 0, k: 1 } }) {
     this.#editor = editor;
+    this.#selection = selection;
     this.#ui = ui;
     this.#getSize = getSize;
     this.view = view;
-    const shared = editor.state().flow.nodes.find((n) => n.id === editor.selectedScreenId);
+    const shared = editor.state().flow.nodes.find((n) => n.id === selection.get());
     if (shared) this.selection = { kind: 'node', id: shared.id };
   }
 
@@ -45,7 +47,6 @@ export class CanvasController {
     const flow = this.#editor.state().flow;
     const has = (id) => flow.nodes.some((n) => n.id === id) || flow.links.some((l) => l.id === id);
     if (this.selection && !has(this.selection.id)) this.selection = null;
-    if (this.#editor.selectedScreenId && !flow.nodes.some((n) => n.id === this.#editor.selectedScreenId)) this.#editor.selectedScreenId = null;
   }
 
   pointerDown(p) {
@@ -204,7 +205,7 @@ export class CanvasController {
     const res = this.#apply(this.#editor.removeNode(id));
     if (res?.ok) {
       this.selection = null;
-      if (this.#editor.selectedScreenId === id) this.#editor.selectedScreenId = null;
+      if (this.#selection.get() === id) this.#selection.select(null);
       if (node.type === 'screen') this.#ui.notify(`"${node.name}" is in the bin`);
     }
     this.#ui.changed();
@@ -241,7 +242,7 @@ export class CanvasController {
 
   #selectNode(node) {
     this.selection = { kind: 'node', id: node.id };
-    if (node.type === 'screen') this.#editor.selectedScreenId = node.id;
+    if (node.type === 'screen') this.#selection.select(node.id);
   }
 
   #edit(node, initial, label, commit) {

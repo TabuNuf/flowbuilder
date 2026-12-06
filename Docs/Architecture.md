@@ -33,11 +33,13 @@ Filled by the build tasks: one line per module, its job, its public surface, wha
 | `src/domain/history/` | The editor facade: holds the flow and screens, applies every change as a named command, syncs the screens, records session-only undo history (200 entries) | `Editor`: commands (`addNode`, `renameNode`, `moveNode`, `addLink`, `removeLink`, `removeNode`, `restoreFromBin`, `setStartScreen`, `setNodeCondition`, `setActionSets`, `setCondition`, `setCanvasSize`, `addElement`, `insertPattern`, `moveElement`, `resizeElement`, `setElementLabel`, `setElementItems`, `setElementType`, `removeElement`), `run(label, fn)`, `undo`, `redo`, `entries()`, `jumpTo(i)`, `index`, `canUndo`, `canRedo`, `state()`, `onChanged(handler)`, `load(json)`, `reset()`, `toJSON()` | |
 | `src/store/` | Flow files in the flows folder (created on first save): list, read, write; resolves every path and refuses anything outside the folder | `FlowFolder(dir)`: `list()`, `read(name)`, `write(name, text)`; throws `FlowFileError` with `code` `bad-name`, `outside` or `not-found` | the folder |
 | `src/server/` | Serves `web/` at `/` and the domain at `/domain/` on 127.0.0.1; the flow files API `GET /api/flows`, `GET` and `PUT /api/flows/<name>`; refuses writes with a foreign Host or Origin | `createServer({webDir, domainDir, flows})` returning `listen(port)` → `{url, close()}` | web, domain, the `FlowFolder` |
-| `web/shell/` | Top bar (a slot for the File menu, Flow, Screens, Play), mode switching, `isMod` shortcut helper | `createShell({container, modes, editor, events})` → `select(name)`, `fileSlot`; `isMod(event)` (from `keys.js`); emits `mode-changed {mode, screenId}` | container, modes, editor, events |
+| `web/shell/` | Top bar (a slot for the File menu, Flow, Screens, Play), mode switching, `isMod` shortcut helper | `createShell({container, modes, editor, events, selection})` → `select(name)`, `fileSlot`; `isMod(event)` (from `keys.js`); emits `mode-changed {mode, screenId}` | container, modes, editor, events, selection |
 | `web/files/` | The File menu: new, open, save (Cmd-S), export, the flow's name with an unsaved dot; talks to `/api/flows` and the Editor only | `createFiles({editor, isMod})` → `mount(container)`, `unmount()`, `controller` | the editor, `isMod` |
 | `web/events/` | Event bus carrying facts between page modules | `createEvents()` → `on`, `emit` | |
-| `web/flow-editor/` | Flow mode: the SVG node canvas. Add (toolbar), drag, rename in place, delete, make start screen, connect by dragging from an edge handle (true then false from a condition, swap from the link's menu), pan and zoom; selecting a screen sets `editor.selectedScreenId`. Pure parts (`geometry.js`, `viewport.js`, `links.js`, `actions.js`) and a DOM-free `CanvasController`; `render.js` and `chrome.js` are thin DOM | `createFlowEditor()` → `{name: 'flow', mount(container, editor), unmount()}` | |
-| `web/screens/`, `web/play/` | The other two modes, placeholders until built | `createScreensMode()` etc. → `{name, mount(container, editor), unmount()}` | |
+| `web/flow-editor/` | Flow mode: the SVG node canvas. Add (toolbar), drag, rename in place, delete, make start screen, connect by dragging from an edge handle (true then false from a condition, swap from the link's menu), pan and zoom; selecting a screen calls `selection.select(id)`. Pure parts (`geometry.js`, `viewport.js`, `links.js`, `actions.js`) and a DOM-free `CanvasController`; `render.js` and `chrome.js` are thin DOM | `createFlowEditor({selection})` → `{name: 'flow', mount(container, editor), unmount()}` | the selection |
+| `web/selection/` | The screen the modes share: page state, kept off the Editor. Clears itself when the screen is deleted or gone after undo; emits `screen-selected {screenId}` | `createSelection({editor, events})` → `get()`, `select(id)` | the editor, events |
+| `web/screen-editor/` | Screens mode: a screen list, the canvas at the screen's size scaled to fit, a properties panel. Select, drag to move (8 px grid), corner handles to resize, arrow keys nudge (1, Shift 10), label, size, type (linked elements: clickable types only, link mark, no delete). Pure parts: `geometry.js` (snap, fit, hit tests, resize, nudge), `render.js` (every element type as a shape tree, `toDom`), a DOM-free `ScreenController`; `panels.js` and `index.js` are thin DOM | `createScreenEditor({selection})` → `{name: 'screens', mount(container, editor), unmount()}`; also exports `renderElement`, `describeElement` | the selection |
+| `web/play/` | The Play mode, a placeholder until built | `createPlayMode({selection})` → `{name, mount(container, editor), unmount()}` | the selection |
 | `web/main.js` | Page composition root | | |
 | `electron/` | Desktop shell: single instance, one window on the server URL, the save dialog for an exported flow (`will-download`), closes the server on quit | `electron/main.js` (composition root, nothing imports it) | |
 | `src/root.js` | Server composition root | `start({port, flowsDir})` → `{url, close()}`; `FLOWBUILDER_FLOWS` overrides `flowsDir` | |
@@ -126,6 +128,30 @@ classDiagram
     Mode <|.. FlowEditor
     FlowEditor --> CanvasController : creates
     CanvasController --> Editor : every change through it
+    class Selection {
+        +get() screenId
+        +select(id)
+    }
+    Selection --> Editor : clears when the screen is gone
+    Selection ..> Events : emits screen-selected
+    CanvasController --> Selection : selects a screen
+    class ScreenController {
+        +pointerDown(p)
+        +pointerMove(p)
+        +pointerUp()
+        +key(key, mods) bool
+        +selectScreen(id)
+        +setLabel(id, text)
+        +setType(id, type)
+        +setItems(id, text)
+        +setSize(preset)
+        +removeSelection()
+        +snapshot() object
+    }
+    Mode <|.. ScreenEditor
+    ScreenEditor --> ScreenController : creates
+    ScreenController --> Editor : every change through it
+    ScreenController --> Selection : opens the selected screen
     class Events {
         +on(name, handler)
         +emit(name, data)
@@ -133,6 +159,7 @@ classDiagram
     WebMain --> Shell : creates
     WebMain --> Events : creates
     WebMain --> Mode : creates flow editor, screens, play
+    WebMain --> Selection : creates, passes to the shell and each mode
     WebMain --> Editor : creates
     WebMain --> FileController : creates via createFiles
     Shell --> Mode : mounts one

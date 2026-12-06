@@ -5,6 +5,8 @@ import { toWorld, toScreen, zoomAt, fitView, wheelFactor, MIN_ZOOM, MAX_ZOOM } f
 import { contains, hitNode, hitHandle, handlePoint, edgePoint, freeSpot, fitLabel, halfExtents } from '../web/flow-editor/geometry.js';
 import { contextItems } from '../web/flow-editor/actions.js';
 import { CanvasController } from '../web/flow-editor/controller.js';
+import { createSelection } from '../web/selection/index.js';
+import { createEvents } from '../web/events/index.js';
 
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} is not ${b}`);
 
@@ -87,6 +89,7 @@ function setup() {
   let changed = 0;
   const controller = new CanvasController({
     editor,
+    selection: createSelection({ editor, events: createEvents() }),
     getSize: () => ({ w: 800, h: 600 }),
     ui: { changed: () => { changed++; }, notify: (t) => notes.push(t), edit: (s) => edits.push(s), menu: (p, items, pick) => menus.push({ p, items, pick }) },
   });

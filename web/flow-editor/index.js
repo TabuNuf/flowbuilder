@@ -3,7 +3,7 @@ import { CanvasController } from './controller.js';
 import { createCanvas } from './render.js';
 import { createToolbar, createEditBox, createContextMenu, createNotice } from './chrome.js';
 
-export function createFlowEditor() {
+export function createFlowEditor({ selection }) {
   let savedView = null; // the view survives a trip to another mode
   let teardown = null;
 
@@ -23,6 +23,7 @@ export function createFlowEditor() {
       const render = () => canvas.draw(controller.snapshot());
       const controller = new CanvasController({
         editor,
+        selection,
         getSize,
         view: savedView ?? undefined,
         ui: { changed: render, notify, edit: (spec) => edit.open(spec), menu: (p, items, pick) => menu.show(p, items, pick) },

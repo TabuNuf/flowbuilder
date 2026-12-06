@@ -1,7 +1,7 @@
 // Top bar with a slot for the File menu and the mode switch; mounts the selected mode.
 export { isMod } from './keys.js';
 
-export function createShell({ container, modes, editor, events }) {
+export function createShell({ container, modes, editor, events, selection }) {
   const labels = { flow: 'Flow', screens: 'Screens', play: 'Play' };
   let current = null;
 
@@ -31,7 +31,7 @@ export function createShell({ container, modes, editor, events }) {
     current = modes.find((mode) => mode.name === name);
     for (const [key, button] of Object.entries(buttons)) button.setAttribute('aria-pressed', String(key === name));
     current.mount(stage, editor);
-    events.emit('mode-changed', { mode: name, screenId: editor.selectedScreenId });
+    events.emit('mode-changed', { mode: name, screenId: selection.get() });
   }
 
   return { select, fileSlot: bar.querySelector('.file-slot') };
