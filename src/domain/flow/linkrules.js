@@ -2,6 +2,8 @@
 export const LINE_STYLES = ['solid', 'dashed', 'dotted'];
 export const WEIGHTS = ['normal', 'bold'];
 export const MIN_SCREEN = { w: 120, h: 48 };
+export const MIN_ACTION = 48; // an action is a circle: this is its smallest diameter
+export const MIN_CONDITION = { w: 64, h: 48 };
 
 const refuse = (reason) => ({ ok: false, reason });
 

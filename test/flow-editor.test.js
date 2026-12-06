@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { Editor } from '../src/domain/editor/index.js';
 import { toWorld, toScreen, zoomAt, fitView, wheelFactor, MIN_ZOOM, MAX_ZOOM } from '../web/flow-editor/viewport.js';
 import { contains, hitNode, hitHandle, handlePoint, edgePoint, freeSpot, fitLabel, halfExtents } from '../web/flow-editor/geometry.js';
+import { wrapLabel, labelBox } from '../web/flow-editor/label.js';
+import { hitResize, dragSize } from '../web/flow-editor/geometry.js';
 import { contextItems } from '../web/flow-editor/actions.js';
 import './helpers/web.js';
 import { createSelection } from '../web/selection/index.js';
@@ -531,4 +533,44 @@ test('two presses on an area title rename it, as does the context menu; one undo
   assert.equal(edits.length, 2);
   menus.at(-1).pick('delete');
   assert.equal(areaOf(editor).length, 0);
+});
+
+const eight = (t) => t.length * 8;
+
+test('a label wraps at spaces, breaks a long word, and ends in an ellipsis when the lines run out', () => {
+  assert.deepEqual(wrapLabel('Main menu', 200, 2, eight), ['Main menu']);
+  assert.deepEqual(wrapLabel('Open the main menu', 80, 3, eight), ['Open the', 'main menu']);
+  assert.deepEqual(wrapLabel('Supercalifragilistic', 80, 3, eight), ['Supercalif', 'ragilistic']);
+  const cut = wrapLabel('one two three four five six', 80, 2, eight);
+  assert.equal(cut.length, 2);
+  assert.ok(cut[1].endsWith('…') && eight(cut[1]) <= 80);
+  assert.deepEqual(wrapLabel('', 80, 2, eight), ['']);
+  assert.ok(labelBox('action', 60, 60).width > labelBox('action', 24, 24).width);
+});
+
+test('a corner drag resizes an action as a circle and a condition as a diamond; any node has the handle', () => {
+  const action = { type: 'action', x: 0, y: 0 };
+  assert.ok(hitResize(action, 40, 40, 1));
+  assert.deepEqual(dragSize(action, 60, 30), { w: 100, h: 100, x: 10, y: 10 });
+  assert.equal(dragSize(action, -30, -30).w, 48);
+  const cond = { type: 'condition', x: 0, y: 0 };
+  assert.ok(hitResize(cond, 85, 55, 1));
+  assert.deepEqual(dragSize(cond, -500, -500), { w: 64, h: 48, x: -53, y: -31 });
+  const big = { type: 'action', x: 0, y: 0, w: 120, h: 120 };
+  assert.equal(handlePoint(big).x, 60);
+  assert.ok(contains(big, 55, 0) && !contains(big, 61, 0));
+});
+
+test('dragging the corner of an action is one undo step and keeps it a circle', () => {
+  const { editor, controller } = setup();
+  const id = editor.addNode('action', { x: 0, y: 0, name: 'Go' }).id;
+  controller.pointerDown(toScreen(controller.view, 0, 0));
+  controller.pointerUp(toScreen(controller.view, 0, 0));
+  const before = editor.entries().length;
+  controller.pointerDown(toScreen(controller.view, 40, 40));
+  controller.pointerMove(toScreen(controller.view, 70, 60));
+  controller.pointerUp(toScreen(controller.view, 70, 60));
+  const node = editor.state().flow.nodes.find((n) => n.id === id);
+  assert.deepEqual([node.w, node.h], [110, 110]);
+  assert.equal(editor.entries().length, before + 1);
 });

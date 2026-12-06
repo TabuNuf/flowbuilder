@@ -8,22 +8,24 @@ const HALF = {
 export const HANDLE_RADIUS = 7;
 
 export const MIN_SCREEN = { w: 120, h: 48 };
+export const MIN_ACTION = 48;
+export const MIN_CONDITION = { w: 64, h: 48 };
 
-// A screen node with its own size uses it; everything else has a fixed shape.
+// A node with its own size uses it; an older file's node has the fixed shape of its type.
 export function halfExtents(node) {
-  if (node.type === 'screen' && node.w && node.h) return { hw: node.w / 2, hh: node.h / 2 };
+  if (node.w && node.h) return { hw: node.w / 2, hh: node.h / 2 };
   return HALF[node.type];
 }
 
-// The corner handle that resizes a screen node, at its bottom-right.
+// The corner handle that resizes a node, at the bottom-right of its box.
 export function resizePoint(node) {
   const { hw, hh } = halfExtents(node);
   return { x: node.x + hw, y: node.y + hh };
 }
 
-// True when the point is on the node's resize handle (screen nodes only).
+// True when the point is on the node's resize handle.
 export function hitResize(node, x, y, k) {
-  if (node?.type !== 'screen') return false;
+  if (!node) return false;
   const p = resizePoint(node);
   return Math.hypot(x - p.x, y - p.y) <= (HANDLE_RADIUS + 4) / k;
 }
@@ -33,8 +35,14 @@ export function dragSize(node, x, y) {
   const { hw, hh } = halfExtents(node);
   const left = node.x - hw;
   const top = node.y - hh;
-  const w = Math.max(MIN_SCREEN.w, Math.round(x - left));
-  const h = Math.max(MIN_SCREEN.h, Math.round(y - top));
+  let w, h;
+  if (node.type === 'action') {
+    w = h = Math.max(MIN_ACTION, Math.round(Math.max(x - left, y - top)));
+  } else {
+    const min = node.type === 'condition' ? MIN_CONDITION : MIN_SCREEN;
+    w = Math.max(min.w, Math.round(x - left));
+    h = Math.max(min.h, Math.round(y - top));
+  }
   return { w, h, x: Math.round(left + w / 2), y: Math.round(top + h / 2) };
 }
 

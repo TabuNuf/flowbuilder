@@ -29,6 +29,22 @@ test('resizeNode sets a screen size, refuses small sizes and non-screens', () =>
   assert.equal(g.node(main).w, 220);
 });
 
+test('resizeNode: an action stays a circle of at least 48, a condition is at least 64 x 48', () => {
+  const g = new FlowGraph();
+  const a = g.addNode('action', { name: 'Go' }).id;
+  const c = g.addNode('condition', { name: 'Dev' }).id;
+  assert.equal(g.resizeNode(a, 100, 100).ok, true);
+  assert.equal(g.resizeNode(a, 48, 48, 3, 4).ok, true);
+  assert.deepEqual([g.node(a).w, g.node(a).h, g.node(a).x, g.node(a).y], [48, 48, 3, 4]);
+  assert.equal(g.resizeNode(a, 47, 47).ok, false);
+  assert.equal(g.resizeNode(a, 100, 60).ok, false);
+  assert.equal(g.resizeNode(c, 64, 48).ok, true);
+  assert.equal(g.resizeNode(c, 63, 48).ok, false);
+  assert.equal(g.resizeNode(c, 64, 47).ok, false);
+  assert.equal(g.resizeNode(c, 300, 100).ok, true);
+  assert.deepEqual([g.node(c).w, g.node(c).h], [300, 100]);
+});
+
 test('setLinkStyle sets fields, drops defaults and refuses bad values', () => {
   const { g, l1 } = build();
   assert.equal(g.setLinkStyle(l1, { both: true, line: 'dashed', weight: 'bold' }).ok, true);

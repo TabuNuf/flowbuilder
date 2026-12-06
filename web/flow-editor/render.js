@@ -1,6 +1,7 @@
 // Draws the flow as SVG from a controller snapshot. Names go in as text content, never as markup.
 import { halfExtents, handlePoint, resizePoint, fitLabel, HANDLE_RADIUS } from './geometry.js';
 import { TITLE_H } from './area-geometry.js';
+import { wrapLabel, labelBox, textMeasure, LINE_HEIGHT } from './label.js';
 import { linkCurve, curvePoint, isCurved, linkLabel } from './links.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -27,17 +28,30 @@ function shape(node, cls = 'shape', pad = 0) {
 
 export const OUTLINE_GAP = 4;
 
+// Centred lines of text around the node's middle; the lines from `subFrom` on are the small second kind.
+function drawLines(g, lines, node, subFrom) {
+  lines.forEach((line, i) => {
+    const attrs = { x: node.x, y: node.y + (i - (lines.length - 1) / 2) * LINE_HEIGHT };
+    if (i >= subFrom) attrs.class = 'sub';
+    g.append(svgEl('text', attrs, line));
+  });
+}
+
 function drawNode(node, snap) {
   const selected = snap.selection?.kind === 'node' && snap.selection.id === node.id;
   const g = svgEl('g', { class: `node node-${node.type}${selected ? ' selected' : ''}${snap.draft?.target === node.id ? ' link-target' : ''}`, 'data-id': node.id });
   g.append(svgEl('title', {}, node.name), shape(node));
   if (selected) g.append(shape(node, 'outline', OUTLINE_GAP));
   const { hw, hh } = halfExtents(node);
+  const box = labelBox(node.type, hw, hh);
+  const measure = textMeasure();
   if (node.type === 'condition') {
-    g.append(svgEl('text', { x: node.x, y: node.y - 8 }, fitLabel(node.name, 16)));
-    g.append(svgEl('text', { class: 'sub', x: node.x, y: node.y + 12 }, fitLabel(`if ${node.condition}`, 18)));
+    // The condition's test is one line under the name, which gets the lines left over.
+    const lines = wrapLabel(node.name, box.width, box.lines - 1, measure);
+    const sub = wrapLabel(`if ${node.condition}`, box.width, 1, measure)[0];
+    drawLines(g, [...lines, sub], node, lines.length);
   } else {
-    g.append(svgEl('text', { x: node.x, y: node.y }, fitLabel(node.name, node.type === 'action' ? 11 : 22)));
+    drawLines(g, wrapLabel(node.name, box.width, box.lines, measure), node, Infinity);
   }
   if (node.type === 'screen' && snap.startScreenId === node.id) {
     const x = node.x - hw;
@@ -46,7 +60,7 @@ function drawNode(node, snap) {
   }
   const h = handlePoint(node);
   g.append(svgEl('circle', { class: 'handle', cx: h.x, cy: h.y, r: HANDLE_RADIUS }));
-  if (selected && node.type === 'screen') {
+  if (selected) {
     const c = resizePoint(node);
     g.append(svgEl('rect', { class: 'resize-handle', x: c.x - 5, y: c.y - 5, width: 10, height: 10 }));
   }
