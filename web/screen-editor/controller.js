@@ -3,7 +3,7 @@
 // Every change goes through the Editor, so it is recorded; a refusal's reason goes to ui.notify.
 // The page feeds pointer positions in canvas units (page pixels divided by the scale) and, after each render, every
 // element's measured box (setBoxes). ui: {changed(), notify(text)}.
-import { COMPONENTS, CLICKABLE_TYPES, SIZE_PRESETS, PATTERNS, flatten } from '/domain/screens/index.js';
+import { COMPONENTS, CLICKABLE_TYPES, SIZE_PRESETS, PATTERNS, ROOT_ID, flatten } from '/domain/screens/index.js';
 import { fitScale, hitHandle } from './geometry.js';
 import { pickAt, stepIn, dropTarget } from './hits.js';
 import { startGesture, arrowCommand, previewTree } from './drag.js';
@@ -80,6 +80,7 @@ export class ScreenController {
       selected: [...this.selected],
       dragging: Boolean(this.#press?.moved),
       props: this.properties(),
+      layout: this.layout(),
     };
   }
 
@@ -99,6 +100,19 @@ export class ScreenController {
     const box = this.#boxes[e.id] ?? { x: 0, y: 0, w: 0, h: 0 };
     const [x, y, w, h] = [box.x, box.y, box.w, box.h].map(Math.round);
     return { id: e.id, label: e.label, type: e.type, types, linked, items: e.items ?? null, x, y, w, h };
+  }
+
+  // The layout section's content: the selection's style, or the screen root's with nothing selected.
+  layout() {
+    const e = this.#element(this.selectedId);
+    const root = this.screen?.root;
+    return e ? { id: e.id, style: e.style ?? {}, isRoot: false } : root ? { id: ROOT_ID, style: root.style ?? {}, isRoot: true } : null;
+  }
+
+  // One layout field committed: a partial style for the element, or the root; one history entry, a refusal in the notice.
+  setStyle(id, partial) {
+    if (id === ROOT_ID || this.#element(id)) this.#apply(this.#editor.setElementStyle(this.screenId, id, partial));
+    this.#ui.changed();
   }
 
   selectScreen(id) {

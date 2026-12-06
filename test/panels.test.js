@@ -179,3 +179,61 @@ test('a click on a row selects through the controller; the root row clears; a ro
   assert.equal(notes.length, 1, 'the refusal is shown');
   assert.equal(editor.entries().length, count, 'a refused move records nothing');
 });
+
+test('the layout model groups the settings in order, shows offsets only when absolute, greys defaults, and the root takes few', async () => {
+  const { layoutModel, styleChange } = await import('../web/screen-editor/layout-panel.js');
+  const names = (m) => m.map((g) => g.name);
+  const rel = layoutModel({ width: 200, flexDirection: 'row' });
+  assert.deepEqual(names(rel), ['Position', 'Size', 'Children', 'Item', 'Spacing']);
+  assert.deepEqual(rel[0].fields.map((f) => f.key), ['position']);
+  assert.equal(rel[1].fields.find((f) => f.key === 'width').value, '200');
+  assert.equal(rel[1].fields.find((f) => f.key === 'width').isDefault, false);
+  assert.equal(rel[1].fields.find((f) => f.key === 'height').isDefault, true);
+  assert.equal(rel[2].fields.find((f) => f.key === 'flexDirection').value, 'row');
+  assert.equal(rel[4].fields.length, 8, 'four margins and four paddings');
+  const abs = layoutModel({ position: 'absolute', left: 8 });
+  assert.deepEqual(abs[0].fields.map((f) => f.key), ['position', 'left', 'top', 'right', 'bottom']);
+  const root = layoutModel({}, { isRoot: true });
+  assert.deepEqual(names(root), ['Children', 'Spacing']);
+  assert.equal(root[1].fields.length, 4, 'padding only');
+  assert.deepEqual(styleChange('width', ''), { width: null });
+  assert.deepEqual(styleChange('width', '50%'), { width: '50%' });
+});
+
+test('each layout change is one setElementStyle, an empty selection edits the root, and a bad length shows the reason', async () => {
+  const { ScreenController } = await import('../web/screen-editor/controller.js');
+  const { createSelection } = await import('../web/selection/index.js');
+  const { createEvents } = await import('../web/events/index.js');
+  const { styleChange } = await import('../web/screen-editor/layout-panel.js');
+  const { editor, screen, box, root } = layerSetup();
+  const notes = [];
+  const controller = new ScreenController({ editor, selection: createSelection({ editor, events: createEvents() }), getSize: () => ({ w: 960, h: 540 }), ui: { changed() {}, notify: (t) => notes.push(t) } });
+  const find = () => root().children.find((c) => c.id === box);
+  controller.select(box);
+  assert.equal(controller.layout().id, box);
+  const set = (key, text) => controller.setStyle(controller.layout().id, styleChange(key, text));
+  const before = editor.entries().length;
+  const changes = [['position', 'absolute'], ['left', '24'], ['top', '10%'], ['width', '300'], ['minWidth', '100'], ['flexDirection', 'row'], ['flexWrap', 'wrap'], ['justifyContent', 'center'], ['alignSelf', 'center'], ['flexGrow', '1'], ['flexBasis', '50%'], ['marginLeft', '4'], ['paddingTop', '8']];
+  changes.forEach(([key, text], i) => {
+    set(key, text);
+    assert.equal(editor.entries().length, before + i + 1, `${key} is one entry`);
+  });
+  assert.deepEqual([find().style.position, find().style.left, find().style.top, find().style.flexGrow, find().style.flexBasis], ['absolute', 24, '10%', 1, '50%']);
+  assert.match(editor.entries().at(-1), /^Change layout of/);
+  set('left', '');
+  assert.equal(find().style.left, undefined, 'an empty field clears it');
+  assert.equal(notes.length, 0);
+  const count = editor.entries().length;
+  set('width', 'wide');
+  assert.equal(notes.length, 1);
+  assert.match(notes[0], /Width/);
+  assert.equal(editor.entries().length, count, 'a refused length records nothing');
+  controller.select(null);
+  assert.deepEqual(controller.layout(), { id: 'root', style: {}, isRoot: true });
+  set('flexDirection', 'row');
+  set('paddingLeft', '16');
+  assert.deepEqual([root().style.flexDirection, root().style.paddingLeft], ['row', 16]);
+  set('width', '10');
+  assert.equal(notes.length, 2, 'the root has no width setting');
+  assert.ok(screen);
+});

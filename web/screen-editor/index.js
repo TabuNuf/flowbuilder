@@ -45,6 +45,7 @@ export function createScreenEditor({ selection, isTyping }) {
         onLabel: (id, text) => controller.setLabel(id, text),
         onType: (id, type) => controller.setType(id, type),
         onItems: (id, text) => controller.setItems(id, text),
+        onStyle: (id, partial) => controller.setStyle(id, partial),
         onDelete: () => controller.removeSelection(),
       });
 
@@ -63,7 +64,7 @@ export function createScreenEditor({ selection, isTyping }) {
         canvas.replaceChildren(tree);
         for (const id of snap.selected) canvas.querySelector(`[data-id="${CSS.escape(id)}"]`)?.classList.add('selected');
         controller.setBoxes(measure(k));
-        if (!snap.dragging) props.update({ ...snap, props: controller.properties() }); // after measuring: it shows the box
+        if (!snap.dragging) props.update({ ...snap, props: controller.properties(), layout: controller.layout() }); // after measuring: it shows the box
         const over = controller.overlay();
         if (over.handles) {
           for (const h of handlePoints(over.handles)) {

@@ -1,4 +1,6 @@
 // The side panels of the screen editor: the screen list and the properties of the selection. Thin DOM over controller snapshots.
+import { layoutModel, renderLayout } from './layout-panel.js';
+
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -43,16 +45,17 @@ export function createScreenList(host, { onPick }) {
   };
 }
 
-export function createProperties(host, { onSize, onLabel, onType, onItems, onDelete }) {
+export function createProperties(host, { onSize, onLabel, onType, onItems, onStyle, onDelete }) {
   const box = el('div', 'se-props');
   host.append(box);
   return {
-    update({ size, sizes, props, screenId }) {
+    update({ size, sizes, props, screenId, layout }) {
       box.replaceChildren(el('h3', 'se-heading', 'Properties'));
       if (!screenId) return;
       const current = sizes.find((s) => s.w === size.w && s.h === size.h)?.id;
       box.append(field('Canvas size', select(sizes.map((s) => ({ value: s.id, name: s.name })), current, onSize)));
-      if (!props) { box.append(el('p', 'se-empty', 'Select an element.')); return; }
+      const layoutSection = () => layout && box.append(renderLayout(layoutModel(layout.style, { isRoot: layout.isRoot }), (partial) => onStyle(layout.id, partial)));
+      if (!props) { box.append(el('p', 'se-empty', 'Select an element, or set the screen below.')); layoutSection(); return; }
       if (props.group) {
         box.append(el('p', 'se-note', `A group of ${props.group} pieces. Dragging moves them together. Double-click a piece to edit it alone.`));
         const del = el('button', 'se-delete', 'Delete group');
@@ -76,7 +79,7 @@ export function createProperties(host, { onSize, onLabel, onType, onItems, onDel
         items.addEventListener('change', () => onItems(props.id, items.value));
         box.append(field('Items, one per line', items));
       }
-      box.append(el('p', 'se-geometry', `x ${props.x}, y ${props.y}, ${props.w} × ${props.h}`));
+      layoutSection();
       if (props.linked) box.append(el('p', 'se-note', '↗ Linked to an action. Delete the action in Flow mode to remove it.'));
       const del = el('button', 'se-delete', 'Delete');
       del.type = 'button';
