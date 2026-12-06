@@ -5,12 +5,6 @@ const HANDLE_REACH = 7; // pixels on the page around a corner that still grab it
 
 export const snap = (value, grid = GRID) => Math.round(value / grid) * grid;
 
-// The scale that shows the whole canvas inside the pane; never above 1, never zero.
-export function fitScale(size, avail) {
-  const k = Math.min(1, avail.w / size.w, avail.h / size.h);
-  return Number.isFinite(k) && k > 0 ? k : 0.05;
-}
-
 export const contains = (rect, x, y) => x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h;
 
 const CORNERS = { nw: (r) => [r.x, r.y], ne: (r) => [r.x + r.w, r.y], sw: (r) => [r.x, r.y + r.h], se: (r) => [r.x + r.w, r.y + r.h] };

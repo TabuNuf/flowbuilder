@@ -113,16 +113,3 @@ export function createProperties(host, { onSize, onLabel, onType, onItems, onSty
   };
 }
 
-// A short message at the bottom of the stage; it fades after a few seconds.
-export function createNotice(host) {
-  const note = el('div', 'se-notice');
-  note.hidden = true;
-  host.append(note);
-  let timer = null;
-  return function notify(text) {
-    note.textContent = text;
-    note.hidden = false;
-    clearTimeout(timer);
-    timer = setTimeout(() => { note.hidden = true; }, 3500);
-  };
-}

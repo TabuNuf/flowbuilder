@@ -1,12 +1,12 @@
 // Flow mode: the node canvas. Wires the controller to the page: pointer events in, SVG out.
 import { CanvasController } from './controller.js';
 import { createCanvas } from './render.js';
-import { createToolbar, createEditBox, createContextMenu, createDropMenu, createNotice } from './chrome.js';
+import { createToolbar, createEditBox, createContextMenu, createDropMenu } from './chrome.js';
 import { nodeProperties, createNodeProperties } from './properties.js';
 import { linkProperties, createLinkProperties } from './link-properties.js';
 
 // `conditionsPanel` is the root's shared conditions panel, drawn at the right of the canvas.
-export function createFlowEditor({ selection, conditionsPanel, isTyping }) {
+export function createFlowEditor({ selection, conditionsPanel, isTyping, notify }) {
   let savedView = null; // the view survives a trip to another mode
   let teardown = null;
 
@@ -25,7 +25,6 @@ export function createFlowEditor({ selection, conditionsPanel, isTyping }) {
       const edit = createEditBox(wrap);
       const menu = createContextMenu(wrap);
       const drop = createDropMenu(wrap);
-      const notify = createNotice(wrap);
       const { svg } = canvas;
       const getSize = () => { const r = wrap.getBoundingClientRect(); return { w: r.width, h: r.height }; };
       const render = () => {

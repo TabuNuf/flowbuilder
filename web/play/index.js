@@ -1,7 +1,7 @@
 // Play mode: the current screen drawn read only with the wireframe renderer, linked elements clickable, a Back control,
 // the dead-end note, and the shared conditions panel beside it. The logic lives in session.js.
 import { PlaySession } from './session.js';
-import { fitScale } from './layout.js';
+import { fitScale } from '../wireframe/index.js';
 import { renderScreen } from '../wireframe/index.js';
 
 // `conditionsPanel` is the root's shared conditions panel.

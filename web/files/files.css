@@ -53,15 +53,3 @@
 .dialog button[type="submit"] { background: var(--accent); color: var(--accent-text); }
 .dialog-list { margin: 0; padding: 0; list-style: none; max-height: 50vh; overflow: auto; }
 .dialog-list li { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 2px 0; color: var(--text-muted); font-size: 12px; }
-.toast {
-  position: fixed;
-  left: 50%;
-  bottom: 24px;
-  transform: translateX(-50%);
-  max-width: 70vw;
-  padding: 8px 14px;
-  color: var(--accent-text);
-  background: var(--accent);
-  border-radius: 6px;
-  box-shadow: 0 4px 12px var(--shadow);
-}

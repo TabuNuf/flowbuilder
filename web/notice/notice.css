@@ -1,0 +1,12 @@
+.notice {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  max-width: 70vw;
+  padding: 8px 14px;
+  color: var(--accent-text);
+  background: var(--accent);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px var(--shadow);
+}

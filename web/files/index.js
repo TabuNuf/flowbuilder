@@ -1,7 +1,7 @@
 // The File menu: new, open, save, export, the flow's name with an unsaved dot, and Cmd-S.
 import { createFileController } from './controller.js';
 import { createFlowsApi } from './api.js';
-import { createDialogs, createToast } from './dialog.js';
+import { createDialogs } from './dialog.js';
 import { downloadText } from './download.js';
 
 const ITEMS = [
@@ -12,12 +12,12 @@ const ITEMS = [
 ];
 
 // `isMod` is the shell's shortcut helper; `extraItems` ({label, run}) are menu items the root adds after Export.
-export function createFiles({ editor, isMod, extraItems = [] }) {
+export function createFiles({ editor, isMod, notify, extraItems = [] }) {
   const dialogs = createDialogs();
   const controller = createFileController({
     editor,
     api: createFlowsApi(),
-    ui: { ...dialogs, notify: createToast() },
+    ui: { ...dialogs, notify },
     download: downloadText,
   });
   let root = null;

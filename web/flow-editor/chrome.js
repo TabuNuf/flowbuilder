@@ -1,4 +1,4 @@
-// The small pieces of page furniture the flow canvas needs: toolbar, in-place name box, context menu, notice.
+// The small pieces of page furniture the flow canvas needs: toolbar, in-place name box, context menu.
 import { svgEl } from './render.js';
 
 function button(label, onClick, icon) {
@@ -148,17 +148,3 @@ export function createDropMenu(host) {
   };
 }
 
-export function createNotice(host) {
-  let timer = null;
-  let node = null;
-  return function notify(text) {
-    node?.remove();
-    node = document.createElement('div');
-    node.className = 'flow-notice';
-    node.setAttribute('role', 'status');
-    node.textContent = text;
-    host.append(node);
-    clearTimeout(timer);
-    timer = setTimeout(() => { node?.remove(); node = null; }, 5000);
-  };
-}

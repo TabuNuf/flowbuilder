@@ -73,17 +73,6 @@
 .flow-menu button { display: block; width: 100%; border-color: transparent; text-align: left; }
 .flow-drop button { display: flex; align-items: center; gap: 6px; }
 .flow-drop-reason { max-width: 240px; padding: 4px 8px; color: var(--text-muted); font-size: 13px; }
-.flow-notice {
-  position: absolute;
-  left: 50%;
-  bottom: 16px;
-  transform: translateX(-50%);
-  max-width: 80%;
-  padding: 8px 14px;
-  color: var(--accent-text);
-  background: var(--accent);
-  border-radius: 6px;
-}
 
 .link .line { fill: none; stroke: var(--marker); stroke-width: 2.25; stroke-linecap: round; }
 .link:hover .line { stroke: var(--marker-strong); }

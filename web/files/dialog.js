@@ -85,18 +85,3 @@ export function createDialogs() {
   };
 }
 
-// A short message that fades itself; role=status so it is announced.
-export function createToast() {
-  let timer = null;
-  let node = null;
-  return function notify(message) {
-    node?.remove();
-    node = document.createElement('div');
-    node.className = 'toast';
-    node.setAttribute('role', 'status');
-    node.textContent = message;
-    document.body.append(node);
-    clearTimeout(timer);
-    timer = setTimeout(() => { node?.remove(); node = null; }, 5000);
-  };
-}

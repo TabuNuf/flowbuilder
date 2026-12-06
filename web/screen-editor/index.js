@@ -1,13 +1,13 @@
 // Screens mode: the screen list, the canvas at the screen's size scaled to fit, and the properties panel.
 // Wires the controller to the page; the tree is drawn by the wireframe module, which Play uses too, then measured.
 import { ScreenController } from './controller.js';
-import { createScreenList, createProperties, createNotice } from './panels.js';
+import { createScreenList, createProperties } from './panels.js';
 import { renderScreen } from '../wireframe/index.js';
 import { handlePoints } from './geometry.js';
 import { createLayers } from './layers.js';
 import { createPalette, createFoldState, DRAG_TYPE, parsePayload } from './palette.js';
 
-export function createScreenEditor({ selection, isTyping }) {
+export function createScreenEditor({ selection, isTyping, notify }) {
   let teardown = null;
   const fold = createFoldState(); // palette folds last for the session, across mounts
 
@@ -34,7 +34,6 @@ export function createScreenEditor({ selection, isTyping }) {
       root.append(side, stage, aside);
       container.append(root);
 
-      const notify = createNotice(stage);
       const getSize = () => { const r = wrap.getBoundingClientRect(); return { w: Math.max(r.width - 32, 1), h: Math.max(r.height - 32, 1) }; };
       const controller = new ScreenController({ editor, selection, getSize, ui: { changed: () => draw(), notify } });
       const list = createScreenList(side, { onPick: (id) => controller.selectScreen(id) });

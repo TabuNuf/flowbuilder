@@ -7,7 +7,7 @@ import { createSelection } from '../web/selection/index.js';
 import { createEvents } from '../web/events/index.js';
 
 const { PlaySession } = await import('../web/play/session.js');
-const { fitScale } = await import('../web/play/layout.js');
+const { fitScale } = await import('../web/wireframe/index.js');
 
 // Menu: [Play] to Game; [Unlock] sets Dev mode, back to Menu; [Options] through (Dev?) to Debug or nothing; [Dead] nowhere.
 function setup() {

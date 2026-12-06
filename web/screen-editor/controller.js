@@ -4,7 +4,8 @@
 // The page feeds pointer positions in canvas units (page pixels divided by the scale) and, after each render, every
 // element's measured box (setBoxes). ui: {changed(), notify(text)}.
 import { COMPONENTS, CLICKABLE_TYPES, SIZE_PRESETS, PATTERNS, ROOT_ID, flatten } from '/domain/screens/index.js';
-import { fitScale, hitHandle } from './geometry.js';
+import { hitHandle } from './geometry.js';
+import { fitScale } from '../wireframe/index.js';
 import { pickAt, stepIn, dropTarget } from './hits.js';
 import { startGesture, arrowCommand, previewTree } from './drag.js';
 

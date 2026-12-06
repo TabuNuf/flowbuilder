@@ -6,6 +6,7 @@ import { flatten } from '../src/domain/screens/index.js';
 import { layoutBoxes } from './helpers/boxes.js';
 
 const geo = await import('../web/screen-editor/geometry.js');
+const { fitScale } = await import('../web/wireframe/index.js');
 const hits = await import('../web/screen-editor/hits.js');
 const { describeElement, toDom } = await import('../web/wireframe/index.js');
 const { ScreenController } = await import('../web/screen-editor/controller.js');
@@ -16,9 +17,9 @@ test('snapping rounds to the 8 px grid and fitting never enlarges past 1', () =>
   assert.equal(geo.snap(11), 8);
   assert.equal(geo.snap(12), 16);
   assert.equal(geo.snap(-5), -8);
-  assert.equal(geo.fitScale({ w: 1920, h: 1080 }, { w: 960, h: 960 }), 0.5);
-  assert.equal(geo.fitScale({ w: 390, h: 844 }, { w: 2000, h: 2000 }), 1);
-  assert.ok(geo.fitScale({ w: 1920, h: 1080 }, { w: 0, h: 0 }) > 0);
+  assert.equal(fitScale({ w: 1920, h: 1080 }, { w: 960, h: 960 }), 0.5);
+  assert.equal(fitScale({ w: 390, h: 844 }, { w: 2000, h: 2000 }), 1);
+  assert.ok(fitScale({ w: 1920, h: 1080 }, { w: 0, h: 0 }) > 0);
 });
 
 // root > a (row: a1, a2 > a2x), b, and c absolute over a.
