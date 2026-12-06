@@ -36,6 +36,11 @@ Why: a standard changed from inside each project slides, because every project s
 - A Design.md line that a test parses (the palette list in Screens, read by test/catalogue.test.js) changes in the same commit as the code it describes. A design change ahead of the code is written beside that line, not into it.
   Why: in EPIC-005 planning, adding Group to the palette list before the code had it failed the suite before the first build.
 
+## Page styles
+
+- Each page module owns its stylesheet beside its code (`web/<module>/<module>.css`), linked from `web/index.html`; `web/styles.css` holds only the page base and `web/tokens.css` the tokens.
+  Why: in EPIC-003 one shared styles.css had grown to 380 lines across every mode, past the size limit, and a module could not be removed with its look.
+
 ## Install
 
 - After `npm install`, when `node_modules/electron/dist` is missing, run `node node_modules/electron/install.js` once.
@@ -48,3 +53,4 @@ Why: a standard changed from inside each project slides, because every project s
 - 2026-12-06: Checking the page and Install, from EPIC-002.
 - 2026-12-06: Page input, from EPIC-004.
 - 2026-12-06: Design doc, from EPIC-005.
+- 2026-12-06: Page styles, from EPIC-003.
