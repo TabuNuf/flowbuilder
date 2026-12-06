@@ -3,7 +3,7 @@
 In short: The flow canvas and the screen palette become easier to read and edit: renaming, resizing, link settings, adding from a link, areas, a nicer canvas, and a File menu that shows.
 Why it exists: Tabu's narrated session of the built app, 2026-12-06 (17 points, ruled "all fix", 9 and 15 merged); it adds to what EPIC-002 built.
 
-Status: Planned
+Status: Active
 Design: Design.md, sections Flow, Screens and Files
 Order: after EPIC-002
 Source: Bandicam_20261206_104058.mp4 and its transcript; frames in ~/Documents/ScreenCaptures/Bandicam_20261206_104058_frames/
