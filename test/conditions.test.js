@@ -7,7 +7,7 @@ import { createSelection } from '../web/selection/index.js';
 import { createEvents } from '../web/events/index.js';
 
 const { conditionRows } = await import('../web/conditions-panel/rows.js');
-const { actionProperties, nextSets } = await import('../web/flow-editor/properties.js');
+const { nodeProperties, nextSets } = await import('../web/flow-editor/properties.js');
 const { CanvasController } = await import('../web/flow-editor/controller.js');
 
 function flowWithCondition() {
@@ -71,11 +71,12 @@ test('an unused name and its value survive a save and open', () => {
 test('the action properties list every name with the ones the action sets checked', () => {
   const { ed, act, cond } = flowWithCondition();
   const flow = ed.state().flow;
-  assert.equal(actionProperties(flow, null), null);
-  assert.equal(actionProperties(flow, { kind: 'node', id: cond }), null);
-  assert.equal(actionProperties(flow, { kind: 'link', id: act }), null);
-  assert.deepEqual(actionProperties(flow, { kind: 'node', id: act }), {
+  assert.equal(nodeProperties(flow, null), null);
+  assert.equal(nodeProperties(flow, { kind: 'node', id: cond }).options, null);
+  assert.equal(nodeProperties(flow, { kind: 'link', id: act }), null);
+  assert.deepEqual(nodeProperties(flow, { kind: 'node', id: act }), {
     id: act,
+    type: 'action',
     name: 'Unlock',
     options: [{ name: 'Developer mode', checked: false }, { name: 'Unlocked', checked: true }],
   });

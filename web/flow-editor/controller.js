@@ -8,6 +8,10 @@ import { contextItems } from './actions.js';
 import { nextSets } from './properties.js';
 
 const THRESHOLD = 3; // pixels a press must travel before it is a drag
+const DOUBLE_MS = 500; // two presses on one node this close in time are a double-click
+
+// The page cannot use the browser's dblclick: every press redraws the SVG, and Chromium drops click and dblclick
+// when the pressed element is replaced. So the controller counts presses itself, from their timestamps.
 
 export class CanvasController {
   #editor;
@@ -15,6 +19,7 @@ export class CanvasController {
   #ui;
   #getSize;
   #drag = null;
+  #lastPress = null; // { id, p, time } of the last plain press on a node, for double-click
   view;
   selection = null;
 
@@ -50,7 +55,8 @@ export class CanvasController {
     if (this.selection && !has(this.selection.id)) this.selection = null;
   }
 
-  pointerDown(p) {
+  // `time` is the event's timestamp in ms; without it a press never counts toward a double-click.
+  pointerDown(p, time) {
     const w = toWorld(this.view, p.x, p.y);
     const flow = this.#editor.state().flow;
     const top = hitNode(flow.nodes, w.x, w.y);
@@ -59,6 +65,9 @@ export class CanvasController {
     if (grip && (!top || flow.nodes.indexOf(top) <= flow.nodes.indexOf(grip))) {
       this.#selectNode(grip);
       this.#drag = { kind: 'link', from: grip.id, start: p, cursor: w, target: null, moved: false };
+    } else if (top && this.#isSecondPress(top.id, p, time)) {
+      this.#selectNode(top);
+      this.#drag = { kind: 'rename', id: top.id };
     } else if (top) {
       this.#selectNode(top);
       this.#drag = { kind: 'node', id: top.id, start: p, origin: { x: top.x, y: top.y }, pos: { x: top.x, y: top.y }, moved: false };
@@ -67,7 +76,15 @@ export class CanvasController {
       this.selection = link ? { kind: 'link', id: link.id } : null;
       this.#drag = link ? null : { kind: 'pan', start: p, view: { ...this.view } };
     }
+    const d = this.#drag;
+    this.#lastPress = d?.kind === 'node' && time !== undefined ? { id: d.id, p, time } : null;
     this.#ui.changed();
+  }
+
+  #isSecondPress(id, p, time) {
+    const last = this.#lastPress;
+    return !!last && time !== undefined && last.id === id && time - last.time <= DOUBLE_MS
+      && Math.hypot(p.x - last.p.x, p.y - last.p.y) < THRESHOLD * 2;
   }
 
   pointerMove(p) {
@@ -93,24 +110,23 @@ export class CanvasController {
   pointerUp(p) {
     const d = this.#drag;
     this.#drag = null;
-    if (d?.kind === 'node' && d.moved) this.#apply(this.#editor.moveNode(d.id, d.pos.x, d.pos.y));
+    if (d?.kind === 'node' && d.moved) {
+      this.#lastPress = null; // a drag is not the first half of a double-click
+      this.#apply(this.#editor.moveNode(d.id, d.pos.x, d.pos.y));
+    }
     if (d?.kind === 'link' && d.moved) {
       const at = p ? toWorld(this.view, p.x, p.y) : d.cursor;
       const target = hitNode(this.#editor.state().flow.nodes, at.x, at.y);
       if (target) this.#connect(d.from, target.id);
     }
     this.#ui.changed();
+    // On the release, not the press: the press's own focus change would close the box at once.
+    if (d?.kind === 'rename') this.startRename(d.id);
   }
 
   wheel(p, deltaY) {
     this.view = zoomAt(this.view, p.x, p.y, wheelFactor(deltaY));
     this.#ui.changed();
-  }
-
-  doubleClick(p) {
-    const w = toWorld(this.view, p.x, p.y);
-    const node = hitNode(this.#editor.state().flow.nodes, w.x, w.y);
-    if (node) this.startRename(node.id);
   }
 
   contextMenu(p) {

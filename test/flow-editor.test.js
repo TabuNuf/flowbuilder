@@ -185,10 +185,15 @@ test('dragging empty space pans and wheel zooms around the pointer', () => {
   near(after.y, w.y);
 });
 
-test('rename in place goes through the editor; an empty or unchanged name does nothing', () => {
+// Two presses with timestamps, as the page sends them; each press redraws, so the browser's dblclick never comes.
+const doublePress = (c, p, t = 1000) => { c.pointerDown(p, t); c.pointerUp(p); c.pointerDown(p, t + 200); c.pointerUp(p); };
+
+test('a double press on a node renames it in place through the editor; an empty or unchanged name does nothing', () => {
   const { editor, controller, edits, id } = withNode();
-  controller.doubleClick({ x: 200, y: 150 });
+  doublePress(controller, { x: 200, y: 150 });
+  assert.equal(edits.length, 1);
   assert.equal(edits[0].initial, 'Main menu');
+  assert.deepEqual(controller.selection, { kind: 'node', id });
   const count = editor.entries().length;
   edits[0].commit('  ');
   edits[0].commit('Main menu');
@@ -196,9 +201,39 @@ test('rename in place goes through the editor; an empty or unchanged name does n
   edits[0].commit('Title screen');
   assert.equal(editor.state().flow.nodes[0].name, 'Title screen');
   assert.equal(editor.entries().at(-1), 'Rename "Main menu" to "Title screen"');
-  controller.doubleClick({ x: 700, y: 500 });
-  assert.equal(edits.length, 1, 'double-click on empty space edits nothing');
-  assert.ok(id);
+  doublePress(controller, { x: 700, y: 500 });
+  assert.equal(edits.length, 1, 'a double press on empty space edits nothing');
+});
+
+test('slow presses, a drag, or presses without timestamps are not a double-click', () => {
+  const { controller, edits } = withNode();
+  const p = { x: 200, y: 150 };
+  controller.pointerDown(p, 1000); controller.pointerUp(p);
+  controller.pointerDown(p, 1800); controller.pointerUp(p);
+  assert.equal(edits.length, 0, 'too slow');
+  controller.pointerDown(p, 3000); controller.pointerMove({ x: 240, y: 150 }); controller.pointerUp();
+  controller.pointerDown({ x: 240, y: 150 }, 3100); controller.pointerUp();
+  assert.equal(edits.length, 0, 'the first press was a drag');
+  controller.pointerDown(p); controller.pointerUp(p);
+  controller.pointerDown(p); controller.pointerUp(p);
+  assert.equal(edits.length, 0, 'no timestamps');
+});
+
+test('the properties panel shows a Name field for any node, and it renames through the editor', async () => {
+  const { nodeProperties } = await import('../web/flow-editor/properties.js');
+  const { editor, controller, id } = withNode();
+  editor.addNode('action', { name: 'Open', x: 400, y: 150 });
+  const act = editor.state().flow.nodes[1].id;
+  const flow = editor.state().flow;
+  assert.equal(nodeProperties(flow, null), null);
+  assert.deepEqual(nodeProperties(flow, { kind: 'node', id }), { id, type: 'screen', name: 'Main menu', options: null });
+  assert.equal(nodeProperties(flow, { kind: 'node', id: act }).name, 'Open');
+  // The panel's Enter or blur calls commitRename with the node it was focused on.
+  controller.commitRename(id, 'Title screen');
+  controller.commitRename(act, ' Start game ');
+  const [screen, action] = editor.state().flow.nodes;
+  assert.deepEqual([screen.name, action.name], ['Title screen', 'Start game']);
+  assert.equal(editor.entries().at(-1), 'Rename "Open" to "Start game"');
 });
 
 test('a condition node edits its condition name, and renaming keeps a matching condition in one entry', () => {
