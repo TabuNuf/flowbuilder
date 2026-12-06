@@ -6,7 +6,7 @@ import { PATTERNS, COMPONENTS } from '../src/domain/screens/index.js';
 
 const { ScreenController } = await import('../web/screen-editor/controller.js');
 const { patternList, parsePayload, dragPayload } = await import('../web/screen-editor/palette.js');
-const { describeElement } = await import('../web/screen-editor/render.js');
+const { describeElement } = await import('../web/wireframe/index.js');
 const { createSelection } = await import('../web/selection/index.js');
 const { createEvents } = await import('../web/events/index.js');
 

@@ -5,7 +5,7 @@ import './helpers/web.js';
 import { Editor } from '../src/domain/history/index.js';
 import { COMPONENTS } from '../src/domain/screens/index.js';
 
-const { RENDERERS, describeElement } = await import('../web/screen-editor/render.js');
+const { RENDERERS, describeElement } = await import('../web/wireframe/index.js');
 const { GROUPS, paletteGroups, dragPayload, parsePayload } = await import('../web/screen-editor/palette.js');
 const { ScreenController } = await import('../web/screen-editor/controller.js');
 const { createSelection } = await import('../web/selection/index.js');
@@ -19,7 +19,7 @@ test('every catalogue type has a renderer, and every renderer is for a catalogue
 });
 
 test('every type renders as a wireframe box carrying its own class, and the stylesheet styles it', () => {
-  const css = fs.readFileSync(new URL('../web/wireframe.css', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../web/wireframe/wireframe.css', import.meta.url), 'utf8');
   for (const type of Object.keys(COMPONENTS)) {
     const shape = describeElement(sample(type));
     assert.equal(shape.cls, `wf wf-${type}`);

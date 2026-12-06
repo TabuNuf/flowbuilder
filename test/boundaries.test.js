@@ -70,6 +70,13 @@ export function violationsIn(file, specs) {
     if (targetModule && targetModule !== moduleOf(file) && !/\/index\.js$/.test(target)) {
       bad('other modules are imported through their index.js only');
     }
+    // Page modules at the same level never import each other; only the lower-level wireframe module is shared.
+    if (tier === 'web' && targetTier === 'web' && targetModule && moduleOf(file) && targetModule !== moduleOf(file) && targetModule !== 'web/wireframe') {
+      bad('page modules do not import each other (only web/wireframe is shared)');
+    }
+    if (tier === 'web' && moduleOf(file) === 'web/wireframe' && targetTier === 'web' && targetModule !== 'web/wireframe') {
+      bad('web/wireframe is the lowest page module and imports no other');
+    }
     if (tier === 'domain' && targetTier === 'domain' && targetModule !== moduleOf(file)) {
       // domain modules reference lower ones only: flow, screens, history
       const order = ['flow', 'screens', 'history'];
@@ -109,6 +116,8 @@ test('the checker catches forbidden imports', () => {
     ['web/shell/index.js', "import { x } from '../../src/store/files/index.js';"],
     ['web/shell/index.js', "import fs from 'node:fs';"],
     ['web/shell/index.js', "import { x } from '../flow/inner.js';"],
+    ['web/play/index.js', "import { x } from '../screen-editor/index.js';"],
+    ['web/wireframe/render.js', "import { x } from '../play/index.js';"],
     ['web/shell/index.js', "const m = await import('electron');"],
     ['electron/main.js', "import { x } from '../src/domain/flow/index.js';"],
     ['electron/main.js', "import { x } from '../src/server/index.js';"],
@@ -123,7 +132,9 @@ test('the checker allows the imports the table permits', () => {
   const cases = [
     ['src/domain/screens/index.js', "import { x } from '../flow/index.js';"],
     ['src/store/files/index.js', "import path from 'node:path'; import { x } from '../../domain/flow/index.js';"],
-    ['web/shell/index.js', "import { x } from '/domain/flow/index.js'; import { y } from '../flow/index.js'; import './keys.js';"],
+    ['web/shell/index.js', "import { x } from '/domain/flow/index.js'; import './keys.js';"],
+    ['web/play/index.js', "import { x } from '../wireframe/index.js'; import { y } from './session.js';"],
+    ['web/screen-editor/index.js', "import { x } from '../wireframe/index.js';"],
     ['electron/main.js', "import { app } from 'electron'; import { start } from '../src/root.js'; import path from 'node:path';"],
     ['src/root.js', "import { x } from './server/index.js';"],
   ];

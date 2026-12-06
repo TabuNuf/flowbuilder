@@ -1,12 +1,10 @@
 // Screens mode: the screen list, the canvas at the screen's size scaled to fit, and the properties panel.
-// Wires the controller to the page; `renderElement` and `describeElement` are exported for Play to draw the same screens.
+// Wires the controller to the page; elements are drawn by the wireframe module, which Play uses too.
 import { ScreenController } from './controller.js';
 import { createScreenList, createProperties, createNotice } from './panels.js';
-import { renderElement } from './render.js';
+import { renderElement } from '../wireframe/index.js';
 import { handlePoints } from './geometry.js';
 import { createPalette, DRAG_TYPE, parsePayload } from './palette.js';
-
-export { renderElement, describeElement } from './render.js';
 
 export function createScreenEditor({ selection }) {
   let teardown = null;

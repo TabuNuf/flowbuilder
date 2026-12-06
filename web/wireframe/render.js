@@ -1,5 +1,5 @@
 // How each element type looks: a plain shape tree (tag, class, text, children) that tests can read without a DOM,
-// and a thin step that turns it into elements. Colours come from CSS classes that use tokens only. Play reuses this.
+// and a thin step that turns it into elements. Colours come from CSS classes that use tokens only.
 import { COMPONENTS } from '/domain/screens/index.js';
 
 const part = (cls, text, children) => ({ tag: 'div', cls, ...(text !== undefined && text !== '' ? { text } : {}), children: children ?? [] });

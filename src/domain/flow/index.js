@@ -1,6 +1,7 @@
 // The flow model: screens, actions and conditions joined by links, with the link rules in one place.
 // Every method that can be refused returns {ok: false, reason}; success returns {ok: true, ...}.
 export { checkFlowFileName } from './filename.js';
+export { next, startScreenId } from './navigate.js';
 
 const TYPES = ['screen', 'action', 'condition'];
 const DEFAULT_NAMES = { screen: 'New screen', action: 'New action', condition: 'New condition' };

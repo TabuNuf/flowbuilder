@@ -4,7 +4,7 @@ import './helpers/web.js';
 import { Editor } from '../src/domain/history/index.js';
 
 const geo = await import('../web/screen-editor/geometry.js');
-const { describeElement, toDom } = await import('../web/screen-editor/render.js');
+const { describeElement, toDom } = await import('../web/wireframe/index.js');
 const { ScreenController } = await import('../web/screen-editor/controller.js');
 const { createSelection } = await import('../web/selection/index.js');
 const { createEvents } = await import('../web/events/index.js');

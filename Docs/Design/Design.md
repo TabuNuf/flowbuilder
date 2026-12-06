@@ -77,7 +77,7 @@ Conditions are named true/false states belonging to the flow.
 
 ## Play
 
-Starts at the start screen, or at the screen selected in the flow. Clicking an element linked to an action follows that action's link: to a screen, or through conditions until a screen is reached. Other components do nothing. A back control returns to the previous screen. A link that leads nowhere shows a short note on the screen instead of moving.
+Starts at the start screen, or at the screen selected in the flow. Clicking an element linked to an action follows that action's link: to a screen, or through conditions until a screen is reached. Other components do nothing. A back control returns to the previous screen. A link that leads nowhere shows a short note on the screen instead of moving, and the click changes nothing (its conditions are not set). Only the clicked action sets conditions, not an action passed on the way from a condition's exit. A loop of conditions and actions that never reaches a screen is a dead end too. Play shows the conditions panel beside the screen, and the screen it shows is the selected screen, so switching to Flow highlights it.
 
 ## Deleting, the bin and history
 
@@ -106,3 +106,4 @@ Flow files on disk, in the flows folder, kept until Tabu deletes them. No person
 - 2026-12-06, EPIC-002: first version of this document, from the interview brief.
 - 2026-12-06, EPIC-002: undo shortcuts stay out of text fields and dialogs; History and Bin panels open from the top bar (Deleting, the bin and history).
 - 2026-12-06, EPIC-002: the conditions panel lists names no node uses any more, greyed, with Remove (Conditions).
+- 2026-12-06, EPIC-002: Play rules written down: a dead end changes nothing, only the clicked action sets conditions, loops end as dead ends (Play).

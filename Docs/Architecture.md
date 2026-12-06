@@ -12,7 +12,7 @@ Flow Builder is built from modules wired in one composition root. The general ru
 | Desktop shell | `electron/` (window, app life, save dialog) | `src/root.js` and the `electron` package; `web/` only as the URL it loads | the domain, the store and the server directly |
 | Composition root | `src/root.js`, `bin/server.js`, `electron/main.js`, `web/main.js` | everything | |
 
-Module order, low to high: flow → screens → history → store → server, web → root → electron.
+Module order, low to high: flow → screens → history → store → server, web → root → electron. Inside `web/`, `wireframe` is the one page module below the others: the screen editor and Play both import it, and it imports no other page module. Every other page module is wired by the root and imports no sibling.
 
 Only `electron/` may import the `electron` package. `src/` and `web/` import no package at all, so the server runs the same under `npm start`, under the tests and inside the app.
 
@@ -28,7 +28,7 @@ Filled by the build tasks: one line per module, its job, its public surface, wha
 
 | Module | Job | Public surface | Given by the root |
 |---|---|---|---|
-| `src/domain/flow/` | The flow graph, and `checkFlowFileName` (the pure first check of a flow file name) (screen, action and condition nodes, links), the link rules, the bin, condition values, JSON round trip | `conditionEntries(flowJson)` (every used name and the unused ones kept in the file, with values); `FlowGraph`: `addNode`, `renameNode`, `moveNode`, `addLink`, `removeLink`, `removeNode(id, layout)`, `restore(binId)`, `setStartScreen`, `setNodeCondition`, `setActionSets`, `setCondition`, `removeCondition` (only a name no node uses), queries returning copies, `toJSON()`, `FlowGraph.fromJSON(data)`; a refused change returns `{ok: false, reason}` | |
+| `src/domain/flow/` | The flow graph, Play's navigation rules (`next`, `startScreenId`, in `navigate.js`), and `checkFlowFileName` (the pure first check of a flow file name) (screen, action and condition nodes, links), the link rules, the bin, condition values, JSON round trip | `next(flow, actionId, conditions)` → `{screenId, conditions}` or `{deadEnd, conditions}`, `startScreenId(flow, selectedId)`, `conditionEntries(flowJson)` (every used name and the unused ones kept in the file, with values); `FlowGraph`: `addNode`, `renameNode`, `moveNode`, `addLink`, `removeLink`, `removeNode(id, layout)`, `restore(binId)`, `setStartScreen`, `setNodeCondition`, `setActionSets`, `setCondition`, `removeCondition` (only a name no node uses), queries returning copies, `toJSON()`, `FlowGraph.fromJSON(data)`; a refused change returns `{ok: false, reason}` | |
 | `src/domain/screens/` | One screen per screen node, kept in step with the flow by `sync(flow)`; the component and pattern catalogues and the canvas sizes | `ScreenSet`: `sync(flow)`, `get`, `ids`, `put`, `setSize`, `addElement`, `insertPattern` (the pieces share a `groupId`), `moveElement`, `resizeElement`, `setElementLabel`, `setElementItems`, `setElementType`, `removeElement`, `toJSON()`, `ScreenSet.fromJSON(data)`; `COMPONENTS`, `PATTERNS`, `SIZE_PRESETS`, `CLICKABLE_TYPES`; a refused change returns `{ok: false, reason}` | |
 | `src/domain/history/` | The editor facade: holds the flow and screens, applies every change as a named command, syncs the screens, records session-only undo history (200 entries) | `Editor`: commands (`addNode`, `renameNode`, `moveNode`, `addLink`, `removeLink`, `removeNode`, `restoreFromBin`, `setStartScreen`, `setNodeCondition`, `setActionSets`, `setCondition`, `removeCondition`, `setCanvasSize`, `addElement`, `insertPattern`, `moveElement`, `resizeElement`, `setElementLabel`, `setElementItems`, `setElementType`, `removeElement`), `run(label, fn)`, `undo`, `redo`, `entries()`, `jumpTo(i)`, `index`, `canUndo`, `canRedo`, `state()`, `onChanged(handler)`, `load(json)`, `reset()`, `toJSON()` | |
 | `src/store/` | Flow files in the flows folder (created on first save): list, read, write; resolves every path and refuses anything outside the folder | `FlowFolder(dir)`: `list()`, `read(name)`, `write(name, text)`; throws `FlowFileError` with `code` `bad-name`, `outside` or `not-found` | the folder |
@@ -41,8 +41,9 @@ Filled by the build tasks: one line per module, its job, its public surface, wha
 | `web/events/` | Event bus carrying facts between page modules | `createEvents()` → `on`, `emit` | |
 | `web/flow-editor/` | Flow mode: the SVG node canvas. Add (toolbar), drag, rename in place, delete, make start screen, connect by dragging from an edge handle (true then false from a condition, swap from the link's menu), pan and zoom; selecting a screen calls `selection.select(id)`. A properties panel for a selected action ("Sets to true when clicked": a checklist of the condition names, stored in `sets[]`) and the shared conditions panel sit at the right. Pure parts (`geometry.js`, `viewport.js`, `links.js`, `actions.js`, the model in `properties.js`) and a DOM-free `CanvasController`; `render.js`, `chrome.js` and the properties DOM are thin DOM | `createFlowEditor({selection, conditionsPanel})` → `{name: 'flow', mount(container, editor), unmount()}` | the selection, the conditions panel |
 | `web/selection/` | The screen the modes share: page state, kept off the Editor. Clears itself when the screen is deleted or gone after undo; emits `screen-selected {screenId}` | `createSelection({editor, events})` → `get()`, `select(id)` | the editor, events |
-| `web/screen-editor/` | Screens mode: a screen list, the canvas at the screen's size scaled to fit, a properties panel. Select, drag to move (8 px grid), corner handles to resize, arrow keys nudge (1, Shift 10), label, size, type (linked elements: clickable types only, link mark, no delete). The palette lists the catalogue's components in five groups (text, buttons, inputs, display, layout), dragged onto the canvas or clicked to add at its centre; a Patterns section adds a pattern's pieces as one group in one entry ("Add pattern <name>"): a click selects the group and moving it moves all, a double-click picks one piece; items of multi-item components are edited as lines. Pure parts: `geometry.js` (snap, fit, hit tests, resize, nudge), `render.js` (every element type as a shape tree, `toDom`), `palette.js` (groups, pattern list, drag payloads), `edits.js` (one entry for several elements), a DOM-free `ScreenController`; `panels.js`, the palette's DOM and `index.js` are thin DOM | `createScreenEditor({selection})` → `{name: 'screens', mount(container, editor), unmount()}`; also exports `renderElement`, `describeElement` | the selection |
-| `web/play/` | The Play mode, a placeholder until built | `createPlayMode({selection})` → `{name, mount(container, editor), unmount()}` | the selection |
+| `web/screen-editor/` | Screens mode: a screen list, the canvas at the screen's size scaled to fit, a properties panel. Select, drag to move (8 px grid), corner handles to resize, arrow keys nudge (1, Shift 10), label, size, type (linked elements: clickable types only, link mark, no delete). The palette lists the catalogue's components in five groups (text, buttons, inputs, display, layout), dragged onto the canvas or clicked to add at its centre; a Patterns section adds a pattern's pieces as one group in one entry ("Add pattern <name>"): a click selects the group and moving it moves all, a double-click picks one piece; items of multi-item components are edited as lines. Pure parts: `geometry.js` (snap, fit, hit tests, resize, nudge), `web/wireframe/` draws the elements, `palette.js` (groups, pattern list, drag payloads), `edits.js` (one entry for several elements), a DOM-free `ScreenController`; `panels.js`, the palette's DOM and `index.js` are thin DOM | `createScreenEditor({selection})` → `{name: 'screens', mount(container, editor), unmount()}`| the selection |
+| `web/wireframe/` | The wireframe renderer both the screen editor and Play draw with, and `wireframe.css` (greys from the tokens only). Every element type as a shape tree (`describeElement`), `toDom`, `renderElement`; the lowest page module | `renderElement(doc, element, options)`, `describeElement`, `toDom`, `RENDERERS` | |
+| `web/play/` | Play mode: the current screen drawn read only (the wireframe renderer), linked elements clickable, a Back control, a note for a dead end, the shared conditions panel beside it. A click follows `next()` through conditions and applies the action's `sets` through the Editor (saved with the flow); the current screen is the selection, so Flow highlights it and Screens opens it. Never changes layout or flow. `session.js` (`PlaySession`) and `layout.js` are DOM-free; `index.js` is thin DOM | `createPlayMode({selection, conditionsPanel})` → `{name: 'play', mount(container, editor), unmount()}` | the selection, the conditions panel |
 | `web/main.js` | Page composition root | | |
 | `electron/` | Desktop shell: single instance, one window on the server URL, the save dialog for an exported flow (`will-download`), closes the server on quit | `electron/main.js` (composition root, nothing imports it) | |
 | `src/root.js` | Server composition root | `start({port, flowsDir})` → `{url, close()}`; `FLOWBUILDER_FLOWS` overrides `flowsDir` | |
@@ -178,6 +179,24 @@ classDiagram
     ConditionsPanel --> Editor : setCondition, removeCondition
     FlowEditor --> ConditionsPanel : shows, given by the root
     CanvasController --> Editor : setActionSets via toggleSet
+    class PlaySession {
+        +start()
+        +click(elementId) result
+        +back() bool
+        +snapshot() object
+        +onModelChanged()
+    }
+    Mode <|.. PlayMode
+    PlayMode --> PlaySession : creates
+    PlaySession --> Editor : reads state, sets condition values
+    PlaySession --> Selection : current screen is the selection
+    PlayMode --> ConditionsPanel : shows, given by the root
+    PlayMode --> Wireframe : draws screens
+    ScreenEditor --> Wireframe : draws elements
+    class Wireframe {
+        +renderElement(doc, element, options)
+        +describeElement(element, options) shape
+    }
     class Events {
         +on(name, handler)
         +emit(name, data)

@@ -17,7 +17,7 @@ const conditionsPanel = createConditionsPanel(); // Flow and Play show the same 
 const selection = createSelection({ editor, events }); // the screen the modes share
 const shell = createShell({
   container: document.getElementById('app'),
-  modes: [createFlowEditor({ selection, conditionsPanel }), createScreenEditor({ selection }), createPlayMode({ selection })],
+  modes: [createFlowEditor({ selection, conditionsPanel }), createScreenEditor({ selection }), createPlayMode({ selection, conditionsPanel })],
   panels: [createHistoryPanel(), createBinPanel()],
   editor,
   events,
