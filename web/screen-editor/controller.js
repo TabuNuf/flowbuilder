@@ -6,9 +6,9 @@ import { COMPONENTS, SIZE_PRESETS, PATTERNS, ROOT_ID, flatten } from '/domain/sc
 import { hitHandle } from './geometry.js';
 import { fitScale } from '../wireframe/index.js';
 import { pickAt, stepIn, dropTarget } from './hits.js';
-import { elementProps } from './props-model.js';
-import { isDefaultCommand, defaultCommand } from './type-defaults.js';
-import { createClipboard, copyOf, pasteTarget } from './clipboard.js';
+import { elementProps, leadsTo } from './props-model.js';
+import { createClipboard } from './clipboard.js';
+import { elementCommand } from './element-commands.js';
 import { startGesture, arrowCommand, previewTree } from './drag.js';
 
 const THRESHOLD = 3; // page pixels a press must travel before it is a drag
@@ -100,7 +100,7 @@ export class ScreenController {
   properties() {
     const e = this.#element(this.selectedId);
     if (!e) return null;
-    return elementProps(e, this.#boxes[e.id]);
+    return elementProps(e, this.#boxes[e.id], leadsTo(this.#editor.state().flow, this.screenId, e));
   }
 
   // The layout section's content: the selection's style, or the screen root's with nothing selected.
@@ -194,16 +194,12 @@ export class ScreenController {
     return false;
   }
 
-  // 'copy', 'paste' or 'duplicate' on the selection (the keys and the element menu); each edit is one history entry.
-  command(name) {
+  // A menu or key command on the selection (see element-commands.js); each edit is one history entry.
+  command(name, arg) {
     const root = this.screen?.root;
-    const id = this.selectedId;
     if (!root) return;
-    let res;
-    if (name === 'copy' && id) this.#clipboard.set([copyOf(root, id)]);
-    else if (name === 'paste' && this.#clipboard.filled) res = this.#apply(this.#editor.pasteElements(this.screenId, this.#clipboard.get(), pasteTarget(root, id)));
-    else if (name === 'duplicate' && id) res = this.#apply(this.#editor.duplicateElements(this.screenId, [id]));
-    else if (isDefaultCommand(name) && this.#element(id)) res = this.#apply(defaultCommand(this.#editor, this.#element(id), name));
+    const id = arg?.id ?? this.selectedId;
+    const res = this.#apply(elementCommand(this.#editor, { screenId: this.screenId, root, id, element: this.#element(id), clipboard: this.#clipboard }, name, arg));
     if (res?.ids) this.selected = [res.ids[0]];
     this.#ui.changed();
   }

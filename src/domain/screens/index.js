@@ -3,6 +3,7 @@
 import { COMPONENTS, CLICKABLE_TYPES, SIZE_PRESETS, DEFAULT_SIZE, PATTERNS } from './catalogue.js';
 import { STYLE, STYLE_KEYS, ROOT_STYLE_KEYS, parseLength, checkStyle, styleDefault, resolveStyle } from './layout.js';
 import { migrateScreen, isOldScreen } from './migrate.js';
+import { reconcile } from './sync.js';
 import { TypeDefaults } from './defaults.js';
 import { ROOT_ID, flatten, locate, findElement, isScreenTree, normalise, dropRelativeOffsets } from './tree.js';
 
@@ -37,25 +38,7 @@ export class ScreenSet {
   // Brings the screens in line with the flow: a screen per screen node, a button per action leaving it.
   // A generated button whose action is gone leaves its children in its place.
   sync(flow) {
-    const screenNodes = flow.nodes().filter((n) => n.type === 'screen');
-    for (const id of Object.keys(this.#screens)) {
-      if (!screenNodes.some((n) => n.id === id)) delete this.#screens[id];
-    }
-    for (const node of screenNodes) {
-      const screen = (this.#screens[node.id] ??= { size: { ...DEFAULT_SIZE }, root: emptyRoot() });
-      const actions = flow.screenActions(node.id);
-      for (const e of flatten(screen.root)) {
-        if (!linked(e) || actions.some((a) => a.id === e.actionId)) continue;
-        const { parent } = locate(screen.root, e.id);
-        parent.children.splice(parent.children.indexOf(e), 1, ...e.children);
-      }
-      const elements = flatten(screen.root);
-      for (const action of actions) {
-        const found = elements.find((e) => e.actionId === action.id);
-        if (found) { found.label = action.name; continue; }
-        screen.root.children.push({ ...this.#make('button', action.name, undefined, true), actionId: action.id });
-      }
-    }
+    reconcile(this.#screens, flow, () => ({ size: { ...DEFAULT_SIZE }, root: emptyRoot() }), (name) => this.#make('button', name, undefined, true));
   }
 
   // Puts back a layout that came out of the flow's bin; the next sync reconciles it with the flow.
@@ -234,6 +217,18 @@ export class ScreenSet {
     const inside = flatten(found.element).find(linked);
     if (inside) return refuse(`Delete the action "${inside.label}" first: its element is inside this one`);
     found.parent.children.splice(found.parent.children.indexOf(found.element), 1);
+    return { ok: true };
+  }
+
+  // Makes a plain clickable element the generated element of `actionId`, or with null makes a generated one plain.
+  setElementAction(screenId, elementId, actionId) {
+    const e = this.#component(screenId, elementId);
+    if (!e) return refuse('No such element');
+    if (actionId === null) { delete e.actionId; return { ok: true }; }
+    if (linked(e)) return refuse('This element already has an action');
+    if (!CLICKABLE_TYPES.includes(e.type)) return refuse('Only a clickable element can lead somewhere');
+    if (this.ids().some((id) => flatten(this.#screens[id].root).some((x) => x.actionId === actionId))) return refuse('That action has an element already');
+    e.actionId = actionId;
     return { ok: true };
   }
 

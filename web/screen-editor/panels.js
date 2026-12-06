@@ -21,6 +21,7 @@ function select(options, value, onPick) {
     const opt = el('option', '', o.name);
     opt.value = o.value;
     opt.selected = o.value === value;
+    opt.disabled = o.disabled === true;
     box.append(opt);
   }
   box.addEventListener('change', () => onPick(box.value));
@@ -68,7 +69,7 @@ function colourControl(props, onStyle) {
   return field('Colour', wrap);
 }
 
-export function createProperties(host, { onSize, onLabel, onType, onItems, onStyle, onDelete }) {
+export function createProperties(host, { onSize, onLabel, onType, onItems, onStyle, onDelete, onLeads }) {
   const box = el('div', 'se-props');
   host.append(box);
   return {
@@ -90,6 +91,7 @@ export function createProperties(host, { onSize, onLabel, onType, onItems, onSty
           box.append(field(props.linked ? 'Label (the action\u2019s name)' : 'Label', label));
         },
         type: () => box.append(field('Type', select(props.types.map((t) => ({ value: t.type, name: t.name })), props.type, (type) => onType(props.id, type)))),
+        leads: () => box.append(field('Leads to', select(props.leads.options.map((o) => ({ value: o.id ?? '', name: o.name, disabled: o.disabled })), props.leads.current ?? '', (v) => onLeads(props.id, v || null)))),
         items: () => {
           const items = el('textarea');
           items.rows = 5;

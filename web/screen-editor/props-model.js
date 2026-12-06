@@ -4,11 +4,22 @@
 import { COMPONENTS, CLICKABLE_TYPES } from '/domain/screens/index.js';
 
 // The properties of one element with its measured box (canvas units, rounded): what the controller's properties() returns.
-export function elementProps(e, box = { x: 0, y: 0, w: 0, h: 0 }) {
+export function elementProps(e, box = { x: 0, y: 0, w: 0, h: 0 }, leads = null) {
   const linked = e.actionId !== undefined;
   const types = (linked ? CLICKABLE_TYPES : Object.keys(COMPONENTS)).map((type) => ({ type, name: COMPONENTS[type].name }));
   const [x, y, w, h] = [box.x, box.y, box.w, box.h].map(Math.round);
-  return { id: e.id, label: e.label, type: e.type, typeName: COMPONENTS[e.type]?.name ?? e.type, color: e.style?.backgroundColor ?? null, types, linked, items: e.items ?? null, x, y, w, h };
+  return { id: e.id, label: e.label, type: e.type, typeName: COMPONENTS[e.type]?.name ?? e.type, color: e.style?.backgroundColor ?? null, types, linked, items: e.items ?? null, leads, x, y, w, h };
+}
+
+// The "Leads to" list of a clickable element: none, then every other screen. An action that leads to a condition shows
+// that condition, greyed, as the current choice; Flow changes it. Null for an element that is not clickable.
+export function leadsTo(flow, screenId, e) {
+  if (!CLICKABLE_TYPES.includes(e.type)) return null;
+  const options = [{ id: null, name: 'None' }, ...flow.nodes.filter((n) => n.type === 'screen' && n.id !== screenId).map((n) => ({ id: n.id, name: n.name }))];
+  const link = e.actionId === undefined ? null : flow.links.find((l) => l.from === e.actionId);
+  const target = link ? flow.nodes.find((n) => n.id === link.to) : null;
+  if (target?.type === 'condition') options.push({ id: target.id, name: `${target.name} (a condition, change it in Flow)`, disabled: true });
+  return { current: target?.id ?? null, options };
 }
 
 // `props` is the controller's properties() (null with no element selected); `type` there is the element's catalogue name.
@@ -16,6 +27,7 @@ export function propertiesModel({ screenId, props }) {
   if (!screenId) return { mode: 'none', heading: 'Properties', sections: [] };
   if (!props) return { mode: 'screen', heading: 'Screen', sections: ['size', 'layout'] };
   const sections = ['label', 'type'];
+  if (props.leads) sections.push('leads');
   if (props.items) sections.push('items');
   sections.push('layout');
   if (props.type === 'visualElement') sections.push('colour');

@@ -1,5 +1,6 @@
 // The named changes the page can make. Each has a label for the history panel and an action on {flow, screens}.
 // The label is built before the action runs, while the names it quotes still exist.
+import { linkElement } from './link-element.js';
 import { COMPONENTS, PATTERNS, findElement } from '../screens/index.js';
 
 const nodeName = ({ flow }, id) => flow.node(id)?.name ?? id;
@@ -203,6 +204,11 @@ export const COMMANDS = {
   clearTypeDefault: {
     label: (m, type) => `Reset default for ${COMPONENTS[type]?.name ?? type}`,
     act: ({ screens }, type) => screens.clearTypeDefault(type),
+  },
+  // `targetId` is a screen or null; a generated element moves or deletes its action, a plain one gets an action.
+  linkElement: {
+    label: (m, screenId, id, targetId) => (targetId ? `Link ${quote(elementLabel(m, screenId, id))} to ${quote(nodeName(m, targetId))}` : `Unlink ${quote(elementLabel(m, screenId, id))}`),
+    act: ({ flow, screens }, screenId, id, targetId) => linkElement(flow, screens, screenId, id, targetId),
   },
   removeElements: {
     label: (m, screenId, ids) => (ids.length === 1 ? `Delete ${quote(elementLabel(m, screenId, ids[0]))}` : 'Delete group'),

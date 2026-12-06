@@ -428,3 +428,21 @@ test('the element menu offers "Use as default for <type>", and Reset only when o
   assert.deepEqual(ids({ typeName: 'Button', hasDefault: true }), ['copy', 'paste', 'duplicate', 'useDefault', 'resetDefault', 'delete']);
   assert.equal(elementMenuItems({ typeName: 'Button' }).find((i) => i.id === 'useDefault').label, 'Use as default for Button');
 });
+
+test('leadsTo lists none and the other screens, shows a condition target greyed, and the panel gets a Leads to section', async () => {
+  const { leadsTo, propertiesModel, elementProps } = await import('../web/screen-editor/props-model.js');
+  const flow = {
+    nodes: [{ id: 's1', type: 'screen', name: 'A' }, { id: 's2', type: 'screen', name: 'B' }, { id: 'a1', type: 'action', name: 'Go' }, { id: 'c1', type: 'condition', name: 'Door?' }],
+    links: [{ id: 'l1', from: 's1', to: 'a1' }, { id: 'l2', from: 'a1', to: 's2' }],
+  };
+  assert.deepEqual(leadsTo(flow, 's1', { id: 'e1', type: 'button' }), { current: null, options: [{ id: null, name: 'None' }, { id: 's2', name: 'B' }] });
+  assert.equal(leadsTo(flow, 's1', { id: 'e1', type: 'button', actionId: 'a1' }).current, 's2');
+  assert.equal(leadsTo(flow, 's1', { id: 'e1', type: 'label' }), null);
+  flow.links[1].to = 'c1';
+  const cond = leadsTo(flow, 's1', { id: 'e1', type: 'button', actionId: 'a1' });
+  assert.equal(cond.current, 'c1');
+  assert.equal(cond.options.at(-1).disabled, true);
+  const props = elementProps({ id: 'e1', type: 'button', label: 'x', style: {} }, undefined, cond);
+  assert.ok(propertiesModel({ screenId: 's1', props }).sections.includes('leads'));
+  assert.ok(!propertiesModel({ screenId: 's1', props: { ...props, leads: null } }).sections.includes('leads'));
+});

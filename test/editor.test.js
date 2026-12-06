@@ -65,6 +65,7 @@ const CASES = {
   setElementItems: (c) => { c.ed.addElement(c.main, 'list'); return [c.main, elementsOf(c.ed, c.main).at(-1).id, ['x']]; },
   setElementType: (c) => [c.main, c.button, 'positive'],
   removeElement: (c) => [c.main, c.label],
+  linkElement: (c) => [c.main, c.ed.addElement(c.main, 'button', { label: 'Plain' }).id, c.game],
   setTypeDefault: (c) => ['button', { width: 321 }],
   clearTypeDefault: (c) => { c.ed.setTypeDefault('button', { width: 321 }); return ['button']; },
 };
@@ -407,4 +408,43 @@ test('setTypeDefault and clearTypeDefault are one undo step each and are saved w
   round.load(ed.toJSON());
   assert.equal(round.state().defaults.button.width, 222);
   assert.ok(next);
+});
+
+test('linkElement: a plain button gets one action and no second button; another screen moves the link; none removes the action; one undo step each', () => {
+  const ed = new Editor();
+  const a = ed.addNode('screen', { name: 'A' }).id;
+  const b = ed.addNode('screen', { name: 'B' }).id;
+  const c = ed.addNode('screen', { name: 'C' }).id;
+  const plain = ed.addElement(a, 'button', { label: 'Open' }).id;
+  const buttons = () => ed.state().screens[a].root.children;
+  const actions = () => ed.state().flow.nodes.filter((n) => n.type === 'action');
+  const target = () => { const l = ed.state().flow.links.find((x) => x.from === actions()[0]?.id); return l?.to; };
+  let steps = ed.entries().length;
+  assert.equal(ed.linkElement(a, plain, b).ok, true);
+  assert.equal(ed.entries().length, ++steps);
+  assert.equal(buttons().length, 1, 'no second button');
+  assert.equal(buttons()[0].id, plain);
+  assert.equal(buttons()[0].actionId, actions()[0].id);
+  assert.equal(actions()[0].name, 'Open');
+  assert.equal(target(), b);
+  assert.equal(ed.linkElement(a, plain, c).ok, true);
+  assert.equal(ed.entries().length, ++steps);
+  assert.equal(actions().length, 1);
+  assert.equal(target(), c);
+  assert.equal(ed.linkElement(a, plain, null).ok, true);
+  assert.equal(ed.entries().length, ++steps);
+  assert.equal(actions().length, 0);
+  assert.equal(buttons().length, 1, 'the element stays, plain');
+  assert.equal(buttons()[0].actionId, undefined);
+  ed.undo();
+  assert.equal(actions().length, 1);
+  assert.equal(buttons()[0].actionId, actions()[0].id);
+  assert.equal(target(), c);
+  ed.undo();
+  assert.equal(target(), b);
+  ed.undo();
+  assert.equal(actions().length, 0);
+  assert.equal(buttons()[0].actionId, undefined);
+  assert.equal(ed.linkElement(a, plain, a).ok, false, 'not its own screen');
+  assert.equal(ed.linkElement(a, ed.addElement(a, 'label').id, b).ok, false, 'a label is not clickable');
 });
