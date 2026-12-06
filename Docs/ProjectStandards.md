@@ -28,8 +28,8 @@ Why: a standard changed from inside each project slides, because every project s
 
 ## Page input
 
-- A canvas that redraws on a press never relies on `click` or `dblclick`: the controller detects a click and a double-click (two presses on the same item within 500 ms, no drag between) from pointer events itself.
-  Why: in EPIC-004 the press replaced the element under the pointer, so Electron sent neither event and double-click rename never worked in the built app while every test passed.
+- A canvas that redraws on a press (Flow, Screens, Play) never relies on `click` or `dblclick`: the controller detects a click and a double-click (two presses on the same item within 500 ms, no drag between) from pointer events itself.
+  Why: in EPIC-004 the press replaced the element under the pointer, so Electron sent neither event and double-click rename never worked in the built app while every test passed. In EPIC-009 Play's slider redrew on its press and a linked slider never followed its action, found only by the close audit.
 
 ## Design doc
 
@@ -66,3 +66,4 @@ Why: a standard changed from inside each project slides, because every project s
 - 2026-12-06: Page styles, from EPIC-003.
 - 2026-12-06: Shared page code, from EPIC-007.
 - 2026-12-06: Tests, from EPIC-008.
+- 2026-12-06: Page input names Play, from EPIC-009.

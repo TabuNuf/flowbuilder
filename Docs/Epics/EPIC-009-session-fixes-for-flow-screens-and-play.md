@@ -127,4 +127,16 @@ Decisions and deviations, newest first.
 
 ## Close audit
 
+Diff e5b16bf^..24aba27 read against Architecture.md, 03-Design.md, App/README.md, Deviations.md and ProjectStandards.md, 2026-12-06. Development 432 of 432; no Audit tests exist yet. Page walked in the browser (npm start): add, link, drop popup, note, Hide actions, animation running, Screens multi-select, Play toggle and navigation, Cmd-Z; no console errors.
+
+- web/play/index.js: a linked slider lost its click because the press redraws the canvas (Page input rule). Fix now: T-009.25.
+- Docs/Architecture.md class diagram: CanvasController and PlaySession disagreed with the code. Fix now: T-009.26.
+- web/play/index.js: Play's typing ignored isTyping. Fixed in T-009.25.
+- web/play/session.js: inputs was a public field. Deliberate at first; made private in T-009.25 instead of asking.
+- web/colour-field/ and web/flow-editor/colour-panel.js styled by screen-editor.css. Fix before release: EPIC-010 T-010.1.
+- The #rrggbb check in both src/domain/flow/colours.js and src/domain/screens/layout.js. Fix before release: EPIC-010 T-010.2.
+- Seen in the page walk, not this epic's code: the drop popup is not clamped to the canvas and clips at its right edge; nodes added by hotkey land on top of each other. Named to Tabu.
+
 ## For the standard
+
+- ProjectStandards.md, Page input: the rule now names Play, whose canvas redraws on a press too (EPIC-009 slider). Project-specific; nothing for ClaudeStandards.
