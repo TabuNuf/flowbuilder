@@ -48,7 +48,7 @@ export class NodeGestures {
   // Follows the pointer; true when the drawing changed. mods.free (Alt held) turns the grid snap off.
   move(p, free) {
     const d = this.#drag;
-    if (!d || d.kind === 'rename') return false;
+    if (!d || d.kind === 'rename' || d.kind === 'label') return false;
     const dx = p.x - d.start.x;
     const dy = p.y - d.start.y;
     if (d.kind === 'pan') {

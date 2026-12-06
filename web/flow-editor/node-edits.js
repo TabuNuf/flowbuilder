@@ -2,7 +2,7 @@
 // Each is one Editor command, so one undo step; a refusal shows its reason through ui.notify.
 import { toWorld, toScreen } from './viewport.js';
 import { halfExtents, freeSpot } from './geometry.js';
-import { nextExit } from './links.js';
+import { nextExit, linkLabel, linkMid } from './links.js';
 import { nextSets } from './properties.js';
 import { allowedTargets, FlowGraph } from '/domain/flow/index.js';
 
@@ -128,6 +128,20 @@ export class NodeEdits {
   setLinkStyle(id, patch) {
     this.#apply(this.#editor.setLinkStyle(id, patch));
     this.#ui.changed();
+  }
+
+  // A double press on a link: the label box opens at the line's middle; the commit is one setLinkStyle, an empty label clearing it.
+  startLabel(id) {
+    const flow = this.#editor.state().flow;
+    const link = flow.links.find((l) => l.id === id);
+    const from = flow.nodes.find((n) => n.id === link?.from);
+    const to = flow.nodes.find((n) => n.id === link?.to);
+    if (!from || !to) return;
+    const at = toScreen(this.#view(), ...Object.values(linkMid(from, to, link, flow.links)));
+    this.#ui.edit({
+      x: at.x, y: at.y, width: 140, initial: linkLabel(link), label: 'Link label', placeholder: 'Label',
+      commit: (text) => { if (text.trim() !== linkLabel(link)) this.setLinkStyle(id, { label: text.trim() }); },
+    });
   }
 
   flipLink(id) {

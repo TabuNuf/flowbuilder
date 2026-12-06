@@ -370,12 +370,12 @@ test('the link settings change each setting and flip as single entries; a refuse
   const l1 = editor.addLink(a, act).id;
   const l2 = editor.addLink(act, b).id;
   const link = (id) => editor.state().flow.links.find((l) => l.id === id);
-  assert.deepEqual(linkProperties(editor.state().flow, { kind: 'link', id: l1 }), { id: l1, direction: 'one', line: 'solid', weight: 'normal' });
+  assert.deepEqual(linkProperties(editor.state().flow, { kind: 'link', id: l1 }), { id: l1, label: '', placeholder: '', direction: 'one', line: 'solid', weight: 'normal' });
   assert.equal(linkProperties(editor.state().flow, { kind: 'node', id: a }), null);
   controller.setLinkStyle(l1, stylePatch('direction', 'both'));
   controller.setLinkStyle(l1, stylePatch('line', 'dashed'));
   controller.setLinkStyle(l1, stylePatch('weight', 'bold'));
-  assert.deepEqual(linkProperties(editor.state().flow, { kind: 'link', id: l1 }), { id: l1, direction: 'both', line: 'dashed', weight: 'bold' });
+  assert.deepEqual(linkProperties(editor.state().flow, { kind: 'link', id: l1 }), { id: l1, label: '', placeholder: '', direction: 'both', line: 'dashed', weight: 'bold' });
   editor.undo();
   assert.equal(link(l1).weight, undefined);
   assert.equal(link(l1).line, 'dashed');
@@ -806,5 +806,92 @@ test('the Text field of a note takes several lines and commits on Cmd-Enter or l
     assert.deepEqual(calls, [['n1', 'a\nb\nc']]);
     panel.update({ id: 's1', type: 'screen', name: 'Home', options: null });
     assert.deepEqual([caption.textContent, line.hidden, text.hidden], ['Name', false, true]);
+  } finally { globalThis.document = real; }
+});
+
+function linkSetup() {
+  const s = setup();
+  const a = s.editor.addNode('screen', { x: 0, y: 0, name: 'A' }).id;
+  const act = s.editor.addNode('action', { x: 300, y: 0, name: 'Go' }).id;
+  const link = s.editor.addLink(a, act).id;
+  return { ...s, a, act, link };
+}
+
+test('a double press on a link line opens the label box at its middle; the commit is one undo step and an empty one clears it', () => {
+  const { editor, controller, edits, link } = linkSetup();
+  const p = { x: 160, y: 0 };
+  controller.pointerDown(p, 1000);
+  controller.pointerUp(p);
+  assert.equal(edits.length, 0, 'one press only selects');
+  controller.pointerDown(p, 1200);
+  assert.equal(edits.length, 0, 'the box opens on the release');
+  controller.pointerUp(p);
+  assert.equal(edits.length, 1);
+  assert.deepEqual([edits[0].x, edits[0].y, edits[0].initial], [160, 0, '']);
+  const before = editor.entries().length;
+  edits[0].commit('  opens  ');
+  assert.equal(editor.state().flow.links[0].label, 'opens');
+  assert.equal(editor.entries().length, before + 1);
+  editor.undo();
+  assert.equal(editor.state().flow.links[0].label, undefined);
+  controller.pointerDown(p, 5000);
+  controller.pointerUp(p);
+  controller.pointerDown(p, 5100);
+  controller.pointerUp(p);
+  edits[1].commit('x');
+  controller.startLabel(link);
+  assert.equal(edits[2].initial, 'x');
+  edits[2].commit('');
+  assert.equal(editor.state().flow.links[0].label, undefined, 'empty clears the label');
+});
+
+test('a condition exit reads true and false until renamed, and Link settings hold a Label field', async () => {
+  const { linkProperties } = await import('../web/flow-editor/link-properties.js');
+  const { linkLabel } = await import('../web/flow-editor/links.js');
+  const { editor, controller, edits } = setup();
+  const c = editor.addNode('condition', { x: 0, y: 0, name: 'Dev' }).id;
+  const s = editor.addNode('screen', { x: 400, y: 0, name: 'B' }).id;
+  const l = editor.addLink(c, s, true).id;
+  const link = () => editor.state().flow.links.find((x) => x.id === l);
+  assert.equal(linkLabel(link()), 'true');
+  const model = linkProperties(editor.state().flow, { kind: 'link', id: l });
+  assert.deepEqual([model.label, model.placeholder], ['', 'true']);
+  controller.startLabel(l);
+  assert.equal(edits[0].initial, 'true');
+  edits[0].commit('true');
+  assert.equal(link().label, undefined, 'unchanged text records nothing');
+  controller.setLinkStyle(l, { label: 'yes' });
+  assert.equal(linkLabel(link()), 'yes');
+  assert.equal(linkProperties(editor.state().flow, { kind: 'link', id: l }).label, 'yes');
+});
+
+test('the Label field in Link settings commits one style change on a change and restores on Escape', async () => {
+  const real = globalThis.document;
+  const make = (tag) => {
+    const el = { tag, children: [], attrs: {}, listeners: {}, className: '', textContent: '', value: '' };
+    el.append = (...k) => { el.children.push(...k); };
+    el.setAttribute = (k, v) => { el.attrs[k] = v; };
+    el.addEventListener = (t, fn) => { el.listeners[t] = fn; };
+    el.blur = () => {};
+    return el;
+  };
+  globalThis.document = { createElement: make };
+  try {
+    const { createLinkProperties } = await import('../web/flow-editor/link-properties.js');
+    const calls = [];
+    const host = make('div');
+    const panel = createLinkProperties(host, { onStyle: (id, patch) => calls.push([id, patch]), onFlip() {} });
+    const section = host.children[0];
+    const field = section.children[1];
+    assert.equal(field.children[0].textContent, 'Label', 'Label is the first field under the heading');
+    const input = field.children[1];
+    panel.update({ id: 'l1', label: 'old', placeholder: 'true', direction: 'one', line: 'solid', weight: 'normal' });
+    assert.deepEqual([input.value, input.placeholder], ['old', 'true']);
+    input.value = ' new ';
+    input.listeners.change();
+    assert.deepEqual(calls, [['l1', { label: 'new' }]]);
+    input.value = 'typed';
+    input.listeners.keydown({ key: 'Escape' });
+    assert.equal(input.value, 'old');
   } finally { globalThis.document = real; }
 });

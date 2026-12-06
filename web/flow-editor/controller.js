@@ -117,8 +117,10 @@ export class CanvasController {
         return;
       } else if (link) {
         this.selection = { kind: 'link', id: link.id };
-        this.#links.pressLine(p, w, link);
-        this.#gestures.start(null);
+        // The second press of a double press opens the label edit on the release.
+        this.#gestures.start(this.#links.pressLine(p, w, link, time) ? { kind: 'label', id: link.id } : null);
+        this.#ui.changed();
+        return;
       } else {
         this.#gestures.startBox(p, w, mods.shift);
       }
@@ -141,6 +143,7 @@ export class CanvasController {
     this.#ui.changed();
     // On the release, not the press: the press's own focus change would close the box at once.
     if (d?.kind === 'rename') this.startRename(d.id);
+    else if (d?.kind === 'label') this.startLabel(d.id);
   }
 
   // The wheel pans; with `zoom` (Cmd or a pinch) it zooms around the pointer.
@@ -193,6 +196,7 @@ export class CanvasController {
   startEditCondition(id) { this.#edits.startEditCondition(id); }
   commitCondition(id, text) { this.#edits.commitCondition(id, text); }
   toggleSet(actionId, name, checked) { this.#edits.toggleSet(actionId, name, checked); }
+  startLabel(id) { this.#edits.startLabel(id); }
   setLinkStyle(id, patch) { this.#edits.setLinkStyle(id, patch); }
   flipLink(id) { this.#edits.flipLink(id); }
 

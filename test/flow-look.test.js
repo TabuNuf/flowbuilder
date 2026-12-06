@@ -233,3 +233,22 @@ test('the note colour is a token in light and dark', async () => {
   const css = await readFile(new URL('../web/flow-editor/flow-editor.css', import.meta.url), 'utf8');
   assert.match(css, /\.node-note \.shape \{ fill: var\(--flow-note\)/);
 });
+
+test('a link label sits at the line middle on a paper patch in 13 px; a condition exit reads true until renamed', async () => {
+  await withDocument(async () => {
+    const { createCanvas } = await import('../web/flow-editor/render.js');
+    const canvas = createCanvas();
+    const nodes = [{ id: 'c1', type: 'condition', name: 'Dev', condition: 'Dev', x: 0, y: 0 }, { id: 's1', type: 'screen', name: 'A', x: 400, y: 0 }];
+    const label = (link) => {
+      canvas.draw({ ...snap(null), nodes, links: [{ id: 'l1', from: 'c1', to: 's1', ...link }] });
+      return { text: find(canvas.svg, (e) => e.className === 'link-label')[0], patch: find(canvas.svg, (e) => e.className === 'link-label-patch')[0] };
+    };
+    assert.equal(label({ exit: true }).text.textContent, 'true');
+    const named = label({ exit: true, label: 'yes' });
+    assert.equal(named.text.textContent, 'yes');
+    assert.equal(named.patch.attrs.rx, '6');
+    assert.equal(Number(named.patch.attrs.x) + Number(named.patch.attrs.width) / 2, Number(named.text.attrs.x), 'the patch is centred on the words');
+    canvas.draw({ ...snap(null), nodes, links: [{ id: 'l1', from: 'c1', to: 's1' }] });
+    assert.equal(find(canvas.svg, (e) => e.className === 'link-label').length, 0);
+  });
+});

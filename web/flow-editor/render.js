@@ -105,6 +105,7 @@ function drawArea(area, snap) {
 const curvePath = ({ p0, c, p1 }) => `M${p0.x} ${p0.y} Q${c.x} ${c.y} ${p1.x} ${p1.y}`;
 const polyPath = (path) => path.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ');
 
+const LINK_LABEL_SIZE = 13;
 const DASHES = { dashed: '8 4', dotted: '2 4' };
 
 function drawLink(link, snap, byId) {
@@ -131,7 +132,10 @@ function drawLink(link, snap, byId) {
   const label = linkLabel(link);
   if (label) {
     const mid = bent ? polylineMid(bent) : curvePoint(curve, 0.5);
-    g.append(svgEl('text', { class: `link-label exit-${label}`, x: mid.x, y: mid.y - 10 }, label));
+    // The words sit on a paper-coloured rounded patch, so the line does not run through them.
+    const w = textMeasure()(label, LINK_LABEL_SIZE) + 12;
+    g.append(svgEl('rect', { class: 'link-label-patch', x: mid.x - w / 2, y: mid.y - 10, width: w, height: 20, rx: 6 }));
+    g.append(svgEl('text', { class: 'link-label', x: mid.x, y: mid.y }, label));
   }
   return g;
 }

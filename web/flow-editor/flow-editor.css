@@ -109,13 +109,12 @@
 .link-properties .link-flip { margin: 0 0 10px; }
 .arrow { fill: var(--marker); }
 .arrow-selected { fill: var(--accent); }
+.link-label-patch { fill: var(--paper); pointer-events: none; }
 .link-label {
   fill: var(--marker-soft);
-  font: 15px var(--flow-font);
+  font: 13px var(--flow-font);
   text-anchor: middle;
-  stroke: var(--paper);
-  stroke-width: 4px;
-  paint-order: stroke;
+  dominant-baseline: central;
   pointer-events: none;
 }
 .link.selected .link-label { fill: var(--marker); }

@@ -57,13 +57,19 @@ export class LinkGestures {
     return true;
   }
 
-  // A press on a link's line: a drag from here adds a bend point there (a plain click only selects).
-  pressLine(p, w, link) {
+  // A press on a link's line: a drag from here adds a bend point there (a plain click only selects). True for the second press of a
+  // double press, which starts no drag: the controller opens the label edit.
+  pressLine(p, w, link, time) {
+    if (this.#presses.second(link.id, p, time)) {
+      this.#presses.clear();
+      return true;
+    }
     const byId = new Map(this.#flow().nodes.map((n) => [n.id, n]));
     const points = link.points ?? [];
     const index = points.length ? insertIndex(polyline(byId.get(link.from), byId.get(link.to), points), w.x, w.y) : 0;
     this.#drag = { kind: 'bend', id: link.id, index, points, insert: true, start: p, moved: false };
-    this.#presses.clear();
+    this.#presses.note(link.id, p, time);
+    return false;
   }
 
   // True when a link gesture is running (and has taken the move).

@@ -1,4 +1,5 @@
-// The settings of the selected link: direction, Flip, line and weight. The model is pure; the DOM below is thin.
+// The settings of the selected link: label, direction, Flip, line and weight. The model is pure; the DOM below is thin.
+import { linkText } from '/domain/flow/index.js';
 
 export const DIRECTIONS = [['one', 'One way'], ['both', 'Both ways']];
 export const LINES = [['solid', 'Solid'], ['dashed', 'Dashed'], ['dotted', 'Dotted']];
@@ -9,7 +10,7 @@ export function linkProperties(flow, selection) {
   if (selection?.kind !== 'link') return null;
   const link = flow.links.find((l) => l.id === selection.id);
   if (!link) return null;
-  return { id: link.id, direction: link.both ? 'both' : 'one', line: link.line ?? 'solid', weight: link.weight ?? 'normal' };
+  return { id: link.id, label: link.label ?? '', placeholder: linkText({ exit: link.exit }), direction: link.both ? 'both' : 'one', line: link.line ?? 'solid', weight: link.weight ?? 'normal' };
 }
 
 // The style patch one control sends.
@@ -43,6 +44,21 @@ export function createLinkProperties(host, { onStyle, onFlip }) {
   const heading = document.createElement('h3');
   heading.className = 'se-heading';
   heading.textContent = 'Link';
+  const label = document.createElement('label');
+  label.className = 'se-field';
+  const caption = document.createElement('span');
+  caption.className = 'se-field-label';
+  caption.textContent = 'Label';
+  const text = document.createElement('input');
+  text.type = 'text';
+  text.setAttribute('aria-label', 'Label');
+  label.append(caption, text);
+  // A change (Enter or leaving the field with new text) is one setLinkStyle; Escape puts the old label back.
+  text.addEventListener('change', () => onStyle(current.id, { label: text.value.trim() }));
+  text.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') text.blur();
+    else if (event.key === 'Escape') { text.value = current?.label ?? ''; text.blur(); }
+  });
   const direction = select('Direction', 'direction', DIRECTIONS, (c, v) => onStyle(current.id, stylePatch(c, v)));
   const flip = document.createElement('button');
   flip.type = 'button';
@@ -51,7 +67,7 @@ export function createLinkProperties(host, { onStyle, onFlip }) {
   flip.addEventListener('click', () => onFlip(current.id));
   const line = select('Line', 'line', LINES, (c, v) => onStyle(current.id, stylePatch(c, v)));
   const weight = select('Weight', 'weight', WEIGHTS, (c, v) => onStyle(current.id, stylePatch(c, v)));
-  root.append(heading, direction.field, flip, line.field, weight.field);
+  root.append(heading, label, direction.field, flip, line.field, weight.field);
   host.append(root);
   let current = null;
   return {
@@ -59,6 +75,8 @@ export function createLinkProperties(host, { onStyle, onFlip }) {
       current = model;
       root.hidden = model === null;
       if (!model) return;
+      text.value = model.label;
+      text.placeholder = model.placeholder;
       direction.box.value = model.direction;
       line.box.value = model.line;
       weight.box.value = model.weight;

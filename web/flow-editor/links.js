@@ -1,5 +1,6 @@
 // Link maths with no DOM: which exit a new link takes, where a link is drawn, and what a click on it hits.
 import { edgePoint } from './geometry.js';
+import { linkText } from '/domain/flow/index.js';
 
 const BEND = 36; // how far a link bends aside when another runs back the other way
 
@@ -12,7 +13,8 @@ export function nextExit(node, links) {
   return used.includes(false) ? true : false;
 }
 
-export const linkLabel = (link) => (link.exit === true ? 'true' : link.exit === false ? 'false' : '');
+// The words a link shows: its stored label, else "true" or "false" on a condition exit, else nothing (the domain's rule).
+export const linkLabel = linkText;
 
 // True when another link runs between the same two nodes the other way, so both bend apart.
 export const isCurved = (link, links) => links.some((l) => l.from === link.to && l.to === link.from);
@@ -102,4 +104,10 @@ export function hitLink(nodes, links, x, y, k) {
     if (d <= best) { best = d; found = link; }
   }
   return found;
+}
+
+// The middle of a link as drawn, bent or curved: where its label sits and its label box opens.
+export function linkMid(from, to, link, links) {
+  if (link.points?.length) return polylineMid(polyline(from, to, link.points));
+  return curvePoint(linkCurve(from, to, isCurved(link, links)), 0.5);
 }
