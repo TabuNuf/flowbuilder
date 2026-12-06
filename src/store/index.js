@@ -3,7 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { checkFlowFileName } from '../domain/flow/index.js';
 
-// code: 'bad-name' (refused by the name check), 'outside' (resolves outside the folder), 'not-found'.
+// code: 'bad-name' (refused by the name check), 'outside' (resolves outside the folder), 'not-found', 'exists' (a rename onto a used name).
 export class FlowFileError extends Error {
   constructor(code, message) {
     super(message);
@@ -66,6 +66,30 @@ export class FlowFolder {
       throw err;
     }
     return { name, modified: (await fs.stat(file)).mtime.toISOString() };
+  }
+
+  // Moves a flow file to a new name in one step; never replaces another file (a case-only change is allowed).
+  async rename(from, to) {
+    const source = await this.#resolve(from);
+    const target = await this.#resolve(to);
+    try {
+      await fs.stat(source);
+    } catch (err) {
+      if (err.code === 'ENOENT') throw new FlowFileError('not-found', `No flow named ${from}`);
+      throw err;
+    }
+    if (from.toLowerCase() === to.toLowerCase()) {
+      if (from !== to) await fs.rename(source, target);
+    } else {
+      try {
+        await fs.link(source, target);
+      } catch (err) {
+        if (err.code === 'EEXIST') throw new FlowFileError('exists', `A flow named ${to} already exists`);
+        throw err;
+      }
+      await fs.rm(source);
+    }
+    return { name: to, modified: (await fs.stat(target)).mtime.toISOString() };
   }
 
   // The second check: the resolved path, with links followed, must stay inside the folder.

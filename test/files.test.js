@@ -32,6 +32,11 @@ function setup({ answers = {}, files = {} } = {}) {
     async list() { return [...disk.keys()].map((name) => ({ name, modified: '2026-01-01T00:00:00.000Z' })); },
     async read(file) { if (!disk.has(file)) throw new Error('No such flow'); return JSON.parse(disk.get(file)); },
     async write(file, data) { disk.set(file, JSON.stringify(data)); },
+    async rename(from, to) {
+      if (disk.has(to)) throw new Error('That name is used');
+      disk.set(to, disk.get(from));
+      disk.delete(from);
+    },
   };
   const queue = (key) => () => { const list = answers[key] ?? []; return list.length > 1 ? list.shift() : list[0]; };
   const ui = {
@@ -164,4 +169,37 @@ test('the flows API encodes names and turns a server answer into an error', asyn
   await api.write('My flow.json', { a: 1 });
   assert.deepEqual(calls[0], ['/api/flows/My%20flow.json', 'PUT']);
   await assert.rejects(() => api.read('Bad.json'), /no folders/);
+});
+
+test('rename moves a saved flow, refuses a used or bad name and keeps the old file then', async () => {
+  const { editor, controller, disk } = setup({ answers: { name: ['Menu'] }, files: { 'Other.json': '{}' } });
+  editor.addNode('screen', { name: 'Home' });
+  await controller.save();
+  assert.deepEqual(await controller.rename('Start'), { ok: true });
+  assert.equal(controller.state().name, 'Start');
+  assert.ok(disk.has('Start.json') && !disk.has('Menu.json'));
+  assert.equal((await controller.rename('Other')).ok, false);
+  assert.equal((await controller.rename('a/b')).ok, false);
+  assert.equal(controller.state().name, 'Start');
+  assert.equal(controller.state().dirty, false);
+});
+
+test('rename of an unsaved flow only sets the name its first save uses', async () => {
+  const { editor, controller, disk } = setup({ files: { 'Other.json': '{}' } });
+  assert.equal((await controller.rename('Other')).ok, false);
+  assert.deepEqual(await controller.rename('Draft'), { ok: true });
+  assert.equal(controller.state().name, 'Draft');
+  assert.equal(disk.has('Draft.json'), false);
+  editor.addNode('screen', { name: 'Home' });
+  await controller.save();
+  assert.ok(disk.has('Draft.json'));
+});
+
+test('the flows API renames through POST .../rename', async () => {
+  const calls = [];
+  const api = createFlowsApi(async (url, init) => { calls.push([url, init]); return { ok: true }; });
+  await api.rename('A b.json', 'C.json');
+  assert.equal(calls[0][0], '/api/flows/A%20b.json/rename');
+  assert.equal(calls[0][1].method, 'POST');
+  assert.deepEqual(JSON.parse(calls[0][1].body), { to: 'C.json' });
 });

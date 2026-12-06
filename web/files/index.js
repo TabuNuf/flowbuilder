@@ -55,6 +55,10 @@ export function createFiles({ editor, isMod }) {
       }
       const label = document.createElement('span');
       label.className = 'doc-name';
+      label.tabIndex = 0;
+      label.setAttribute('role', 'button');
+      label.addEventListener('click', () => startRename(label));
+      label.addEventListener('keydown', (e) => { if (e.key === 'Enter') startRename(label); });
       root.append(toggle, list);
       container.append(root, label);
 
@@ -75,10 +79,45 @@ export function createFiles({ editor, isMod }) {
       document.removeEventListener('keydown', onKey);
       stopState?.();
       root?.nextSibling?.remove();
+      document.querySelector('.doc-name-input')?.remove();
+      document.querySelector('.doc-name-error')?.remove();
       root?.remove();
       root = null;
     },
   };
+
+  // Swaps the name for a text box: Enter commits, Escape cancels, a refused name stays in the box with its reason.
+  function startRename(label) {
+    if (label.hidden) return;
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'doc-name-input';
+    input.value = controller.state().name ?? '';
+    input.setAttribute('aria-label', 'Flow name');
+    const error = document.createElement('span');
+    error.className = 'doc-name-error';
+    let finished = false;
+    const finish = () => {
+      finished = true;
+      input.remove();
+      error.remove();
+      label.hidden = false;
+    };
+    input.addEventListener('keydown', async (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); finish(); return; }
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      const result = await controller.rename(input.value);
+      if (finished) return;
+      if (result.ok) finish();
+      else error.textContent = result.reason;
+    });
+    input.addEventListener('blur', () => { if (!finished && !error.textContent) finish(); });
+    label.hidden = true;
+    label.after(input, error);
+    input.focus();
+    input.select();
+  }
 
   function onOutside(event) {
     if (root && !root.contains(event.target)) root.dataset.open = 'false';

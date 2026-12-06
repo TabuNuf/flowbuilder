@@ -193,3 +193,17 @@ test('FlowFolder resolves with its own check even when called directly', async (
   await assert.rejects(() => folder.write('/tmp/x.json', '{}'), { code: 'bad-name' });
   await assert.rejects(() => folder.read('nope.json'), { code: 'not-found' });
 });
+
+test('rename moves a flow file, refuses a used, missing or bad name, and is checked like a write', async () => {
+  const rn = (from, to, opts = {}) => request('POST', `/api/flows/${encodeURIComponent(from)}/rename`, { body: JSON.stringify({ to }), ...opts });
+  await request('PUT', '/api/flows/Ren%20a.json', { body: FLOW });
+  await request('PUT', '/api/flows/Ren%20b.json', { body: FLOW });
+  assert.equal((await rn('Ren a.json', 'Ren b.json')).status, 409);
+  assert.equal((await rn('Nope.json', 'Ren c.json')).status, 404);
+  assert.equal((await rn('Ren a.json', 'bad?.json')).status, 400);
+  assert.equal((await rn('Ren a.json', 'Ren c.json', { headers: { Origin: 'http://evil.example' } })).status, 403);
+  assert.equal((await request('POST', '/api/flows/Ren%20a.json/rename', { body: '{}' })).status, 400);
+  assert.equal((await rn('Ren a.json', 'Ren c.json')).status, 200);
+  assert.ok(fs.existsSync(path.join(dir, 'Ren c.json')) && !fs.existsSync(path.join(dir, 'Ren a.json')));
+  assert.equal((await rn('Ren c.json', 'REN C.json')).status, 200);
+});

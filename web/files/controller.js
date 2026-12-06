@@ -4,6 +4,7 @@ import { displayName, exportFileName, isTaken, toFileName } from './names.js';
 
 export function createFileController({ editor, api, ui, download }) {
   let name = null;
+  let onDisk = false; // whether a file by `name` exists in the folder
   const snapshot = () => JSON.stringify(editor.toJSON());
   let saved = snapshot();
   let busy = false;
@@ -46,6 +47,7 @@ export function createFileController({ editor, api, ui, download }) {
       return false;
     }
     name = target;
+    onDisk = true;
     saved = text;
     emit();
     return true;
@@ -69,12 +71,32 @@ export function createFileController({ editor, api, ui, download }) {
     state,
     onState(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     save: exclusive(saveNow),
+    // Renames the open flow: the file at once when it is saved, otherwise the name its first save will use.
+    // Returns {ok: true} or {ok: false, reason}.
+    rename: exclusive(async (input) => {
+      const checked = toFileName(input);
+      if (!checked.ok) return checked;
+      if (checked.name === name) return { ok: true };
+      try {
+        if (onDisk) {
+          await api.rename(toFileName(name).file, checked.file);
+        } else if (isTaken(await api.list(), checked.file)) {
+          return { ok: false, reason: `A flow named "${checked.name}" already exists` };
+        }
+      } catch (err) {
+        return { ok: false, reason: err.message };
+      }
+      name = checked.name;
+      emit();
+      return { ok: true };
+    }),
     newFlow: exclusive(async () => {
       if (!(await mayReplace())) return false;
       const chosen = await chooseName('New flow');
       if (!chosen) return false;
       editor.reset();
       name = chosen.name;
+      onDisk = false;
       saved = snapshot();
       emit();
       return true;
@@ -93,6 +115,7 @@ export function createFileController({ editor, api, ui, download }) {
         return false;
       }
       name = displayName(file);
+      onDisk = true;
       saved = snapshot();
       emit();
       return true;

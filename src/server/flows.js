@@ -1,6 +1,6 @@
-// The flow files API: GET /api/flows, GET and PUT /api/flows/<name>. The folder is passed in, never reached for.
+// The flow files API: GET /api/flows, GET and PUT /api/flows/<name>, POST /api/flows/<name>/rename {to}. The folder is passed in, never reached for.
 const MAX_BODY = 20 * 1024 * 1024;
-const STATUS = { 'bad-name': 400, outside: 400, 'not-found': 404 };
+const STATUS = { 'bad-name': 400, outside: 400, 'not-found': 404, exists: 409 };
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
@@ -29,7 +29,8 @@ export async function handleFlows(req, res, pathname, flows, send) {
     if (err.code === 'too-large') return send(res, 413, 'The file is too large');
     return send(res, 500, 'Server error');
   };
-  const name = pathname.slice('/api/flows/'.length);
+  const isRename = pathname.endsWith('/rename') && req.method === 'POST';
+  const name = pathname.slice('/api/flows/'.length, isRename ? -'/rename'.length : undefined);
   try {
     if (pathname === '/api/flows' && (req.method === 'GET' || req.method === 'HEAD')) {
       json(200, await flows.list());
@@ -43,6 +44,11 @@ export async function handleFlows(req, res, pathname, flows, send) {
       try { data = JSON.parse(text); } catch { /* answered below */ }
       if (!data || typeof data !== 'object' || Array.isArray(data)) send(res, 400, 'The body is not a flow file');
       else json(200, await flows.write(name, text));
+    } else if (isRename) {
+      let data = null;
+      try { data = JSON.parse(await readBody(req)); } catch (err) { if (err.code === 'too-large') throw err; }
+      if (!data || typeof data.to !== 'string') send(res, 400, 'The body needs a "to" name');
+      else json(200, await flows.rename(name, data.to));
     } else {
       send(res, 405, 'Method not allowed');
     }

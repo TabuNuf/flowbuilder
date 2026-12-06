@@ -84,7 +84,10 @@ body {
 }
 .file-menu li button { display: block; width: 100%; text-align: left; }
 .file-slot { display: flex; align-items: center; gap: 12px; }
-.doc-name { color: var(--text-muted); }
+.doc-name { color: var(--text-muted); cursor: text; }
+.doc-name[hidden] { display: none; }
+.doc-name-input { padding: 3px 6px; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; font: inherit; }
+.doc-name-error { color: var(--text-muted); font-size: 12px; }
 .file-menu[data-open="false"] ul { display: none; }
 .mode-container { position: relative; flex: 1; min-height: 0; padding: 16px; }
 
