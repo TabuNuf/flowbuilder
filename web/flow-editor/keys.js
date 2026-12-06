@@ -29,3 +29,6 @@ export function runFlowKey(action, controller, closePopups = () => {}) {
   else if (action === 'remove') controller.removeSelection();
   else if (action === 'clear') { closePopups(); controller.clearSelection(); }
 }
+
+// Cmd-D (Mod, no Alt): duplicates the selection. `mod` is the shell's isMod answer for the event.
+export const isDuplicateKey = (event, mod) => mod && !event.altKey && String(event.key).toLowerCase() === 'd';

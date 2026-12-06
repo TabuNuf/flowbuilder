@@ -920,3 +920,29 @@ test('a colour change from the panel is one Editor command and one undo step, fo
   editor.undo();
   assert.equal(flow().nodes.find((n) => n.id === a).fill, '#aabbcc');
 });
+
+test('Cmd-D duplicates the selected nodes and areas in one step and selects the copies; nothing selected does nothing', async () => {
+  const { isDuplicateKey } = await import('../web/flow-editor/keys.js');
+  assert.equal(isDuplicateKey({ key: 'd' }, true), true);
+  assert.equal(isDuplicateKey({ key: 'D' }, true), true);
+  assert.equal(isDuplicateKey({ key: 'd' }, false), false);
+  assert.equal(isDuplicateKey({ key: 'd', altKey: true }, true), false);
+  const { editor, controller } = setup();
+  const a = editor.addNode('screen', { x: 0, y: 0, name: 'A' }).id;
+  const area = editor.addArea({ x: -100, y: -100, w: 500, h: 300 }).id;
+  const entries = editor.entries().length;
+  controller.duplicateSelection();
+  assert.equal(editor.entries().length, entries, 'nothing selected changes nothing');
+  controller.selectAll();
+  controller.duplicateSelection();
+  const flow = editor.state().flow;
+  assert.equal(editor.entries().length, entries + 1);
+  assert.equal(flow.nodes.length, 2);
+  const copy = flow.nodes.find((n) => n.id !== a);
+  assert.deepEqual(controller.selection, { kind: 'node', id: copy.id }, 'the copy is the selection');
+  controller.selection = { kind: 'area', id: area };
+  controller.duplicateSelection();
+  assert.equal(editor.state().flow.areas.length, 2);
+  assert.equal(controller.selection.kind, 'area');
+  assert.notEqual(controller.selection.id, area);
+});

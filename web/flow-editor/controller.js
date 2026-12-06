@@ -166,6 +166,19 @@ export class CanvasController {
     this.#ui.changed();
   }
 
+  // Cmd-D: copies the selected nodes and areas (one Editor command) and selects the copies; nothing selected does nothing.
+  duplicateSelection() {
+    const items = this.#sel.items;
+    const ids = (kind) => items.filter((i) => i.kind === kind).map((i) => i.id);
+    if (!ids('node').length && !ids('area').length) return;
+    const result = this.#apply(this.#editor.duplicateNodes(ids('node'), ids('area')));
+    if (result?.ok) {
+      this.#sel.set([...result.ids.map((id) => ({ kind: 'node', id })), ...(result.areaIds ?? []).map((id) => ({ kind: 'area', id }))]);
+      this.#syncShared();
+    }
+    this.#ui.changed();
+  }
+
   contextMenu(p) {
     const w = toWorld(this.view, p.x, p.y);
     const flow = this.#editor.state().flow;

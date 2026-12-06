@@ -6,7 +6,7 @@ import { nodeProperties, createNodeProperties, createSelectionCount, showConditi
 import { linkProperties, createLinkProperties } from './link-properties.js';
 import { colourModel, createColourPanel } from './colour-panel.js';
 import { zoomKey } from '../viewport/index.js';
-import { flowKey, runFlowKey } from './keys.js';
+import { flowKey, runFlowKey, isDuplicateKey } from './keys.js';
 
 // `conditionsPanel` is the root's shared conditions panel, drawn at the right of the canvas.
 export function createFlowEditor({ selection, conditionsPanel, isTyping, isMod, isZoomWheel, isFree = () => false, isModified = () => false, notify }) {
@@ -93,6 +93,7 @@ export function createFlowEditor({ selection, conditionsPanel, isTyping, isMod, 
           const zoom = isMod(e) && !e.altKey ? zoomKey(e.key) : null;
           if (e.key === ' ') { e.preventDefault(); space = true; }
           else if (zoom) { e.preventDefault(); controller.zoomStep(zoom); }
+          else if (isDuplicateKey(e, isMod(e))) { e.preventDefault(); controller.duplicateSelection(); }
           else if (isMod(e) && !e.altKey && e.key.toLowerCase() === 'a') { e.preventDefault(); controller.selectAll(); }
           else {
             const act = flowKey(e, { typing: isTyping(e), modified: isModified(e) });
