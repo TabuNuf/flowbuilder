@@ -1,10 +1,11 @@
 # EPIC-001: Bugs (rolling)
 
-In short: <the goal in one sentence>
-Why it exists: <what was seen, when, and what replaces it>
+In short: bugs and small requests Tabu met while using Flow Builder outside an epic.
+Why it exists: single reports from 2026-12-06 (a needless canvas scrollbar, no light theme inside the app) that did not warrant an epic each.
 
-Status: Active
-Design: Design.md, section <name>
+Status: Done
+Closed: 2026-12-06
+Design: Design.md, sections Files (Settings), Screens, Play
 
 ## Findings
 
@@ -27,4 +28,11 @@ Decisions and deviations, newest first.
 
 ## Close audit
 
+- Tests: Development 369 pass, 0 fail (with EPIC-007 on main). Audit category: no tests yet (0 run).
+- Architecture: the settings store, API and dialog are in Architecture.md's module table and class diagram; root.js passes the store in; nothing broke a boundary rule.
+- Fix before release: `readBody` and `MAX_BODY` are written twice, in src/server/flows.js and src/server/settings.js. A task in the next conformance epic.
+- T-001.3's canvas sizing in web/screen-editor/index.js was replaced by EPIC-007's zoom view (T-007.8); Play keeps it.
+
 ## For the standard
+
+Nothing.
