@@ -87,7 +87,8 @@ Starts at the start screen, or at the screen selected in the flow. Clicking an e
 ## Files
 
 - A flow is one JSON file in the flows folder, `Flow Builder` in the user's Documents folder by default (`~/Documents/Flow Builder/` on macOS, `Documents\\Flow Builder\\` on Windows).
-- File menu: new, save (Cmd-S), open from the flows folder, export. Export saves a copy of the flow file where the user picks, through the system save dialog.
+- File menu: new, save (Cmd-S), open from the flows folder, export. Export saves a copy of the flow file where the user picks, through the system save dialog (in the app; under `npm start` the browser downloads it).
+- New and save ask for a name; a name that is refused or already used is asked again with the reason. An unsaved dot shows by the name, and New or Open ask before discarding changes.
 - The file holds the flow, the screens, the bin, the condition values and the start screen. History is kept for the session only.
 
 ## Data
@@ -96,5 +97,6 @@ Flow files on disk, in the flows folder, kept until Tabu deletes them. No person
 
 ## Changelog
 
+- 2026-12-06, EPIC-002: File menu behaviour written down (Files).
 - 2026-12-06, EPIC-002: Electron desktop app for macOS and Windows replaces the AppleScript launcher and the browser (Starting the app, Platforms, Files, Data).
 - 2026-12-06, EPIC-002: first version of this document, from the interview brief.

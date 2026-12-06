@@ -1,4 +1,6 @@
-// Top bar with the mode switch and a File menu placeholder; mounts the selected mode.
+// Top bar with a slot for the File menu and the mode switch; mounts the selected mode.
+export { isMod } from './keys.js';
+
 export function createShell({ container, modes, editor, events }) {
   const labels = { flow: 'Flow', screens: 'Screens', play: 'Play' };
   let current = null;
@@ -6,15 +8,7 @@ export function createShell({ container, modes, editor, events }) {
   const bar = document.createElement('header');
   bar.className = 'topbar';
   bar.innerHTML = `
-    <div class="file-menu" data-open="false">
-      <button type="button" class="file-button" aria-haspopup="true">File</button>
-      <ul role="menu">
-        <li role="menuitem" aria-disabled="true">New</li>
-        <li role="menuitem" aria-disabled="true">Open</li>
-        <li role="menuitem" aria-disabled="true">Save</li>
-        <li role="menuitem" aria-disabled="true">Export</li>
-      </ul>
-    </div>
+    <div class="file-slot"></div>
     <nav class="modes"></nav>`;
   const stage = document.createElement('main');
   stage.className = 'mode-container';
@@ -31,11 +25,6 @@ export function createShell({ container, modes, editor, events }) {
     buttons[mode.name] = button;
   }
 
-  const menu = bar.querySelector('.file-menu');
-  bar.querySelector('.file-button').addEventListener('click', () => {
-    menu.dataset.open = menu.dataset.open === 'true' ? 'false' : 'true';
-  });
-
   function select(name) {
     if (current?.name === name) return;
     current?.unmount();
@@ -45,5 +34,5 @@ export function createShell({ container, modes, editor, events }) {
     events.emit('mode-changed', { mode: name, screenId: editor.selectedScreenId });
   }
 
-  return { select };
+  return { select, fileSlot: bar.querySelector('.file-slot') };
 }

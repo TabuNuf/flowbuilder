@@ -1,0 +1,86 @@
+// The File menu: new, open, save, export, the flow's name with an unsaved dot, and Cmd-S.
+import { createFileController } from './controller.js';
+import { createFlowsApi } from './api.js';
+import { createDialogs, createToast } from './dialog.js';
+import { downloadText } from './download.js';
+
+const ITEMS = [
+  ['New', 'newFlow'],
+  ['Open', 'open'],
+  ['Save', 'save'],
+  ['Export', 'exportFlow'],
+];
+
+// `isMod` is the shell's shortcut helper, passed in by the root.
+export function createFiles({ editor, isMod }) {
+  const dialogs = createDialogs();
+  const controller = createFileController({
+    editor,
+    api: createFlowsApi(),
+    ui: { ...dialogs, notify: createToast() },
+    download: downloadText,
+  });
+  let root = null;
+  let stopState = null;
+
+  function onKey(event) {
+    if (isMod(event) && !event.shiftKey && !event.altKey && event.key.toLowerCase() === 's') {
+      event.preventDefault();
+      controller.save();
+    }
+  }
+
+  return {
+    controller,
+    mount(container) {
+      root = document.createElement('div');
+      root.className = 'file-menu';
+      root.dataset.open = 'false';
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'file-button';
+      toggle.textContent = 'File';
+      toggle.setAttribute('aria-haspopup', 'true');
+      const list = document.createElement('ul');
+      list.setAttribute('role', 'menu');
+      for (const [label, action] of ITEMS) {
+        const item = document.createElement('li');
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('role', 'menuitem');
+        b.textContent = label;
+        b.addEventListener('click', () => { root.dataset.open = 'false'; controller[action](); });
+        item.append(b);
+        list.append(item);
+      }
+      const label = document.createElement('span');
+      label.className = 'doc-name';
+      root.append(toggle, list);
+      container.append(root, label);
+
+      toggle.addEventListener('click', () => { root.dataset.open = root.dataset.open === 'true' ? 'false' : 'true'; });
+      document.addEventListener('click', onOutside);
+      document.addEventListener('keydown', onKey);
+
+      const show = ({ name, dirty }) => {
+        label.textContent = (name ?? 'Untitled flow') + (dirty ? ' •' : '');
+        label.title = dirty ? 'Unsaved changes' : '';
+        document.title = `${dirty ? '• ' : ''}${name ?? 'Untitled flow'} - Flow Builder`;
+      };
+      stopState = controller.onState(show);
+      show(controller.state());
+    },
+    unmount() {
+      document.removeEventListener('click', onOutside);
+      document.removeEventListener('keydown', onKey);
+      stopState?.();
+      root?.nextSibling?.remove();
+      root?.remove();
+      root = null;
+    },
+  };
+
+  function onOutside(event) {
+    if (root && !root.contains(event.target)) root.dataset.open = 'false';
+  }
+}

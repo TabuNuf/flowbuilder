@@ -1,16 +1,20 @@
 // Page composition root: creates the modules and wires them.
+import { Editor } from '/domain/history/index.js';
 import { createEvents } from './events/index.js';
-import { createShell } from './shell/index.js';
+import { createShell, isMod } from './shell/index.js';
+import { createFiles } from './files/index.js';
 import { createFlowMode } from './flow/index.js';
 import { createScreensMode } from './screens/index.js';
 import { createPlayMode } from './play/index.js';
 
 const events = createEvents();
-const editor = { selectedScreenId: null };
+const editor = new Editor();
+editor.selectedScreenId = null; // the screen the modes share; the shell passes it between them
 const shell = createShell({
   container: document.getElementById('app'),
   modes: [createFlowMode(), createScreensMode(), createPlayMode()],
   editor,
   events,
 });
+createFiles({ editor, isMod }).mount(shell.fileSlot);
 shell.select('flow');

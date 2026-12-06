@@ -21,6 +21,13 @@ function openWindow(url) {
     if (/^https?:/.test(target)) shell.openExternal(target);
     return { action: 'deny' };
   });
+  // The page exports a flow as a download; the system save dialog opens in Documents with the flow's name.
+  win.webContents.session.on('will-download', (event, item) => {
+    item.setSaveDialogOptions({
+      defaultPath: path.join(app.getPath('documents'), item.getFilename()),
+      filters: [{ name: 'Flow Builder flow', extensions: ['json'] }],
+    });
+  });
   win.loadURL(url);
   return win;
 }

@@ -33,11 +33,12 @@ Filled by the build tasks: one line per module, its job, its public surface, wha
 | `src/domain/history/` | The editor facade: holds the flow and screens, applies every change as a named command, syncs the screens, records session-only undo history (200 entries) | `Editor`: commands (`addNode`, `renameNode`, `moveNode`, `addLink`, `removeLink`, `removeNode`, `restoreFromBin`, `setStartScreen`, `setNodeCondition`, `setActionSets`, `setCondition`, `setCanvasSize`, `addElement`, `insertPattern`, `moveElement`, `resizeElement`, `setElementLabel`, `setElementItems`, `setElementType`, `removeElement`), `run(label, fn)`, `undo`, `redo`, `entries()`, `jumpTo(i)`, `index`, `canUndo`, `canRedo`, `state()`, `onChanged(handler)`, `load(json)`, `reset()`, `toJSON()` | |
 | `src/store/` | Flow files in the flows folder (created on first save): list, read, write; resolves every path and refuses anything outside the folder | `FlowFolder(dir)`: `list()`, `read(name)`, `write(name, text)`; throws `FlowFileError` with `code` `bad-name`, `outside` or `not-found` | the folder |
 | `src/server/` | Serves `web/` at `/` and the domain at `/domain/` on 127.0.0.1; the flow files API `GET /api/flows`, `GET` and `PUT /api/flows/<name>`; refuses writes with a foreign Host or Origin | `createServer({webDir, domainDir, flows})` returning `listen(port)` → `{url, close()}` | web, domain, the `FlowFolder` |
-| `web/shell/` | Top bar (File menu placeholder, Flow, Screens, Play), mode switching, `isMod` shortcut helper | `createShell({container, modes, editor, events})` → `select(name)`; `keys.js` `isMod(event)`; emits `mode-changed {mode, screenId}` | container, modes, editor, events |
+| `web/shell/` | Top bar (a slot for the File menu, Flow, Screens, Play), mode switching, `isMod` shortcut helper | `createShell({container, modes, editor, events})` → `select(name)`, `fileSlot`; `isMod(event)` (from `keys.js`); emits `mode-changed {mode, screenId}` | container, modes, editor, events |
+| `web/files/` | The File menu: new, open, save (Cmd-S), export, the flow's name with an unsaved dot; talks to `/api/flows` and the Editor only | `createFiles({editor, isMod})` → `mount(container)`, `unmount()`, `controller` | the editor, `isMod` |
 | `web/events/` | Event bus carrying facts between page modules | `createEvents()` → `on`, `emit` | |
 | `web/flow/`, `web/screens/`, `web/play/` | The three modes, placeholders until built | `createFlowMode()` etc. → `{name, mount(container, editor), unmount()}` | |
 | `web/main.js` | Page composition root | | |
-| `electron/` | Desktop shell: single instance, one window on the server URL, closes the server on quit | `electron/main.js` (composition root, nothing imports it) | |
+| `electron/` | Desktop shell: single instance, one window on the server URL, the save dialog for an exported flow (`will-download`), closes the server on quit | `electron/main.js` (composition root, nothing imports it) | |
 | `src/root.js` | Server composition root | `start({port, flowsDir})` → `{url, close()}`; `FLOWBUILDER_FLOWS` overrides `flowsDir` | |
 
 ## Class diagram
@@ -101,6 +102,15 @@ classDiagram
     }
     Editor --> FlowGraph : holds
     Editor --> ScreenSet : holds, syncs
+    class FileController {
+        +save() bool
+        +newFlow() bool
+        +open() bool
+        +exportFlow()
+        +state() name, dirty
+    }
+    FileController --> Editor : reads, loads, resets
+    FileController ..> Server : HTTP /api/flows
     class Events {
         +on(name, handler)
         +emit(name, data)
@@ -108,6 +118,8 @@ classDiagram
     WebMain --> Shell : creates
     WebMain --> Events : creates
     WebMain --> Mode : creates flow, screens, play
+    WebMain --> Editor : creates
+    WebMain --> FileController : creates via createFiles
     Shell --> Mode : mounts one
     Shell --> Events : emits mode-changed
     class ElectronMain {
@@ -125,7 +137,7 @@ classDiagram
 
 ## Desktop shell
 
-`electron/main.js` asks `src/root.js` to start the server (port 0, the flows folder from `app.getPath('documents')`), opens one window on its URL, and closes the server when the app quits. The window runs with `contextIsolation`, `sandbox` on and `nodeIntegration` off, and has no preload: the page talks to the server over HTTP exactly as in a browser. Navigation away from the server's origin is refused, and links to other sites open in the system browser.
+`electron/main.js` asks `src/root.js` to start the server (port 0, the flows folder from `app.getPath('documents')`), opens one window on its URL, and closes the server when the app quits. The window runs with `contextIsolation`, `sandbox` on and `nodeIntegration` off, and has no preload: the page talks to the server over HTTP exactly as in a browser. An exported flow is a download from the page; a `will-download` handler on the window's session gives it the system save dialog, in Documents, with a `.json` filter. Navigation away from the server's origin is refused, and links to other sites open in the system browser.
 
 ## Design hooks
 

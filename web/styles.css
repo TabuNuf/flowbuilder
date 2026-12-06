@@ -44,6 +44,54 @@ body {
   border-radius: 6px;
   box-shadow: 0 4px 12px var(--shadow);
 }
-.file-menu li { padding: 4px 8px; color: var(--text-muted); }
+.file-menu li button { display: block; width: 100%; text-align: left; }
+.file-slot { display: flex; align-items: center; gap: 12px; }
+.doc-name { color: var(--text-muted); }
 .file-menu[data-open="false"] ul { display: none; }
 .mode-container { flex: 1; min-height: 0; padding: 16px; }
+
+.dialog {
+  min-width: 320px;
+  padding: 16px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.dialog::backdrop { background: var(--shadow); }
+.dialog h2 { margin: 0 0 12px; font-size: 16px; }
+.dialog input[type="text"] {
+  width: 100%;
+  padding: 6px 8px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+}
+.dialog-error { min-height: 1.4em; margin: 4px 0; color: var(--text); font-size: 13px; }
+.dialog-buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.dialog button {
+  padding: 4px 12px;
+  color: var(--text);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+.dialog button[type="submit"] { background: var(--accent); color: var(--accent-text); }
+.dialog-list { margin: 0; padding: 0; list-style: none; max-height: 50vh; overflow: auto; }
+.dialog-list li { display: flex; justify-content: space-between; gap: 16px; align-items: center; padding: 2px 0; color: var(--text-muted); font-size: 12px; }
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  max-width: 70vw;
+  padding: 8px 14px;
+  color: var(--accent-text);
+  background: var(--accent);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px var(--shadow);
+}
