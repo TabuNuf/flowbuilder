@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import './helpers/web.js';
 import { Editor } from '../src/domain/history/index.js';
 import { historyRows } from '../web/history-panel/rows.js';
 import { binRows, restoreNote } from '../web/bin-panel/rows.js';
@@ -118,4 +119,63 @@ test('the Electron shell denies permissions, guards the navigation URL and opens
   assert.match(source, /session\.defaultSession\.setPermissionRequestHandler\(.*callback\(false\)/);
   assert.match(source, /try \{\s*parsed = new URL\(target\)/);
   assert.match(source, /will-navigate[\s\S]*shell\.openExternal/);
+});
+
+// The layer tree: rows, the drop rule, and the controller's one-step move.
+function layerSetup() {
+  const editor = new Editor();
+  const screen = editor.addNode('screen', { name: 'Main' }).id;
+  const box = editor.addElement(screen, 'panel').id;
+  const inner = editor.addElement(screen, 'button', { parentId: box }).id;
+  const other = editor.addElement(screen, 'label').id;
+  editor.setElementStyle(screen, other, { position: 'absolute' });
+  return { editor, screen, box, inner, other, root: () => editor.state().screens[screen].root };
+}
+
+test('the layer rows list the tree indented, with the position mark and the selection', async () => {
+  const { layerRows } = await import('../web/screen-editor/layers.js');
+  const { root, box, inner, other } = layerSetup();
+  const rows = layerRows(root(), inner);
+  assert.deepEqual(rows.map((r) => [r.id === 'root' ? 'root' : r.id, r.depth]), [['root', 0], [box, 1], [inner, 2], [other, 1]]);
+  assert.deepEqual(rows.map((r) => r.position), [null, 'relative', 'relative', 'absolute']);
+  assert.deepEqual(rows.map((r) => r.selected), [false, false, true, false]);
+  assert.equal(layerRows(root(), null)[0].selected, true, 'the root row is selected with nothing else');
+});
+
+test('a row drop is before on the upper third, after on the lower, and inside in the middle', async () => {
+  const { layerDrop } = await import('../web/screen-editor/layers.js');
+  const { root, box, inner, other } = layerSetup();
+  assert.deepEqual(layerDrop(root(), box, 0.1, other), { parentId: 'root', index: 0 });
+  assert.deepEqual(layerDrop(root(), box, 0.9, other), { parentId: 'root', index: 1 });
+  assert.deepEqual(layerDrop(root(), other, 0.1, box), { parentId: 'root', index: 0 }, 'the dragged one is out of the siblings');
+  assert.deepEqual(layerDrop(root(), box, 0.5, other), { parentId: box, index: 1 });
+  assert.deepEqual(layerDrop(root(), inner, 0.9, other), { parentId: box, index: 1 });
+  assert.deepEqual(layerDrop(root(), 'root', 0.1, other), { parentId: 'root', index: 1 }, 'the root row takes children only');
+  assert.equal(layerDrop(root(), 'nope', 0.5, other), null);
+});
+
+test('a click on a row selects through the controller; the root row clears; a row drag is one undo step; a bad move shows the reason', async () => {
+  const { ScreenController } = await import('../web/screen-editor/controller.js');
+  const { createSelection } = await import('../web/selection/index.js');
+  const { createEvents } = await import('../web/events/index.js');
+  const { layerDrop } = await import('../web/screen-editor/layers.js');
+  const { editor, box, inner, other, root } = layerSetup();
+  const notes = [];
+  const controller = new ScreenController({ editor, selection: createSelection({ editor, events: createEvents() }), getSize: () => ({ w: 960, h: 540 }), ui: { changed() {}, notify: (t) => notes.push(t) } });
+  controller.select(inner);
+  assert.deepEqual(controller.selected, [inner]);
+  controller.select(null);
+  assert.deepEqual(controller.selected, []);
+  const entries = editor.entries().length;
+  const to = layerDrop(root(), box, 0.5, other);
+  controller.moveElement(other, to.parentId, to.index);
+  assert.deepEqual(root().children[0].children.map((c) => c.id), [inner, other]);
+  assert.equal(editor.entries().length, entries + 1);
+  editor.undo();
+  assert.deepEqual(root().children.map((c) => c.id), [box, other]);
+  const into = layerDrop(root(), inner, 0.5, box);
+  const count = editor.entries().length;
+  controller.moveElement(box, into.parentId, into.index);
+  assert.equal(notes.length, 1, 'the refusal is shown');
+  assert.equal(editor.entries().length, count, 'a refused move records nothing');
 });

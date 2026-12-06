@@ -56,6 +56,12 @@ export class ScreenController {
     this.#ui.changed();
   }
 
+  // The layer tree's row drag: one placeElement; a refusal (into its own descendant) goes to the notice.
+  moveElement(id, parentId, index) {
+    if (this.#element(id)) this.#apply(this.#editor.placeElement(this.screenId, id, parentId, index));
+    this.#ui.changed();
+  }
+
   // The boxes the page measured after its last render: id -> {x, y, w, h} in canvas units. Draws nothing.
   setBoxes(boxes) { this.#boxes = boxes ?? {}; }
 

@@ -4,6 +4,7 @@ import { ScreenController } from './controller.js';
 import { createScreenList, createProperties, createNotice } from './panels.js';
 import { renderScreen } from '../wireframe/index.js';
 import { handlePoints } from './geometry.js';
+import { createLayers } from './layers.js';
 import { createPalette, createFoldState, DRAG_TYPE, parsePayload } from './palette.js';
 
 export function createScreenEditor({ selection, isTyping }) {
@@ -37,6 +38,7 @@ export function createScreenEditor({ selection, isTyping }) {
       const getSize = () => { const r = wrap.getBoundingClientRect(); return { w: Math.max(r.width - 32, 1), h: Math.max(r.height - 32, 1) }; };
       const controller = new ScreenController({ editor, selection, getSize, ui: { changed: () => draw(), notify } });
       const list = createScreenList(side, { onPick: (id) => controller.selectScreen(id) });
+      const layers = createLayers(side, { onSelect: (id) => controller.select(id), onMove: (id, parentId, index) => controller.moveElement(id, parentId, index) });
       createPalette(side, { onAddComponent: (type) => controller.addComponent(type), onAddPattern: (id) => controller.addPattern(id), fold });
       const props = createProperties(aside, {
         onSize: (v) => controller.setSize(v),
@@ -49,6 +51,7 @@ export function createScreenEditor({ selection, isTyping }) {
       function draw() {
         const snap = controller.snapshot();
         list.update(snap);
+        layers.update(snap);
         if (!snap.size) { props.update(snap); canvas.replaceChildren(); sizer.style.width = sizer.style.height = '0px'; return; }
         const k = snap.scale;
         sizer.style.width = `${snap.size.w * k}px`;
