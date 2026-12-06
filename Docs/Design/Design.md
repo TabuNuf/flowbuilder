@@ -43,7 +43,7 @@ Three views of the same flow, switched from a bar at the top. Switching keeps th
 
 Marker on paper: the app looks like a sketch, so nobody mistakes a wireframe for finished art.
 
-- **Paper.** Light: warm off-white paper with dark warm-grey marker. Dark: dark slate paper with chalk-white marker. The app follows the system's light or dark setting, as before. Every colour is a token in `web/tokens.css`, in both versions.
+- **Paper.** Light: warm off-white paper with dark warm-grey marker. Dark: dark slate paper with chalk-white marker. The app follows the system's light or dark setting unless Settings, Appearance says Light or Dark (Files). Every colour is a token in `web/tokens.css`, in both versions.
 - **Marker.** Strokes are flat and a little heavier than a hairline: no shadows, no gradients. Fills are the paper or a light wash of the marker colour.
 - **Handwriting.** Text on the flow canvas (node, link and area labels) and in the wireframes (Screens and Play) uses Patrick Hand (SIL Open Font License), bundled with the app so it works offline. Menus, panels, dialogs, palette names and the History and Bin lists keep the plain system font.
 - **Chrome.** The top bar, panels and dialogs use the paper tones of the same tokens.
@@ -133,6 +133,7 @@ Starts at the start screen, or at the screen selected in the flow. Clicking an e
 - File menu: new, save (Cmd-S), open from the flows folder, export. Export saves a copy of the flow file where the user picks, through the system save dialog (in the app; under `npm start` the browser downloads it).
 - New and save ask for a name; a name that is refused or already used is asked again with the reason. An unsaved dot shows by the name, and New or Open ask before discarding changes.
 - The File menu opens in front of every view and panel.
+- **Settings.** The File menu's last item, Settings, opens a small dialog with one option for now: Appearance, System (the default), Light or Dark. A change applies at once and is the app's own, not the flow's: it is kept in `.flowbuilder-settings.json` in the flows folder, which is never listed as a flow, and applied before the page first draws.
 - Clicking the flow's name in the top bar renames it in place. A saved flow is written under the new name and its old file removed, in one step; a refused or used name is asked again with the reason. An unsaved flow keeps the name for its first save.
 - The file holds the flow, the screens, the bin, the condition values and the start screen. History is kept for the session only.
 
@@ -141,6 +142,8 @@ Starts at the start screen, or at the screen selected in the flow. Clicking an e
 Flow files on disk, in the flows folder, kept until Tabu deletes them. No personal data. The server listens on 127.0.0.1 only: on a free port inside the app, on 4327 with `npm start`.
 
 ## Changelog
+
+- 2026-12-06, EPIC-001: Settings in the File menu, with Appearance (System, Light, Dark); replaces always following the system (Look, Files).
 
 - 2026-12-06, EPIC-007: Flow works like a diagram tool: floating toolbar with hotkeys, scroll pans and pinch zooms, multi-select with a selection box, grid snap, link bends and reconnecting, every node resizable, thinner strokes; a new canvas font is pending (Flow). Screens: relative clears offsets, Leads to, deleting a generated element deletes its action, copy, paste and duplicate, an element menu, defaults per type, zoom and pan, dotted paper (Screens).
 
