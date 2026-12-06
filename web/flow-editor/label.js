@@ -1,58 +1,72 @@
-// Wraps a node label to a width: whole words per line, long words broken, and an ellipsis when the lines run out.
-// `measure(text)` gives the text's width in px; textMeasure() measures in the flow's font, so wrapping matches the drawing.
-export const LABEL_FONT = '17px system-ui, sans-serif'; // the same stack as --flow-font in styles.css
+// Wraps a node label to a width: whole words per line, a too-wide word shrinks the font before it breaks, and an
+// ellipsis when the lines run out. `measure(text, size)` gives the text's width in px at a font size in px;
+// textMeasure() measures in the flow's font, so wrapping matches the drawing.
+export const LABEL_SIZE = 17;
+export const MIN_LABEL_SIZE = 12;
+const FONT_STACK = 'system-ui, sans-serif'; // the same stack as --flow-font in styles.css
 export const LINE_HEIGHT = 20;
 
 let context = null;
 
 // Measures with a canvas in the browser; elsewhere (tests) a fixed 8 px per character.
-export function textMeasure(font = LABEL_FONT) {
+export function textMeasure() {
   if (typeof document !== 'undefined') {
     const canvas = document.createElement('canvas');
     if (typeof canvas.getContext === 'function') context ??= canvas.getContext('2d');
     if (context) {
-      context.font = font;
-      return (text) => context.measureText(text).width;
+      return (text, size = LABEL_SIZE) => {
+        context.font = `${size}px ${FONT_STACK}`;
+        return context.measureText(text).width;
+      };
     }
   }
   return (text) => text.length * 8;
 }
 
 // The longest start of `text` that fits `width`, at least one character.
-function head(text, width, measure) {
+function head(text, width, measure, size) {
   let n = text.length;
-  while (n > 1 && measure(text.slice(0, n)) > width) n--;
+  while (n > 1 && measure(text.slice(0, n), size) > width) n--;
   return text.slice(0, n);
 }
 
-function ellipsize(text, width, measure) {
+function ellipsize(text, width, measure, size) {
   let s = text;
-  while (s.length > 1 && measure(`${s}…`) > width) s = s.slice(0, -1);
+  while (s.length > 1 && measure(`${s}…`, size) > width) s = s.slice(0, -1);
   return `${s.trimEnd()}…`;
 }
 
-export function wrapLabel(text, width, maxLines, measure) {
+function layout(text, width, maxLines, measure, size, breakWords) {
   const lines = [];
   let line = '';
   for (let word of String(text).split(/\s+/).filter(Boolean)) {
-    while (measure(word) > width) {
+    while (breakWords && measure(word, size) > width) {
       if (line) { lines.push(line); line = ''; }
-      const part = head(word, width, measure);
+      const part = head(word, width, measure, size);
       lines.push(part);
       word = word.slice(part.length);
       if (!word) break;
     }
     if (!word) continue;
     const next = line ? `${line} ${word}` : word;
-    if (measure(next) <= width) line = next;
-    else { lines.push(line); line = word; }
+    if (measure(next, size) <= width) line = next;
+    else { if (line) lines.push(line); line = word; }
   }
   if (line) lines.push(line);
   const cap = Math.max(1, maxLines);
   if (lines.length <= cap) return lines.length ? lines : [''];
   const kept = lines.slice(0, cap);
-  kept[cap - 1] = ellipsize(`${kept[cap - 1]} ${lines[cap]}`.trim(), width, measure);
+  kept[cap - 1] = ellipsize(`${kept[cap - 1]} ${lines[cap]}`.trim(), width, measure, size);
   return kept;
+}
+
+// Returns {lines, size}: the first font size from 17 down to 12 where every word fits the width; only at 12 does a word break.
+export function wrapLabel(text, width, maxLines, measure, startSize = LABEL_SIZE) {
+  const words = String(text).split(/\s+/).filter(Boolean);
+  for (let size = startSize; size > MIN_LABEL_SIZE; size--) {
+    if (words.every((w) => measure(w, size) <= width)) return { lines: layout(text, width, maxLines, measure, size, false), size };
+  }
+  return { lines: layout(text, width, maxLines, measure, MIN_LABEL_SIZE, true), size: MIN_LABEL_SIZE };
 }
 
 // The room for a label inside a node of half sizes hw x hh: the width, and how many lines fit.

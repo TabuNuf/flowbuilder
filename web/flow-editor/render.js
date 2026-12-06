@@ -1,7 +1,7 @@
 // Draws the flow as SVG from a controller snapshot. Names go in as text content, never as markup.
 import { halfExtents, handlePoint, resizePoint, fitLabel, HANDLE_RADIUS, DOT_SPACING } from './geometry.js';
 import { TITLE_H } from './area-geometry.js';
-import { wrapLabel, labelBox, textMeasure, LINE_HEIGHT } from './label.js';
+import { wrapLabel, labelBox, textMeasure, LINE_HEIGHT, LABEL_SIZE } from './label.js';
 import { linkCurve, curvePoint, isCurved, linkLabel, polyline, polylineMid, linkEnds } from './links.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -29,10 +29,11 @@ function shape(node, cls = 'shape', pad = 0) {
 export const OUTLINE_GAP = 4;
 
 // Centred lines of text around the node's middle; the lines from `subFrom` on are the small second kind.
-function drawLines(g, lines, node, subFrom) {
+function drawLines(g, lines, node, subFrom, size = LABEL_SIZE) {
   lines.forEach((line, i) => {
     const attrs = { x: node.x, y: node.y + (i - (lines.length - 1) / 2) * LINE_HEIGHT };
     if (i >= subFrom) attrs.class = 'sub';
+    else if (size !== LABEL_SIZE) attrs.style = `font-size: ${size}px`;
     g.append(svgEl('text', attrs, line));
   });
 }
@@ -51,11 +52,12 @@ function drawNode(node, snap) {
   const measure = textMeasure();
   if (node.type === 'condition') {
     // The condition's test is one line under the name, which gets the lines left over.
-    const lines = wrapLabel(node.name, box.width, box.lines - 1, measure);
-    const sub = wrapLabel(`if ${node.condition}`, box.width, 1, measure)[0];
-    drawLines(g, [...lines, sub], node, lines.length);
+    const { lines, size } = wrapLabel(node.name, box.width, box.lines - 1, measure);
+    const sub = wrapLabel(`if ${node.condition}`, box.width, 1, measure).lines[0];
+    drawLines(g, [...lines, sub], node, lines.length, size);
   } else {
-    drawLines(g, wrapLabel(node.name, box.width, box.lines, measure), node, Infinity);
+    const { lines, size } = wrapLabel(node.name, box.width, box.lines, measure);
+    drawLines(g, lines, node, Infinity, size);
   }
   if (node.type === 'screen' && snap.startScreenId === node.id) {
     const x = node.x - hw;

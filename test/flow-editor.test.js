@@ -543,13 +543,13 @@ test('two presses on an area title rename it, as does the context menu; one undo
 const eight = (t) => t.length * 8;
 
 test('a label wraps at spaces, breaks a long word, and ends in an ellipsis when the lines run out', () => {
-  assert.deepEqual(wrapLabel('Main menu', 200, 2, eight), ['Main menu']);
-  assert.deepEqual(wrapLabel('Open the main menu', 80, 3, eight), ['Open the', 'main menu']);
-  assert.deepEqual(wrapLabel('Supercalifragilistic', 80, 3, eight), ['Supercalif', 'ragilistic']);
-  const cut = wrapLabel('one two three four five six', 80, 2, eight);
+  assert.deepEqual(wrapLabel('Main menu', 200, 2, eight).lines, ['Main menu']);
+  assert.deepEqual(wrapLabel('Open the main menu', 80, 3, eight).lines, ['Open the', 'main menu']);
+  assert.deepEqual(wrapLabel('Supercalifragilistic', 80, 3, eight).lines, ['Supercalif', 'ragilistic']);
+  const cut = wrapLabel('one two three four five six', 80, 2, eight).lines;
   assert.equal(cut.length, 2);
   assert.ok(cut[1].endsWith('…') && eight(cut[1]) <= 80);
-  assert.deepEqual(wrapLabel('', 80, 2, eight), ['']);
+  assert.deepEqual(wrapLabel('', 80, 2, eight).lines, ['']);
   assert.ok(labelBox('action', 60, 60).width > labelBox('action', 24, 24).width);
 });
 

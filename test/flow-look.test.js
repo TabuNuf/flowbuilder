@@ -140,3 +140,14 @@ test('a both-ways link has an arrowhead at each end, and line and weight show as
     assert.match(line({ weight: 'bold' }).g.className, /\bbold\b/);
   });
 });
+
+test('a too-wide word shrinks the label font one px at a time and breaks only at 12 px', async () => {
+  const { wrapLabel } = await import('../web/flow-editor/label.js');
+  const half = (t, size = 17) => t.length * size * 0.5;
+  const fit = wrapLabel('Settings', 64, 2, half);
+  assert.deepEqual([fit.lines, fit.size], [['Settings'], 16]);
+  const big = wrapLabel('Supercalifragilistic', 64, 4, half);
+  assert.equal(big.size, 12);
+  assert.ok(big.lines.length > 1);
+  assert.equal(wrapLabel('Go on', 200, 2, half).size, 17);
+});
