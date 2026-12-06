@@ -104,6 +104,8 @@ Source: recording `~/Documents/ScreenCaptures/Bandicam_20261206_190847.mp4` with
 
 Decisions and deviations, newest first.
 
+- 2026-12-06: batch B: T-009.7 and .9 committed before .6 and .8 (shared render.js). wrapLabel returns {lines, size}. Play takes isModified from the root so typing ignores shortcuts. A linked slider's drag does not follow its action.
+
 - 2026-12-06: T-009.5: the negative button drops its dashed, transparent look for the red tokens; the positive keeps its 3 px line. A line colour also colours the component's own strokes (knob, box, chevron, track) through `--wf-line`; the visual element's dashed outline is unchanged. backgroundColor's display name is now Fill (saved name unchanged). With several selected, a colour that differs shows as none.
 - 2026-12-06: T-009.4: the cause was the Screens panel rebuilding on every commit, dropping the focused field. The Flow properties panel keeps its Name field across renders, so it does not share the cause and was left alone. Tab wraps from the last panel field to the first rather than leaving the panel.
 - 2026-12-06: T-009.3: the arrows on several elements are one new Editor command, `arrowElements`, beside `setElementsStyle`; with several selected the panel shows the shared layout fields and Delete only (no label, type or Leads to), and a corner handle resizes the element it belongs to alone.
