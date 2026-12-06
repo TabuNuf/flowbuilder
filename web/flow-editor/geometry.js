@@ -28,9 +28,14 @@ export function hitResize(node, x, y, k) {
   return Math.hypot(x - p.x, y - p.y) <= (HANDLE_RADIUS + 4) / k;
 }
 
-// The size a corner drag gives: the centre stays, so the corner follows the pointer; never below the minimum.
+// The size and centre a corner drag gives: the top-left corner stays, the opposite corner follows the pointer; never below the minimum.
 export function dragSize(node, x, y) {
-  return { w: Math.max(MIN_SCREEN.w, Math.round(2 * (x - node.x))), h: Math.max(MIN_SCREEN.h, Math.round(2 * (y - node.y))) };
+  const { hw, hh } = halfExtents(node);
+  const left = node.x - hw;
+  const top = node.y - hh;
+  const w = Math.max(MIN_SCREEN.w, Math.round(x - left));
+  const h = Math.max(MIN_SCREEN.h, Math.round(y - top));
+  return { w, h, x: Math.round(left + w / 2), y: Math.round(top + h / 2) };
 }
 
 export function contains(node, x, y) {

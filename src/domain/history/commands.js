@@ -29,10 +29,10 @@ export const COMMANDS = {
     label: (m, id) => `Move ${quote(nodeName(m, id))}`,
     act: ({ flow }, id, x, y) => flow.moveNode(id, x, y),
   },
-  // A screen's size, as a corner handle sets it.
+  // A screen's size, as a corner handle sets it; x and y, when given, are its new centre.
   resizeNode: {
     label: (m, id) => `Resize ${quote(nodeName(m, id))}`,
-    act: ({ flow }, id, w, h) => flow.resizeNode(id, w, h),
+    act: ({ flow }, id, w, h, x, y) => flow.resizeNode(id, w, h, x, y),
   },
   // A node made by dropping a link on empty canvas: added and linked in one entry.
   addLinkedNode: {

@@ -39,6 +39,15 @@ Three views of the same flow, switched from a bar at the top. Switching keeps th
 - **Screens:** the wireframe editor.
 - **Play:** the click-through prototype.
 
+## Look
+
+Marker on paper: the app looks like a sketch, so nobody mistakes a wireframe for finished art.
+
+- **Paper.** Light: warm off-white paper with dark warm-grey marker. Dark: dark slate paper with chalk-white marker. The app follows the system's light or dark setting, as before. Every colour is a token in `web/tokens.css`, in both versions.
+- **Marker.** Strokes are flat and a little heavier than a hairline: no shadows, no gradients. Fills are the paper or a light wash of the marker colour.
+- **Handwriting.** Text on the flow canvas (node, link and area labels) and in the wireframes (Screens and Play) uses Patrick Hand (SIL Open Font License), bundled with the app so it works offline. Menus, panels, dialogs, palette names and the History and Bin lists keep the plain system font.
+- **Chrome.** The top bar, panels and dialogs use the paper tones of the same tokens.
+
 ## Flow
 
 Three node types on a canvas:
@@ -56,18 +65,18 @@ Rules:
 - One screen is the start screen; the first screen made is the start until another is marked.
 - Nodes are added from a toolbar whose buttons show each node's shape beside its name (named where they land, at the view centre), dragged, renamed in place (double-click) or in the properties panel (a Name field for any selected node), connected by dragging from a node's edge handle to another node (a refused link shows the rule's reason; a condition's first exit is true, its second false, and the link's menu swaps them; a link can be selected and deleted), and deleted. The canvas pans (drag empty space) and zooms (wheel, around the pointer). A condition node shows the condition it tests and edits it from its context menu; the start screen carries a marker and "Make start screen" in its context menu.
 - **Adding from a link.** A link dragged from a node's handle and dropped on empty canvas opens a small popup at the drop point listing the node types the link rules allow from that node. The picked one is created there, named, and linked, in one undo step. Escape or a click elsewhere drops the link and adds nothing; with no type allowed the popup shows the rule's reason.
-- **Resizing screens.** A selected screen node has a handle at its bottom-right corner; dragging it resizes the node (at least 120 × 48), and the size is saved with the flow. Actions and conditions keep their fixed size.
+- **Resizing screens.** A selected screen node has a handle at its bottom-right corner; dragging it resizes the node (at least 120 × 48) with its top-left corner fixed, and the size is saved with the flow. Actions and conditions keep their fixed size.
 - **Selection.** A selected node or area shows a dashed outline a few pixels outside its shape.
 - **Link settings.** Selecting a link shows its settings in the properties panel: direction (one way or both ways), Flip (reverses it, refused with the rule's reason when the reversed link breaks a rule), line (solid, dashed, dotted) and weight (normal, bold). A both-ways link has an arrowhead at each end and is a drawing only: Play follows a link from its start to its end. A condition's link keeps its "Swap true and false" item.
 - **Areas.** "+ Area" in the toolbar, then a drag on the canvas, draws an area: a named, tinted rectangle behind the nodes. Dragging its title bar moves it with every node whose centre is inside it; its corner handle resizes it and moves no node; it is renamed like a node; deleting it leaves its nodes. Areas are saved with the flow.
-- **Look.** The canvas has a dotted-paper background that pans and zooms with the flow. Nodes have soft shadows and a hover state; links and arrowheads are drawn in the token greys, the selected one in the accent.
+- **Look.** The canvas is dotted paper that pans and zooms with the flow. Nodes, links and arrowheads are drawn flat in marker (see Look), labels in the handwriting font. A hovered node or link draws its stroke darker; the selected one is drawn in the accent.
 
 ## Screens
 
 Every screen node has a screen. A new screen node creates its screen; the screen editor shows a list of screens and one canvas.
 
 - **Generated elements.** Each action leaving a screen puts one button on it, labelled with the action's name, placed in the first free slot of a column. Renaming the action renames the button. The element can be moved, resized and changed to another clickable type (button, positive, negative, toggle, checkbox, list item, card), but not deleted while its action exists in the flow.
-- **Components** are low-fidelity wireframe pieces in greys, dragged from a palette: label, heading, paragraph, button, positive button, negative button, toggle, checkbox, radio group, dropdown, text field, slider, progress bar, image placeholder, icon, divider, list, tabs, panel. Each can be moved, resized, relabelled and deleted.
+- **Components** are low-fidelity wireframe pieces drawn in marker on paper, with handwritten text (see Look), dragged from a palette: label, heading, paragraph, button, positive button, negative button, toggle, checkbox, radio group, dropdown, text field, slider, progress bar, image placeholder, icon, divider, list, tabs, panel. Each can be moved, resized, relabelled and deleted.
 - **Patterns** are groups of components inserted together, in one undo step named "Add pattern <name>": popup (a dimmed backdrop, a panel, a title, body text and a close button), confirm dialog, header bar, tab bar, settings row (label and toggle), list with items, card grid, toast. They are dragged from the palette's Patterns section or clicked to add at the centre. A click on one piece selects the whole pattern and moving it moves all; a double-click selects one piece, which is then edited alone.
 - **Palette.** Each component and pattern shows a small picture of itself, drawn by the wireframe renderer, beside its name. Each group folds open or closed by clicking its heading; all start open, and the state lasts for the session.
 - **Canvas size:** a preset per screen, starting at 1920 × 1080; also 1280 × 720 and 390 × 844 (phone portrait).
@@ -107,6 +116,7 @@ Flow files on disk, in the flows folder, kept until Tabu deletes them. No person
 
 ## Changelog
 
+- 2026-12-06, EPIC-004: the marker-on-paper look, light and dark, with a bundled handwriting font on the canvas and in the wireframes, replaces the soft-shadow grey look (Look, Flow, Screens).
 - 2026-12-06, EPIC-004: toolbar shapes, rename in the panel, adding from a link, resizing screens, dashed selection, link settings, areas and the canvas look (Flow); palette pictures and folding groups (Screens); File menu in front and renaming a flow by its name (Files).
 
 - 2026-12-06, EPIC-002: pattern insertion and selection written down (Screens).

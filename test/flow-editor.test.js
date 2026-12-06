@@ -318,7 +318,7 @@ test('fit centres a loaded flow', () => {
   assert.ok(editor);
 });
 
-test('dragging the corner of a selected screen resizes it in one undo step, never below 120 x 48', () => {
+test('dragging the corner of a selected screen keeps its top-left corner, in one undo step, never below 120 x 48', () => {
   const { editor, controller } = setup();
   const id = editor.addNode('screen', { x: 0, y: 0, name: 'Home' }).id;
   controller.pointerDown(toScreen(controller.view, 0, 0)); // select
@@ -326,17 +326,23 @@ test('dragging the corner of a selected screen resizes it in one undo step, neve
   const corner = toScreen(controller.view, 80, 32);
   controller.pointerDown(corner);
   controller.pointerMove(toScreen(controller.view, 130, 52));
-  assert.equal(controller.snapshot().nodes[0].w, 260);
+  assert.equal(controller.snapshot().nodes[0].w, 210);
   controller.pointerUp(toScreen(controller.view, 130, 52));
   const node = () => editor.state().flow.nodes.find((n) => n.id === id);
-  assert.deepEqual([node().w, node().h], [260, 104]);
-  assert.deepEqual([node().x, node().y], [0, 0]);
+  const corner0 = () => [node().x - node().w / 2, node().y - node().h / 2];
+  assert.deepEqual([node().w, node().h], [210, 84]);
+  assert.deepEqual(corner0(), [-80, -32]);
+  assert.deepEqual([node().x, node().y], [25, 10]);
+  const before = editor.entries().length;
   controller.pointerDown(toScreen(controller.view, 130, 52));
-  controller.pointerMove(toScreen(controller.view, 10, 5));
-  controller.pointerUp(toScreen(controller.view, 10, 5));
+  controller.pointerMove(toScreen(controller.view, -70, -20));
+  controller.pointerUp(toScreen(controller.view, -70, -20));
   assert.deepEqual([node().w, node().h], [120, 48]);
+  assert.deepEqual(corner0(), [-80, -32]);
+  assert.equal(editor.entries().length, before + 1);
   editor.undo();
-  assert.deepEqual([node().w, node().h], [260, 104]);
+  assert.deepEqual([node().w, node().h], [210, 84]);
+  assert.deepEqual([node().x, node().y], [25, 10]);
 });
 
 test('actions show no resize handle and geometry reads a screen size', () => {

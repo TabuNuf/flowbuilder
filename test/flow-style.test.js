@@ -23,6 +23,10 @@ test('resizeNode sets a screen size, refuses small sizes and non-screens', () =>
   assert.equal(g.resizeNode(play, 200, 90).ok, false);
   assert.equal(g.resizeNode('nope', 200, 90).ok, false);
   assert.equal(g.node(main).h, 90);
+  assert.equal(g.resizeNode(main, 220, 90, 5, 6).ok, true);
+  assert.deepEqual([g.node(main).x, g.node(main).y], [5, 6]);
+  assert.equal(g.resizeNode(main, 230, 90, NaN, 6).ok, false);
+  assert.equal(g.node(main).w, 220);
 });
 
 test('setLinkStyle sets fields, drops defaults and refuses bad values', () => {

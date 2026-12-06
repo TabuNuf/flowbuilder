@@ -82,14 +82,18 @@ export class FlowGraph {
   }
 
   // A screen's own size, at least MIN_SCREEN; actions and conditions keep their fixed size.
-  resizeNode(id, w, h) {
+  // `x` and `y` (the new centre) are optional, so a resize that keeps a corner in place is one change.
+  resizeNode(id, w, h, x, y) {
     const node = this.#find(id);
     if (!node) return refuse('No such node');
     if (node.type !== 'screen') return refuse('Only a screen can be resized');
     if (!Number.isFinite(w) || !Number.isFinite(h)) return refuse('A size needs two numbers');
     if (w < MIN_SCREEN.w || h < MIN_SCREEN.h) return refuse(`A screen is at least ${MIN_SCREEN.w} x ${MIN_SCREEN.h}`);
+    if ((x !== undefined && !Number.isFinite(x)) || (y !== undefined && !Number.isFinite(y))) return refuse('A position needs two numbers');
     node.w = w;
     node.h = h;
+    if (x !== undefined) node.x = x;
+    if (y !== undefined) node.y = y;
     return { ok: true };
   }
 

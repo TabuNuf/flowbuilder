@@ -131,7 +131,7 @@ export class CanvasController {
       this.#lastPress = null; // a drag is not the first half of a double-click
       this.#apply(this.#editor.moveNode(d.id, d.pos.x, d.pos.y));
     }
-    if (d?.kind === 'resize' && d.moved && d.size) this.#apply(this.#editor.resizeNode(d.id, d.size.w, d.size.h));
+    if (d?.kind === 'resize' && d.moved && d.size) this.#apply(this.#editor.resizeNode(d.id, d.size.w, d.size.h, d.size.x, d.size.y));
     if (d?.kind === 'link' && d.moved) {
       const at = p ? toWorld(this.view, p.x, p.y) : d.cursor;
       const target = hitNode(this.#editor.state().flow.nodes, at.x, at.y);
