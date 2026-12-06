@@ -1,0 +1,247 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Editor } from '../src/domain/history/index.js';
+import { COMMANDS } from '../src/domain/history/commands.js';
+
+// A small flow: Main menu --Play now--> Game, plus a loose condition and a loose element.
+function build() {
+  const ed = new Editor();
+  const main = ed.addNode('screen', { name: 'Main menu' }).id;
+  const game = ed.addNode('screen', { name: 'Game' }).id;
+  const play = ed.addNode('action', { name: 'Play now' }).id;
+  ed.addLink(main, play);
+  ed.addLink(play, game);
+  const cond = ed.addNode('condition', { name: 'Dev?', condition: 'Developer mode' }).id;
+  const label = ed.addElement(main, 'label', { label: 'Hello' }).id;
+  const button = ed.state().screens[main].elements.find((e) => e.actionId === play).id;
+  return { ed, main, game, play, cond, label, button };
+}
+
+// Each command with arguments that succeed on the state build() returns.
+const CASES = {
+  addNode: (c) => ['screen', { name: 'Extra' }],
+  renameNode: (c) => [c.main, 'Home'],
+  moveNode: (c) => [c.main, 300, 400],
+  addLink: (c) => [c.cond, c.game, true],
+  removeLink: (c) => [c.ed.state().flow.links[0].id],
+  removeNode: (c) => [c.game],
+  restoreFromBin: (c) => { c.ed.removeNode(c.game); return [c.ed.state().flow.bin[0].id]; },
+  setStartScreen: (c) => [c.game],
+  setNodeCondition: (c) => [c.cond, 'Cheats'],
+  setActionSets: (c) => [c.play, ['Seen intro']],
+  setCondition: (c) => ['Developer mode', true],
+  setCanvasSize: (c) => [c.main, 1280, 720],
+  addElement: (c) => [c.main, 'panel'],
+  insertPattern: (c) => [c.main, 'popup', 10, 10],
+  moveElement: (c) => [c.main, c.label, 9, 9],
+  resizeElement: (c) => [c.main, c.label, 99, 33],
+  setElementLabel: (c) => [c.main, c.label, 'Bye'],
+  setElementItems: (c) => { c.ed.addElement(c.main, 'list'); return [c.main, c.ed.state().screens[c.main].elements.at(-1).id, ['x']]; },
+  setElementType: (c) => [c.main, c.button, 'positive'],
+  removeElement: (c) => [c.main, c.label],
+};
+
+test('every command has a test case', () => {
+  assert.deepEqual(Object.keys(CASES).sort(), Object.keys(COMMANDS).sort());
+});
+
+for (const name of Object.keys(COMMANDS)) {
+  test(`${name} changes state, can be undone and redone, and shows up in the history`, () => {
+    const c = build();
+    const args = CASES[name](c);
+    const before = JSON.stringify(c.ed.state());
+    const entriesBefore = c.ed.entries().length;
+    const result = c.ed[name](...args);
+    assert.equal(result.ok, true, JSON.stringify(result));
+    const after = JSON.stringify(c.ed.state());
+    assert.notEqual(after, before);
+    assert.equal(c.ed.entries().length, entriesBefore + 1);
+    assert.ok(c.ed.entries().at(-1).length > 3);
+    assert.equal(c.ed.undo(), true);
+    assert.equal(JSON.stringify(c.ed.state()), before);
+    assert.equal(c.ed.redo(), true);
+    assert.equal(JSON.stringify(c.ed.state()), after);
+  });
+}
+
+test('history lists labels in the design words, oldest first, starting with the baseline', () => {
+  const { ed } = build();
+  const labels = ed.entries();
+  assert.equal(labels[0], 'New flow');
+  assert.deepEqual(labels.slice(1, 4), ['Add screen "Main menu"', 'Add screen "Game"', 'Add action "Play now"']);
+  assert.ok(labels.includes('Link "Main menu" to "Play now"'));
+  ed.renameNode(ed.state().flow.nodes[0].id, 'Home');
+  assert.equal(ed.entries().at(-1), 'Rename "Main menu" to "Home"');
+  assert.equal(ed.index, ed.entries().length - 1);
+});
+
+test('jumpTo restores an earlier state and a new change drops the redo tail', () => {
+  const { ed, main } = build();
+  const labels = ed.entries();
+  const at = labels.indexOf('Add action "Play now"');
+  assert.equal(ed.jumpTo(at), true);
+  assert.equal(ed.state().flow.nodes.length, 3);
+  assert.equal(ed.state().flow.links.length, 0);
+  assert.equal(ed.canRedo, true);
+  assert.equal(ed.jumpTo(labels.length - 1), true);
+  assert.equal(ed.state().flow.nodes.length, 4);
+  ed.jumpTo(at);
+  ed.moveNode(main, 1, 2);
+  assert.equal(ed.canRedo, false);
+  assert.equal(ed.entries().length, at + 2);
+  assert.equal(ed.jumpTo(999), false);
+  assert.equal(ed.jumpTo(-1), false);
+  assert.equal(ed.jumpTo(1.5), false);
+});
+
+test('undo at the start and redo at the end do nothing', () => {
+  const ed = new Editor();
+  assert.equal(ed.undo(), false);
+  assert.equal(ed.redo(), false);
+  assert.equal(ed.canUndo, false);
+});
+
+test('the screens follow the flow through every undo and redo', () => {
+  const { ed, main, play } = build();
+  assert.equal(ed.state().screens[main].elements.filter((e) => e.actionId === play).length, 1);
+  ed.renameNode(play, 'Start');
+  assert.equal(ed.state().screens[main].elements.find((e) => e.actionId === play).label, 'Start');
+  ed.undo();
+  assert.equal(ed.state().screens[main].elements.find((e) => e.actionId === play).label, 'Play now');
+  ed.removeNode(play);
+  assert.equal(ed.state().screens[main].elements.some((e) => e.actionId === play), false);
+  ed.undo();
+  assert.equal(ed.state().screens[main].elements.some((e) => e.actionId === play), true);
+});
+
+test('deleting a screen and restoring it brings back its layout, and both undo', () => {
+  const { ed, main, label } = build();
+  ed.moveElement(main, label, 700, 500);
+  ed.removeNode(main);
+  assert.equal(ed.state().screens[main], undefined);
+  const binId = ed.state().flow.bin[0].id;
+  assert.equal(ed.restoreFromBin(binId).ok, true);
+  const hello = ed.state().screens[main].elements.find((e) => e.id === label);
+  assert.deepEqual([hello.x, hello.y], [700, 500]);
+  ed.undo();
+  assert.equal(ed.state().screens[main], undefined);
+  assert.equal(ed.state().flow.bin.length, 1);
+});
+
+test('a refused change is returned, not recorded, and leaves the state alone', () => {
+  const { ed, main, button } = build();
+  const before = JSON.stringify(ed.state());
+  const entries = ed.entries().length;
+  const res = ed.removeElement(main, button);
+  assert.equal(res.ok, false);
+  assert.match(res.reason, /action/);
+  assert.equal(ed.addLink(main, main).ok, false);
+  assert.equal(ed.entries().length, entries);
+  assert.equal(JSON.stringify(ed.state()), before);
+});
+
+test('a change that alters nothing is not recorded', () => {
+  const { ed, main } = build();
+  const n = ed.entries().length;
+  const node = ed.state().flow.nodes.find((x) => x.id === main);
+  assert.equal(ed.moveNode(main, node.x, node.y).ok, true);
+  assert.equal(ed.entries().length, n);
+});
+
+test('run applies a custom change and records it under its label', () => {
+  const { ed, main } = build();
+  ed.run('Nudge everything', ({ flow }) => { flow.moveNode(main, 5, 5); return { ok: true }; });
+  assert.equal(ed.entries().at(-1), 'Nudge everything');
+  const bad = ed.run('Break', ({ flow }) => { flow.moveNode(main, 6, 6); return { ok: false, reason: 'no' }; });
+  assert.equal(bad.ok, false);
+  assert.equal(ed.state().flow.nodes.find((n) => n.id === main).x, 5, 'a refused run is rolled back');
+});
+
+test('the history is capped at 200 entries', () => {
+  const ed = new Editor();
+  const id = ed.addNode('screen').id;
+  for (let i = 1; i <= 250; i++) ed.moveNode(id, i, i);
+  assert.equal(ed.entries().length, 200);
+  assert.equal(ed.index, 199);
+  for (let i = 0; i < 300; i++) ed.undo();
+  assert.equal(ed.index, 0);
+  assert.equal(ed.state().flow.nodes[0].x, 51, 'the oldest kept state is the 51st move');
+});
+
+test('changed events carry the new state; unsubscribing stops them', () => {
+  const ed = new Editor();
+  const seen = [];
+  const off = ed.onChanged((e) => seen.push([e.kind, e.label, e.state.flow.nodes.length]));
+  const id = ed.addNode('screen', { name: 'A' }).id;
+  ed.undo();
+  ed.redo();
+  ed.jumpTo(0);
+  ed.addNode('screen');
+  ed.moveNode(id, 1, 1);
+  assert.deepEqual(seen.slice(0, 4), [['change', 'Add screen "A"', 1], ['undo', 'New flow', 0], ['redo', 'Add screen "A"', 1], ['undo', 'New flow', 0]]);
+  off();
+  ed.addNode('screen');
+  const count = seen.length;
+  ed.addNode('screen');
+  assert.equal(seen.length, count);
+});
+
+test('toJSON and load round trip the flow and screens, and the file holds no history', () => {
+  const { ed, main, game } = build();
+  ed.setCondition('Developer mode', true);
+  ed.setStartScreen(game);
+  ed.removeNode(game);
+  const json = ed.toJSON();
+  assert.equal(json.version, 1);
+  assert.deepEqual(Object.keys(json).sort(), ['flow', 'screens', 'version']);
+  const text = JSON.stringify(json);
+  assert.ok(!/entries|history/i.test(text));
+
+  const other = new Editor();
+  const events = [];
+  other.onChanged((e) => events.push(e.kind));
+  other.load(JSON.parse(text));
+  assert.deepEqual(other.toJSON(), json);
+  assert.deepEqual(events, ['load']);
+  assert.deepEqual(other.entries(), ['Opened']);
+  assert.equal(other.canUndo, false);
+  other.moveNode(main, 1, 1);
+  assert.equal(other.undo(), true);
+  assert.deepEqual(other.toJSON(), json);
+});
+
+test('load refuses a bad file and keeps the current state', () => {
+  const { ed } = build();
+  const before = JSON.stringify(ed.toJSON());
+  assert.throws(() => ed.load(null));
+  assert.throws(() => ed.load({ flow: { version: 9 } }));
+  assert.throws(() => ed.load({ flow: { version: 1, nodes: [], links: [] }, screens: { nope: 1 } }));
+  assert.equal(JSON.stringify(ed.toJSON()), before);
+});
+
+test('load adds screens a file lacks, and reset starts empty', () => {
+  const { ed } = build();
+  const json = ed.toJSON();
+  delete json.screens;
+  const other = new Editor();
+  other.load(json);
+  assert.equal(Object.keys(other.state().screens).length, 2);
+  other.reset();
+  assert.deepEqual(other.state().flow.nodes, []);
+  assert.deepEqual(other.entries(), ['New flow']);
+});
+
+test('state() is plain data: changing it changes nothing', () => {
+  const { ed, main } = build();
+  const s = ed.state();
+  s.flow.nodes.length = 0;
+  s.screens[main].elements.length = 0;
+  assert.equal(ed.state().flow.nodes.length, 4);
+  assert.ok(ed.state().screens[main].elements.length > 0);
+});
+
+test('state() lists the conditions with their values', () => {
+  const { ed } = build();
+  ed.setCondition('Developer mode', true);
+  assert.deepEqual(ed.state().conditions, [{ name: 'Developer mode', value: true }]);
+});
