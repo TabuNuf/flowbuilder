@@ -62,7 +62,7 @@ Every screen node has a screen. A new screen node creates its screen; the screen
 
 - **Generated elements.** Each action leaving a screen puts one button on it, labelled with the action's name, placed in the first free slot of a column. Renaming the action renames the button. The element can be moved, resized and changed to another clickable type (button, positive, negative, toggle, checkbox, list item, card), but not deleted while its action exists in the flow.
 - **Components** are low-fidelity wireframe pieces in greys, dragged from a palette: label, heading, paragraph, button, positive button, negative button, toggle, checkbox, radio group, dropdown, text field, slider, progress bar, image placeholder, icon, divider, list, tabs, panel. Each can be moved, resized, relabelled and deleted.
-- **Patterns** are groups of components inserted together: popup, confirm dialog, header bar, tab bar, settings row (label and toggle), list with items, card grid, toast.
+- **Patterns** are groups of components inserted together, in one undo step named "Add pattern <name>": popup (a dimmed backdrop, a panel, a title, body text and a close button), confirm dialog, header bar, tab bar, settings row (label and toggle), list with items, card grid, toast. They are dragged from the palette's Patterns section or clicked to add at the centre. A click on one piece selects the whole pattern and moving it moves all; a double-click selects one piece, which is then edited alone.
 - **Canvas size:** a preset per screen, starting at 1920 × 1080; also 1280 × 720 and 390 × 844 (phone portrait).
 
 ## Conditions
@@ -97,6 +97,7 @@ Flow files on disk, in the flows folder, kept until Tabu deletes them. No person
 
 ## Changelog
 
+- 2026-12-06, EPIC-002: pattern insertion and selection written down (Screens).
 - 2026-12-06, EPIC-002: linking gestures written down (Flow).
 - 2026-12-06, EPIC-002: flow canvas gestures written down (Flow).
 - 2026-12-06, EPIC-002: File menu behaviour written down (Files).

@@ -80,3 +80,10 @@ export function centredAt(point, w, h) {
 export function clampTo(size, pos, w, h) {
   return { x: Math.min(Math.max(pos.x, 0), Math.max(size.w - w, 0)), y: Math.min(Math.max(pos.y, 0), Math.max(size.h - h, 0)) };
 }
+
+// Elements that select and move together: the ones sharing a pattern's group, or the element alone.
+export function groupOf(elements, element) {
+  if (!element) return [];
+  if (element.groupId === undefined) return [element];
+  return elements.filter((e) => e.groupId === element.groupId);
+}

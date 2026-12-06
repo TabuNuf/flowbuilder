@@ -38,7 +38,7 @@ export function createScreenEditor({ selection }) {
       const getSize = () => { const r = wrap.getBoundingClientRect(); return { w: Math.max(r.width - 32, 1), h: Math.max(r.height - 32, 1) }; };
       const controller = new ScreenController({ editor, selection, getSize, ui: { changed: () => draw(), notify } });
       const list = createScreenList(side, { onPick: (id) => controller.selectScreen(id) });
-      createPalette(side, { onAddComponent: (type) => controller.addComponent(type) });
+      createPalette(side, { onAddComponent: (type) => controller.addComponent(type), onAddPattern: (id) => controller.addPattern(id) });
       const props = createProperties(aside, {
         onSize: (v) => controller.setSize(v),
         onLabel: (id, text) => controller.setLabel(id, text),
@@ -90,6 +90,7 @@ export function createScreenEditor({ selection }) {
         }),
         on(canvas, 'pointermove', (e) => controller.pointerMove(point(e))),
         on(canvas, 'pointerup', () => controller.pointerUp()),
+        on(canvas, 'dblclick', (e) => controller.doubleClick(point(e))),
         on(canvas, 'pointercancel', () => controller.pointerUp()),
         on(canvas, 'dragover', (e) => { if (e.dataTransfer?.types.includes(DRAG_TYPE)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }),
         on(canvas, 'drop', (e) => {
@@ -97,6 +98,7 @@ export function createScreenEditor({ selection }) {
           if (!piece) return;
           e.preventDefault();
           if (piece.kind === 'component') controller.addComponent(piece.id, point(e));
+          else controller.addPattern(piece.id, point(e));
         }),
         on(window, 'resize', draw),
         on(document, 'keydown', (e) => {

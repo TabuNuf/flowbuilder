@@ -53,6 +53,14 @@ export function createProperties(host, { onSize, onLabel, onType, onItems, onDel
       const current = sizes.find((s) => s.w === size.w && s.h === size.h)?.id;
       box.append(field('Canvas size', select(sizes.map((s) => ({ value: s.id, name: s.name })), current, onSize)));
       if (!props) { box.append(el('p', 'se-empty', 'Select an element.')); return; }
+      if (props.group) {
+        box.append(el('p', 'se-note', `A group of ${props.group} pieces. Dragging moves them together. Double-click a piece to edit it alone.`));
+        const del = el('button', 'se-delete', 'Delete group');
+        del.type = 'button';
+        del.addEventListener('click', () => onDelete());
+        box.append(del);
+        return;
+      }
 
       const label = el('input');
       label.type = 'text';

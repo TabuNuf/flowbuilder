@@ -31,6 +31,7 @@ export const COMPONENTS = deepFreeze({
   panel: c('Panel', 400, 300, 'Panel'),
   listItem: c('List item', 320, 56, 'List item', { palette: false }),
   card: c('Card', 240, 160, 'Card', { palette: false }),
+  backdrop: c('Backdrop', 560, 400, 'Backdrop', { palette: false }),
 });
 
 // The types a generated (action-linked) element may change between.
@@ -43,13 +44,13 @@ export const SIZE_PRESETS = deepFreeze([
 ]);
 export const DEFAULT_SIZE = Object.freeze({ w: 1920, h: 1080 });
 
-// Pattern parts: type, label, offset and size. Sizes default to the component's own.
+// Pattern parts, drawn in order (later on top): type, label, offset and size. Sizes default to the component's own.
 const part = (type, label, x, y, w, h, items) => ({ type, label, x, y, w: w ?? COMPONENTS[type].w, h: h ?? COMPONENTS[type].h, ...(items ? { items } : {}) });
 
 export const PATTERNS = deepFreeze({
   popup: {
-    name: 'Popup', w: 480, h: 320,
-    parts: [part('panel', 'Popup', 0, 0, 480, 320), part('heading', 'Popup title', 24, 24, 432), part('paragraph', 'Popup text', 24, 84, 432, 120), part('button', 'Close', 140, 244)],
+    name: 'Popup', w: 560, h: 400,
+    parts: [part('backdrop', 'Backdrop', 0, 0, 560, 400), part('panel', 'Popup', 40, 40, 480, 320), part('heading', 'Popup title', 64, 64, 432), part('paragraph', 'Popup text', 64, 124, 432, 120), part('button', 'Close', 180, 284)],
   },
   confirmDialog: {
     name: 'Confirm dialog', w: 480, h: 240,

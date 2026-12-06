@@ -1,8 +1,9 @@
 // The screen editor's behaviour with no DOM: which screen is open, what is selected, drag to move and resize, nudging,
 // and the property changes. Every change goes through the Editor, so it is recorded; a refusal's reason goes to ui.notify.
 // The page feeds pointer positions in canvas units (page pixels divided by the scale). ui: {changed(), notify(text)}.
-import { COMPONENTS, CLICKABLE_TYPES, SIZE_PRESETS } from '/domain/screens/index.js';
-import { hitElement, hitHandle, moveDelta, resizeRect, nudgeStep, fitScale, centredAt, clampTo } from './geometry.js';
+import { COMPONENTS, CLICKABLE_TYPES, SIZE_PRESETS, PATTERNS } from '/domain/screens/index.js';
+import { hitElement, hitHandle, moveDelta, resizeRect, nudgeStep, fitScale, centredAt, clampTo, groupOf } from './geometry.js';
+import { moveMany, removeMany } from './edits.js';
 
 const THRESHOLD = 3; // page pixels a press must travel before it is a drag
 
@@ -57,6 +58,7 @@ export class ScreenController {
 
   // The properties panel's content for the selection; null when nothing is selected.
   properties() {
+    if (this.selected.length > 1) return { group: this.selected.length };
     const e = this.#selectedElement();
     if (!e) return null;
     const linked = e.actionId !== undefined;
@@ -87,8 +89,11 @@ export class ScreenController {
       this.#drag = { kind: 'resize', id: current.id, handle, origin: { x: current.x, y: current.y, w: current.w, h: current.h }, start: p, preview: {}, moved: false };
     } else {
       const hit = hitElement(screen.elements, p.x, p.y);
-      this.selected = hit ? [hit.id] : [];
-      this.#drag = hit ? { kind: 'move', id: hit.id, origin: { x: hit.x, y: hit.y }, start: p, preview: {}, moved: false } : null;
+      // A click selects the hit element's whole group; a piece picked alone by double-click stays alone.
+      if (hit && !this.selected.includes(hit.id)) this.selected = groupOf(screen.elements, hit).map((e) => e.id);
+      else if (!hit) this.selected = [];
+      const origins = Object.fromEntries(screen.elements.filter((e) => this.selected.includes(e.id)).map((e) => [e.id, { x: e.x, y: e.y }]));
+      this.#drag = hit ? { kind: 'move', id: hit.id, origins, start: p, preview: {}, moved: false } : null;
     }
     this.#ui.changed();
   }
@@ -101,8 +106,8 @@ export class ScreenController {
     if (!d.moved && Math.hypot(dx, dy) * this.scale < THRESHOLD) return;
     d.moved = true;
     if (d.kind === 'move') {
-      const step = moveDelta(d.origin, dx, dy);
-      d.preview = { [d.id]: { x: d.origin.x + step.dx, y: d.origin.y + step.dy } };
+      const step = moveDelta(d.origins[d.id], dx, dy);
+      d.preview = Object.fromEntries(Object.entries(d.origins).map(([id, o]) => [id, { x: o.x + step.dx, y: o.y + step.dy }]));
     } else {
       d.preview = { [d.id]: resizeRect(d.origin, d.handle, dx, dy) };
     }
@@ -116,13 +121,20 @@ export class ScreenController {
     this.#ui.changed();
   }
 
+  // A double-click picks one piece out of a group.
+  doubleClick(p) {
+    const hit = this.screen ? hitElement(this.screen.elements, p.x, p.y) : null;
+    if (hit) this.selected = [hit.id];
+    this.#ui.changed();
+  }
+
   // Arrow keys nudge the selection (Shift for 10); Delete removes it. Returns true when the key was used.
   key(key, { shift = false } = {}) {
-    const e = this.#selectedElement();
-    if (!e) return false;
+    const picked = this.#selectedElements();
+    if (!picked.length) return false;
     const step = nudgeStep(key, shift);
     if (step) {
-      this.#apply(this.#editor.moveElement(this.screenId, e.id, e.x + step.dx, e.y + step.dy));
+      this.#apply(moveMany(this.#editor, this.screenId, picked.map((e) => ({ id: e.id, x: e.x + step.dx, y: e.y + step.dy })), 'Nudge group'));
       return true;
     }
     if (key === 'Delete' || key === 'Backspace') { this.removeSelection(); return true; }
@@ -130,9 +142,8 @@ export class ScreenController {
   }
 
   removeSelection() {
-    const e = this.#selectedElement();
-    if (!e) return;
-    if (this.#apply(this.#editor.removeElement(this.screenId, e.id))?.ok) this.selected = [];
+    if (!this.selected.length) return;
+    if (this.#apply(removeMany(this.#editor, this.screenId, this.selected, 'Delete group'))?.ok) this.selected = [];
     this.#ui.changed();
   }
 
@@ -175,18 +186,37 @@ export class ScreenController {
     return res?.ok ? res.id : null;
   }
 
+  // Adds a pattern's group of components with its centre on a canvas point (the drop), or the screen's centre; selects the group.
+  // One history entry named "Add pattern <name>".
+  addPattern(patternId, at = null) {
+    const size = this.screen?.size;
+    const pattern = PATTERNS[patternId];
+    if (!size || !pattern) return null;
+    const pos = clampTo(size, centredAt(at ?? { x: size.w / 2, y: size.h / 2 }, pattern.w, pattern.h), pattern.w, pattern.h);
+    const res = this.#apply(this.#editor.run(`Add pattern ${pattern.name}`, ({ screens }) => screens.insertPattern(this.screenId, patternId, pos.x, pos.y)));
+    if (res?.ok) this.selected = res.ids;
+    this.#ui.changed();
+    return res?.ok ? res.ids : null;
+  }
+
   #commit(d) {
-    const to = d.preview[d.id];
     const id = this.screenId;
     if (d.kind === 'move') {
-      if (to.x !== d.origin.x || to.y !== d.origin.y) this.#apply(this.#editor.moveElement(id, d.id, to.x, to.y));
+      const moves = Object.entries(d.preview).filter(([eid, to]) => to.x !== d.origins[eid].x || to.y !== d.origins[eid].y).map(([eid, to]) => ({ id: eid, x: to.x, y: to.y }));
+      if (moves.length) this.#apply(moveMany(this.#editor, id, moves, 'Move group'));
       return;
     }
+    const to = d.preview[d.id];
     const label = this.screen.elements.find((e) => e.id === d.id)?.label ?? d.id;
     this.#apply(this.#editor.run(`Resize "${label}"`, ({ screens }) => {
       const moved = screens.moveElement(id, d.id, to.x, to.y);
       return moved.ok ? screens.resizeElement(id, d.id, to.w, to.h) : moved;
     }));
+  }
+
+  #selectedElements() {
+    const ids = new Set(this.selected);
+    return (this.screen?.elements ?? []).filter((e) => ids.has(e.id));
   }
 
   #selectedElement() {

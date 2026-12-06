@@ -74,14 +74,15 @@ export class ScreenSet {
     return { ok: true, id: element.id };
   }
 
-  // Inserts a pattern's components with its top-left corner at (x, y).
+  // Inserts a pattern's components with its top-left corner at (x, y). They share a groupId so the page can move them together.
   insertPattern(screenId, patternId, x = MARGIN, y = MARGIN) {
     const screen = this.#screens[screenId];
     if (!screen) return refuse('No such screen');
     const pattern = PATTERNS[patternId];
     if (!pattern) return refuse(`Unknown pattern: ${patternId}`);
+    const groupId = `g${++this.#seq}`;
     const ids = pattern.parts.map((p) => {
-      const element = this.#make(p.type, p.label, x + p.x, y + p.y, p.w, p.h, p.items ?? COMPONENTS[p.type].items);
+      const element = { ...this.#make(p.type, p.label, x + p.x, y + p.y, p.w, p.h, p.items ?? COMPONENTS[p.type].items), groupId };
       screen.elements.push(element);
       return element.id;
     });

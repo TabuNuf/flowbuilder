@@ -30,6 +30,7 @@ export const RENDERERS = {
   panel: (e) => [part('wf-caption', e.label)],
   listItem: (e) => [part('wf-thumb'), part('wf-text', e.label), part('wf-chevron')],
   card: (e) => [part('wf-cross'), part('wf-text', e.label)],
+  backdrop: () => [], // a dimmed layer behind a popup
 };
 
 // The shape of one element: its box at x, y, w, h, the type's parts, and a link mark when an action drives it.

@@ -1,6 +1,6 @@
 // The palette: every catalogue component in groups, to drag onto the canvas or click to add at its centre.
 // The lists and the drag payload are plain functions for tests; createPalette is the thin DOM over them.
-import { COMPONENTS } from '/domain/screens/index.js';
+import { COMPONENTS, PATTERNS } from '/domain/screens/index.js';
 
 export const DRAG_TYPE = 'application/x-flowbuilder-piece';
 
@@ -16,6 +16,11 @@ export const GROUPS = [
 // The groups with each type's display name from the catalogue.
 export function paletteGroups() {
   return GROUPS.map((g) => ({ id: g.id, name: g.name, entries: g.types.map((type) => ({ type, name: COMPONENTS[type].name })) }));
+}
+
+// The pattern catalogue in its own order.
+export function patternList() {
+  return Object.entries(PATTERNS).map(([id, p]) => ({ id, name: p.name }));
 }
 
 export const dragPayload = (kind, id) => `${kind}:${id}`;
@@ -41,7 +46,7 @@ function entry(label, payload, onClick) {
   return b;
 }
 
-export function createPalette(host, { onAddComponent }) {
+export function createPalette(host, { onAddComponent, onAddPattern }) {
   const box = document.createElement('div');
   box.className = 'se-palette';
   for (const group of paletteGroups()) {
@@ -52,5 +57,11 @@ export function createPalette(host, { onAddComponent }) {
     section.append(heading, ...group.entries.map((e) => entry(e.name, dragPayload('component', e.type), () => onAddComponent(e.type))));
     box.append(section);
   }
+  const patterns = document.createElement('section');
+  const heading = document.createElement('h3');
+  heading.className = 'se-heading';
+  heading.textContent = 'Patterns';
+  patterns.append(heading, ...patternList().map((p) => entry(p.name, dragPayload('pattern', p.id), () => onAddPattern(p.id))));
+  box.append(patterns);
   host.append(box);
 }
