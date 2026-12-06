@@ -26,10 +26,28 @@ The domain is plain ES modules with no Node or browser APIs, so the server serve
 
 Filled by the build tasks: one line per module, its job, its public surface, what the root gives it.
 
+| Module | Job | Public surface | Given by the root |
+|---|---|---|---|
+| `src/server/` | Serves `web/` at `/` and the domain at `/domain/` on 127.0.0.1; refuses writes with a foreign Host or Origin | `createServer({webDir, domainDir, flowsDir})` returning `listen(port)` → `{url, close()}` | the three folders |
+| `src/root.js` | Server composition root | `start({port, flowsDir})` → `{url, close()}` | |
+
 ## Class diagram
 
 ```mermaid
 classDiagram
+    class Root {
+        +start(port, flowsDir) Running
+    }
+    class Server {
+        +listen(port) Running
+        -writeAllowed(req) bool
+    }
+    class Running {
+        +url
+        +close()
+    }
+    Root --> Server : creates
+    Server --> Running : returns
 ```
 
 ## Departures

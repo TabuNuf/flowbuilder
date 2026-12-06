@@ -1,0 +1,13 @@
+{
+  "name": "flow-builder",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Build user flows and the low-fidelity screens behind them, then click through them.",
+  "type": "module",
+  "scripts": {
+    "start": "node bin/server.js",
+    "test": "node --test \"test/**/*.test.js\"",
+    "test:audit": "node --test \"test/**/*.audit.test.js\"",
+    "test:performance": "node --test \"test/**/*.perf.test.js\""
+  }
+}

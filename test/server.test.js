@@ -1,0 +1,59 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import os from 'node:os';
+import { start } from '../src/root.js';
+
+let app;
+let port;
+
+before(async () => {
+  app = await start({ port: 0, flowsDir: os.tmpdir() });
+  port = Number(new URL(app.url).port);
+});
+after(() => app.close());
+
+function request(method, path, headers = {}) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, method, path, headers }, (res) => {
+      let body = '';
+      res.on('data', (c) => (body += c));
+      res.on('end', () => resolve({ status: res.statusCode, body }));
+    });
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+test('listens on 127.0.0.1 on a free port', () => {
+  assert.match(app.url, /^http:\/\/127\.0\.0\.1:\d+\/$/);
+  assert.ok(port > 0);
+});
+
+test('serves the page at /', async () => {
+  const res = await request('GET', '/');
+  assert.equal(res.status, 200);
+  assert.match(res.body, /Flow Builder/);
+});
+
+test('refuses path traversal and unknown files', async () => {
+  assert.equal((await request('GET', '/nope.html')).status, 404);
+  assert.equal((await request('GET', '/..%2fpackage.json')).status, 404);
+  assert.equal((await request('GET', '/domain/..%2f..%2fpackage.json')).status, 404);
+});
+
+test('a write with a foreign Host is refused', async () => {
+  const res = await request('POST', '/x', { Host: 'evil.example' });
+  assert.equal(res.status, 403);
+});
+
+test('a write with a foreign Origin is refused', async () => {
+  const res = await request('POST', '/x', { Host: `127.0.0.1:${port}`, Origin: 'http://evil.example' });
+  assert.equal(res.status, 403);
+});
+
+test('a write from the server own origin passes the guard', async () => {
+  const host = `localhost:${port}`;
+  assert.notEqual((await request('POST', '/x', { Host: host, Origin: `http://${host}` })).status, 403);
+  assert.notEqual((await request('POST', '/x', { Host: host })).status, 403);
+});
