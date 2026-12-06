@@ -1,5 +1,5 @@
 // The flow's links: one list, each change checked by the link rules against the nodes the graph passes in.
-import { applyLinkStyle, applyLinkPoints, checkLink, flipped, reconnected } from './linkrules.js';
+import { applyLinkStyle, applyLinkPoints, checkLink, flipped, reconnected, isNoteLink } from './linkrules.js';
 
 const refuse = (reason) => ({ ok: false, reason });
 const copy = (value) => JSON.parse(JSON.stringify(value));
@@ -21,7 +21,8 @@ export class LinkList {
     const checked = this.check(nodes, from, to, exit);
     if (!checked.ok) return checked;
     const link = { id, from, to };
-    if (exit !== undefined) link.exit = exit;
+    if (isNoteLink(nodes, from, to)) link.note = true;
+    else if (exit !== undefined) link.exit = exit;
     this.#list.push(link);
     return { ok: true, id };
   }

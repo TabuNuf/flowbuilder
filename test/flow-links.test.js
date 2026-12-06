@@ -347,3 +347,44 @@ test('dragging a selected link end moves it to an allowed node; a refusal keeps 
   assert.equal(flow().links[0].to, a);
   assert.ok(s2);
 });
+
+test('a note links to and from every node type, with no exit, and the link rules never count it', async () => {
+  const { FlowGraph } = await import('../src/domain/flow/index.js');
+  const g = new FlowGraph();
+  const screen = g.addNode('screen').id, action = g.addNode('action').id, cond = g.addNode('condition').id;
+  const note = g.addNode('note').id, other = g.addNode('note').id;
+  for (const id of [screen, action, cond, other]) {
+    const into = g.addLink(id, note, true);
+    assert.equal(into.ok, true, `to a note from ${id}`);
+    assert.deepEqual(g.link(into.id), { id: into.id, from: id, to: note, note: true });
+    assert.equal(g.addLink(note, id).ok, true, `from a note to ${id}`);
+  }
+  assert.equal(g.addLink(note, note).ok, false, 'never to itself');
+  // The rules still see free slots: a screen's action, an action's one place, a condition's two exits.
+  const target = g.addNode('screen').id;
+  assert.equal(g.addLink(screen, action).ok, true);
+  assert.equal(g.addLink(action, target).ok, true);
+  assert.equal(g.addLink(cond, target, true).ok, true);
+  assert.equal(g.addLink(cond, action, false).ok, true);
+  assert.equal(g.actionScreenId(action), screen);
+  // A note link is always one way, and stays a note link when flipped.
+  const link = g.outgoing(note)[0].id;
+  assert.equal(g.setLinkStyle(link, { both: true }).ok, false);
+  assert.equal(g.setLinkStyle(link, { line: 'dashed' }).ok, true);
+  assert.equal(g.flipLink(link).ok, true);
+  assert.equal(g.link(link).note, true);
+});
+
+test('notes are never offered as a new target, and a screen set ignores them', async () => {
+  const { FlowGraph, allowedTargets } = await import('../src/domain/flow/index.js');
+  const { ScreenSet } = await import('../src/domain/screens/index.js');
+  const g = new FlowGraph();
+  const screen = g.addNode('screen').id;
+  const note = g.addNode('note').id;
+  g.addLink(note, screen);
+  assert.deepEqual(allowedTargets(g, screen), ['action']);
+  assert.deepEqual(allowedTargets(g, note), ['screen', 'action', 'condition']);
+  const screens = new ScreenSet();
+  screens.sync(g);
+  assert.deepEqual(screens.ids(), [screen]);
+});

@@ -1,9 +1,9 @@
-// The flow model: screens, actions and conditions joined by links, with the link rules in one place.
+// The flow model: screens, actions and conditions joined by links, notes linked to anything, with the link rules in one place.
 // Every method that can be refused returns {ok: false, reason}; success returns {ok: true, ...}.
 export { checkFlowFileName } from './filename.js';
 export { next, startScreenId } from './navigate.js';
 export { conditionEntries } from './conditions.js';
-export { LINE_STYLES, WEIGHTS, MIN_SCREEN, MIN_ACTION, MIN_CONDITION } from './linkrules.js';
+export { LINE_STYLES, WEIGHTS, MIN_SCREEN, MIN_ACTION, MIN_CONDITION, MIN_NOTE } from './linkrules.js';
 export { MIN_AREA } from './areas.js';
 import { ConditionValues } from './conditions.js';
 import { actionScreenOf, checkLink } from './linkrules.js';
@@ -213,12 +213,12 @@ export class FlowGraph {
 }
 
 // The node types the link rules allow as a new target of `fromId`, from a flow's JSON or a FlowGraph.
-// A condition is tried with its first free exit.
+// A condition is tried with its first free exit. A note is never listed: it follows no rule and links to anything.
 export function allowedTargets(flow, fromId) {
   const json = flow instanceof FlowGraph ? flow.toJSON() : flow;
   const from = json.nodes.find((n) => n.id === fromId);
   if (!from) return [];
   const exit = from.type === 'condition' ? [true, false].find((e) => !json.links.some((l) => l.from === fromId && l.exit === e)) : undefined;
   if (from.type === 'condition' && exit === undefined) return [];
-  return TYPES.filter((type) => FlowGraph.fromJSON(json).addLinkedNode(fromId, type, 0, 0, exit).ok);
+  return TYPES.filter((type) => type !== 'note' && FlowGraph.fromJSON(json).addLinkedNode(fromId, type, 0, 0, exit).ok);
 }

@@ -25,7 +25,7 @@ export function next(flow, actionId, conditions = {}) {
   const seen = new Set([clicked.id]);
   let at = clicked;
   for (;;) {
-    const exits = flow.links.filter((l) => l.from === at.id);
+    const exits = flow.links.filter((l) => l.from === at.id && !l.note); // Play never follows a note link
     let link;
     if (at.type === 'condition') {
       const value = after[at.condition] === true;

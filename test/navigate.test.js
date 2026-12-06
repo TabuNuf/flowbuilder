@@ -119,3 +119,18 @@ test('play starts at the selected screen, else the start screen, else the first 
   assert.equal(startScreenId(flow(), null), n.game);
   assert.equal(startScreenId({ nodes: [], links: [] }, null), null);
 });
+
+test('Play never follows a note link', () => {
+  const { ed, n, flow } = build();
+  const note = ed.addNode('note', { name: 'Explains' }).id;
+  const go = ed.addNode('action', { name: 'Go' }).id;
+  ed.addLink(n.menu, go);
+  ed.addLink(go, note);
+  assert.ok(next(flow(), go, {}).deadEnd, 'a note link alone leads nowhere');
+  ed.addLink(go, n.game);
+  ed.addLink(n.dead, note);
+  ed.addLink(n.dev, note);
+  assert.equal(next(flow(), go, {}).screenId, n.game);
+  assert.ok(next(flow(), n.dead, {}).deadEnd);
+  assert.equal(next(flow(), n.options, {}).screenId, n.settings);
+});

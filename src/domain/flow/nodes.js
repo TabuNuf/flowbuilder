@@ -2,13 +2,14 @@
 import { cleanNames } from './conditions.js';
 import { checkSize } from './linkrules.js';
 
-export const TYPES = ['screen', 'action', 'condition'];
-const DEFAULT_NAMES = { screen: 'New screen', action: 'New action', condition: 'New condition' };
-const PREFIX = { screen: 's', action: 'a', condition: 'c' };
+export const TYPES = ['screen', 'action', 'condition', 'note'];
+const DEFAULT_NAMES = { screen: 'New screen', action: 'New action', condition: 'New condition', note: 'New note' };
+const PREFIX = { screen: 's', action: 'a', condition: 'c', note: 'n' };
+const NOTE_SIZE = { w: 200, h: 120 };
 
 const refuse = (reason) => ({ ok: false, reason });
 
-// A new node numbered `n`, or the refusal.
+// A new node numbered `n`, or the refusal. A note's name is its text, line breaks kept, and it starts at NOTE_SIZE.
 export function makeNode(type, n, { name, x = 0, y = 0, condition, sets } = {}) {
   if (!TYPES.includes(type)) return refuse(`Unknown node type: ${type}`);
   const label = name === undefined ? DEFAULT_NAMES[type] : String(name).trim();
@@ -16,6 +17,7 @@ export function makeNode(type, n, { name, x = 0, y = 0, condition, sets } = {}) 
   const node = { id: `${PREFIX[type]}${n}`, type, name: label, x, y };
   if (type === 'condition') node.condition = String(condition ?? label).trim() || label;
   if (type === 'action' && sets) node.sets = cleanNames(sets);
+  if (type === 'note') Object.assign(node, NOTE_SIZE);
   return { ok: true, node };
 }
 

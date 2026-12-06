@@ -246,3 +246,45 @@ test('reconnectLink moves one end under the link rules and keeps the points and 
   assert.equal(g.reconnectLink(l, 'side', s).ok, false);
   assert.equal(g.reconnectLink('nope', 'to', s).ok, false);
 });
+
+test('a note keeps its multi-line text, starts at 200 x 120 and is at least 120 x 64', () => {
+  const g = new FlowGraph();
+  const id = g.addNode('note', { name: '  First line\nSecond line  ', x: 5, y: 6 }).id;
+  assert.match(id, /^n\d+$/);
+  assert.deepEqual(g.node(id), { id, type: 'note', name: 'First line\nSecond line', x: 5, y: 6, w: 200, h: 120 });
+  assert.equal(g.renameNode(id, 'One\n\nThree').ok, true);
+  assert.equal(g.node(id).name, 'One\n\nThree');
+  assert.equal(g.resizeNode(id, 119, 64).ok, false);
+  assert.equal(g.resizeNode(id, 120, 63).ok, false);
+  assert.equal(g.resizeNode(id, 120, 64).ok, true);
+  assert.equal(g.startScreenId, null, 'a note is never the start');
+  assert.equal(g.addNode('note').ok, true);
+});
+
+test('a note and its note links round-trip through JSON', () => {
+  const { g, main, play } = build();
+  const note = g.addNode('note', { name: 'Why\nthis' }).id;
+  g.addLink(main, play);
+  const linkId = g.addLink(note, play).id;
+  const back = FlowGraph.fromJSON(JSON.parse(JSON.stringify(g.toJSON())));
+  assert.deepEqual(back.toJSON(), g.toJSON());
+  assert.equal(back.node(note).name, 'Why\nthis');
+  assert.equal(back.link(linkId).note, true);
+});
+
+test('removing a node removes its note links; a binned screen keeps them and restores them', () => {
+  const { g, main, play } = build();
+  g.addLink(main, play);
+  const note = g.addNode('note', { name: 'Hint' }).id;
+  const toAction = g.addLink(note, play).id;
+  const toScreen = g.addLink(main, note).id;
+  const bin = g.removeNode(main).binId;
+  assert.equal(g.link(toAction), null);
+  assert.equal(g.link(toScreen), null);
+  assert.deepEqual(g.bin()[0].links.map((l) => l.id).sort(), [toAction, toScreen, g.bin()[0].links.find((l) => !l.note).id].sort());
+  g.restore(bin);
+  assert.equal(g.link(toAction)?.note, true);
+  assert.equal(g.link(toScreen)?.note, true);
+  g.removeNode(note);
+  assert.equal(g.links().some((l) => l.note), false);
+});
