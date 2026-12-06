@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers/web.js';
-import { Editor } from '../src/domain/history/index.js';
+import { Editor } from '../src/domain/editor/index.js';
 import { flatten } from '../src/domain/screens/index.js';
 import { layoutBoxes } from './helpers/boxes.js';
 

@@ -65,3 +65,10 @@ test('a write from the server own origin passes the guard', async () => {
   assert.notEqual((await request('POST', '/x', { Host: host, Origin: `http://${host}` })).status, 403);
   assert.notEqual((await request('POST', '/x', { Host: host })).status, 403);
 });
+
+test('defaultFlowsDir puts Flow Builder inside the given Documents folder', async () => {
+  const { defaultFlowsDir } = await import('../src/root.js');
+  const path = await import('node:path');
+  assert.equal(defaultFlowsDir('/docs'), path.join('/docs', 'Flow Builder'));
+  assert.equal(path.basename(defaultFlowsDir()), 'Flow Builder');
+});

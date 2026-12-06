@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import './helpers/web.js';
-import { Editor } from '../src/domain/history/index.js';
+import { Editor } from '../src/domain/editor/index.js';
 import { COMPONENTS, PATTERNS, flatten } from '../src/domain/screens/index.js';
 import { layoutBoxes } from './helpers/boxes.js';
 
@@ -218,4 +218,11 @@ test('a palette group folds and unfolds from its heading, and a remount keeps th
   } finally {
     globalThis.document = realDocument;
   }
+});
+
+test('the palette groups and the renderer table are frozen', async () => {
+  const { GROUPS } = await import('../web/screen-editor/palette.js');
+  const { RENDERERS } = await import('../web/wireframe/index.js');
+  assert.ok(Object.isFrozen(GROUPS) && Object.isFrozen(GROUPS[0]) && Object.isFrozen(GROUPS[0].types));
+  assert.ok(Object.isFrozen(RENDERERS));
 });

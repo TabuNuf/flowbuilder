@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Editor } from '../src/domain/history/index.js';
+import { Editor } from '../src/domain/editor/index.js';
 import { next, startScreenId } from '../src/domain/flow/index.js';
 
 // Menu --[Play]--> Game; Menu --[Options]--> (Dev?) true: Debug, false: Settings; Menu --[Unlock]--> sets Dev mode, to Menu.

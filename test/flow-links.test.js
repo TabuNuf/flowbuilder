@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Editor } from '../src/domain/history/index.js';
+import { Editor } from '../src/domain/editor/index.js';
 import { nextExit, linkLabel, isCurved, linkCurve, curvePoint, distanceToCurve, hitLink } from '../web/flow-editor/links.js';
 import { handlePoint } from '../web/flow-editor/geometry.js';
 import { contextItems } from '../web/flow-editor/actions.js';

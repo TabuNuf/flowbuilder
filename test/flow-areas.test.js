@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FlowGraph } from '../src/domain/flow/index.js';
-import { Editor } from '../src/domain/history/index.js';
+import { Editor } from '../src/domain/editor/index.js';
 
 test('areas get the names Area, Area 2, ... and keep a minimum size', () => {
   const g = new FlowGraph();

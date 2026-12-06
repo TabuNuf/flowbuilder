@@ -8,7 +8,7 @@ const itemsOf = (e) => (Array.isArray(e.items) && e.items.length ? e.items : COM
 const button = (e) => [part('wf-text', e.label)];
 
 // Keyed by element type; the key set must match COMPONENTS (test/catalogue.test.js).
-export const RENDERERS = {
+export const RENDERERS = Object.freeze({
   label: (e) => [part('wf-text', e.label)],
   heading: (e) => [part('wf-text', e.label)],
   paragraph: (e) => [part('wf-text', e.label), part('wf-line wf-line-long'), part('wf-line')],
@@ -32,7 +32,7 @@ export const RENDERERS = {
   listItem: (e) => [part('wf-thumb'), part('wf-text', e.label), part('wf-chevron')],
   card: (e) => [part('wf-cross'), part('wf-text', e.label)],
   backdrop: () => [], // a dimmed layer behind a popup
-};
+});
 
 const UNITLESS = new Set(['flexGrow', 'flexShrink']);
 

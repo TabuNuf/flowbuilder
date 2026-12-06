@@ -78,8 +78,8 @@ export function violationsIn(file, specs) {
       bad('web/wireframe is the lowest page module and imports no other');
     }
     if (tier === 'domain' && targetTier === 'domain' && targetModule !== moduleOf(file)) {
-      // domain modules reference lower ones only: flow, screens, history
-      const order = ['flow', 'screens', 'history'];
+      // domain modules reference lower ones only: flow, screens, editor
+      const order = ['flow', 'screens', 'editor'];
       const from = order.indexOf(path.posix.basename(moduleOf(file)));
       const to = order.indexOf(path.posix.basename(targetModule));
       if (from >= 0 && to >= from) bad('domain modules may reference lower modules only');

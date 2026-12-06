@@ -1,7 +1,7 @@
 // Electron composition root: starts the server, shows its page in one window, stops it on quit.
 import { app, BrowserWindow, session, shell } from 'electron';
 import path from 'node:path';
-import { start } from '../src/root.js';
+import { start, defaultFlowsDir } from '../src/root.js';
 
 let running = null;
 
@@ -58,7 +58,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     // The page asks for nothing (camera, location, notifications...): every request is denied.
     session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => callback(false));
-    running = await start({ port: 0, flowsDir: path.join(app.getPath('documents'), 'Flow Builder') });
+    running = await start({ port: 0, flowsDir: defaultFlowsDir(app.getPath('documents')) });
     openWindow(running.url);
   });
 }

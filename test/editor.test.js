@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Editor } from '../src/domain/history/index.js';
-import { COMMANDS } from '../src/domain/history/commands.js';
+import { Editor } from '../src/domain/editor/index.js';
+import { COMMANDS } from '../src/domain/editor/commands.js';
 import { flatten } from '../src/domain/screens/index.js';
 
 const elementsOf = (ed, screenId) => flatten(ed.state().screens[screenId].root);

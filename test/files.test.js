@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers/web.js';
-import { Editor } from '../src/domain/history/index.js';
+import { Editor } from '../src/domain/editor/index.js';
 
 const { toFileName, displayName, isTaken, exportFileName } = await import('../web/files/names.js');
 const { createFileController } = await import('../web/files/controller.js');

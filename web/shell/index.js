@@ -4,7 +4,7 @@ import { createHistoryKeys } from './keys.js';
 
 export { isMod, isTyping } from './keys.js';
 
-export function createShell({ container, modes, panels = [], editor, events, selection }) {
+export function createShell({ container, modes, panels = [], editor }) {
   const labels = { flow: 'Flow', screens: 'Screens', play: 'Play' };
   let current = null;
 
@@ -66,7 +66,6 @@ export function createShell({ container, modes, panels = [], editor, events, sel
     current = modes.find((mode) => mode.name === name);
     for (const [key, button] of Object.entries(buttons)) button.setAttribute('aria-pressed', String(key === name));
     current.mount(stage, editor);
-    events.emit('mode-changed', { mode: name, screenId: selection.get() });
   }
 
   return { select, fileSlot: bar.querySelector('.file-slot') };

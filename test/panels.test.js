@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers/web.js';
-import { Editor } from '../src/domain/history/index.js';
+import { Editor } from '../src/domain/editor/index.js';
 import { historyRows } from '../web/history-panel/rows.js';
 import { binRows, restoreNote } from '../web/bin-panel/rows.js';
 import { historyShortcut, isTyping, createHistoryKeys } from '../web/shell/keys.js';

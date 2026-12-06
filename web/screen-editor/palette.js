@@ -5,14 +5,16 @@ import { createThumbnail } from './thumbnail.js';
 
 export const DRAG_TYPE = 'application/x-flowbuilder-piece';
 
+const deepFreeze = (value) => { for (const v of Object.values(value)) if (v && typeof v === 'object') deepFreeze(v); return Object.freeze(value); };
+
 // Palette order and grouping; a test keeps it equal to the catalogue's palette components.
-export const GROUPS = [
+export const GROUPS = deepFreeze([
   { id: 'text', name: 'Text', types: ['label', 'heading', 'paragraph'] },
   { id: 'buttons', name: 'Buttons', types: ['button', 'positive', 'negative'] },
   { id: 'inputs', name: 'Inputs', types: ['toggle', 'checkbox', 'radioGroup', 'dropdown', 'textField', 'slider'] },
   { id: 'display', name: 'Display', types: ['progressBar', 'imagePlaceholder', 'icon', 'list'] },
   { id: 'layout', name: 'Layout', types: ['divider', 'tabs', 'panel', 'visualElement'] },
-];
+]);
 
 // The groups with each type's display name from the catalogue.
 export function paletteGroups() {

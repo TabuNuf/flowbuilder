@@ -1,12 +1,11 @@
-// The screen the page's modes share: page state, kept off the domain's Editor. Announces a change as `screen-selected {screenId}`.
-export function createSelection({ editor, events }) {
+// The screen the page's modes share: page state, kept off the domain's Editor. No module listens for a change, so none is announced.
+export function createSelection({ editor }) {
   let screenId = null;
 
   function select(id) {
     const next = id ?? null;
     if (next === screenId) return;
     screenId = next;
-    events.emit('screen-selected', { screenId });
   }
 
   // A screen that is deleted, or gone after undo or a new flow, is no longer selected.
