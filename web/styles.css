@@ -9,7 +9,10 @@ body {
 }
 /* The shell mounts into #app, which must fill the window for the mode container to have height. */
 #app { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+:root { --z-dock: 5; --z-topbar: 10; }
 .topbar {
+  position: relative;
+  z-index: var(--z-topbar);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -37,7 +40,7 @@ body {
   position: absolute;
   top: 16px;
   right: 16px;
-  z-index: 5;
+  z-index: var(--z-dock);
   width: 300px;
   max-height: calc(100% - 32px);
   overflow-y: auto;
