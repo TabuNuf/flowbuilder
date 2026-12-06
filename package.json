@@ -10,7 +10,8 @@
     "test:audit": "node --test \"test/**/*.audit.test.js\"",
     "test:performance": "node --test \"test/**/*.perf.test.js\"",
     "app": "electron .",
-    "dist:mac": "electron-builder --mac dir"
+    "dist:mac": "electron-builder --mac dir",
+    "dist:win": "electron-builder --win nsis --x64"
   },
   "devDependencies": {
     "electron": "45.6.1",
@@ -30,6 +31,25 @@
       "identity": null,
       "icon": "build/icon.png",
       "category": "public.app-category.developer-tools"
+    },
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Flow Builder",
+      "allowToChangeInstallationDirectory": true
     }
   }
 }
