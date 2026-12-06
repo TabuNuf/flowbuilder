@@ -2,24 +2,11 @@
 
 /* tokens:begin palette */
 :root {
-  --grey-0: #ffffff;
-  --grey-50: #f6f6f6;
-  --grey-100: #ececec;
-  --grey-200: #dcdcdc;
-  --grey-300: #c4c4c4;
-  --grey-400: #a3a3a3;
-  --grey-500: #808080;
-  --grey-600: #5f5f5f;
-  --grey-700: #444444;
-  --grey-800: #2b2b2b;
-  --grey-900: #1b1b1b;
-  --grey-950: #111111;
   --dim: rgb(0 0 0 / 0.35);
   /* Marker on paper: warm paper with warm-grey marker (light), slate paper with chalk (dark). */
   --paper-0: #fdfbf6;
   --paper-50: #f8f4ea;
   --paper-100: #efe9dc;
-  --paper-200: #e2dacb;
   --paper-300: #cfc5b3;
   --marker-500: #8c8377;
   --marker-600: #675f55;
@@ -51,7 +38,6 @@
   --wire-stroke: var(--marker-700);
   --wire-soft: var(--paper-100);
   --wire-faint: var(--paper-300);
-  --wire-bar: var(--marker-500);
   --shadow: rgb(0 0 0 / 0.15);
   --paper: var(--paper-0);
   --paper-dot: var(--paper-300);
@@ -59,7 +45,6 @@
   --marker-strong: var(--marker-900);
   --marker-soft: var(--marker-500);
   --marker-wash: var(--paper-100);
-  --marker-faint: var(--paper-300);
 }
 
 :root[data-theme="dark"] {
@@ -75,7 +60,6 @@
   --wire-stroke: var(--chalk-100);
   --wire-soft: var(--slate-800);
   --wire-faint: var(--slate-600);
-  --wire-bar: var(--chalk-400);
   --shadow: rgb(0 0 0 / 0.5);
   --paper: var(--slate-900);
   --paper-dot: var(--slate-700);
@@ -83,7 +67,6 @@
   --marker-strong: var(--chalk-0);
   --marker-soft: var(--chalk-400);
   --marker-wash: var(--slate-800);
-  --marker-faint: var(--slate-600);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -100,7 +83,6 @@
     --wire-stroke: var(--chalk-100);
     --wire-soft: var(--slate-800);
     --wire-faint: var(--slate-600);
-    --wire-bar: var(--chalk-400);
     --shadow: rgb(0 0 0 / 0.5);
     --paper: var(--slate-900);
     --paper-dot: var(--slate-700);
@@ -108,7 +90,6 @@
     --marker-strong: var(--chalk-0);
     --marker-soft: var(--chalk-400);
     --marker-wash: var(--slate-800);
-    --marker-faint: var(--slate-600);
   }
 }
 /* tokens:end */
