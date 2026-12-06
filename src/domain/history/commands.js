@@ -28,6 +28,27 @@ export const COMMANDS = {
     label: (m, id) => `Move ${quote(nodeName(m, id))}`,
     act: ({ flow }, id, x, y) => flow.moveNode(id, x, y),
   },
+  // A screen's size, as a corner handle sets it.
+  resizeNode: {
+    label: (m, id) => `Resize ${quote(nodeName(m, id))}`,
+    act: ({ flow }, id, w, h) => flow.resizeNode(id, w, h),
+  },
+  // A node made by dropping a link on empty canvas: added and linked in one entry.
+  addLinkedNode: {
+    label: (m, fromId, type) => `Add ${type} from ${quote(nodeName(m, fromId))}`,
+    act: ({ flow }, fromId, type, x, y, exit) => flow.addLinkedNode(fromId, type, x, y, exit),
+  },
+  setLinkStyle: {
+    label: () => 'Change link style',
+    act: ({ flow }, id, style) => flow.setLinkStyle(id, style),
+  },
+  flipLink: {
+    label: (m, id) => {
+      const link = m.flow.link(id);
+      return link ? `Flip link ${quote(nodeName(m, link.from))} to ${quote(nodeName(m, link.to))}` : 'Flip link';
+    },
+    act: ({ flow }, id) => flow.flipLink(id),
+  },
   addLink: {
     label: (m, from, to) => `Link ${quote(nodeName(m, from))} to ${quote(nodeName(m, to))}`,
     act: ({ flow }, from, to, exit) => flow.addLink(from, to, exit),

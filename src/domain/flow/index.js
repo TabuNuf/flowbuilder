@@ -2,6 +2,10 @@
 // Every method that can be refused returns {ok: false, reason}; success returns {ok: true, ...}.
 export { checkFlowFileName } from './filename.js';
 export { next, startScreenId } from './navigate.js';
+export { conditionEntries } from './conditions.js';
+export { LINE_STYLES, WEIGHTS, MIN_SCREEN } from './linkrules.js';
+import { cleanNames, usedNames } from './conditions.js';
+import { MIN_SCREEN, actionScreenOf, applyLinkStyle, checkLink } from './linkrules.js';
 
 const TYPES = ['screen', 'action', 'condition'];
 const DEFAULT_NAMES = { screen: 'New screen', action: 'New action', condition: 'New condition' };
@@ -9,33 +13,6 @@ const PREFIX = { screen: 's', action: 'a', condition: 'c' };
 
 const refuse = (reason) => ({ ok: false, reason });
 const copy = (value) => JSON.parse(JSON.stringify(value));
-
-function cleanNames(names) {
-  const out = [];
-  for (const raw of names) {
-    const name = String(raw).trim();
-    if (name && !out.includes(name)) out.push(name);
-  }
-  return out;
-}
-
-// Every condition name a condition node tests or an action sets.
-function usedNames(nodes) {
-  const used = new Set();
-  for (const n of nodes) {
-    if (n.type === 'condition') used.add(n.condition);
-    for (const s of n.sets ?? []) used.add(s);
-  }
-  return [...used];
-}
-
-// The condition list for the page, from a flow's JSON: every name used, then the names kept in the file that no
-// node uses any more (used: false), each with its value. Sorted by name.
-export function conditionEntries(flow) {
-  const used = new Set(usedNames(flow.nodes ?? []));
-  const names = new Set([...used, ...Object.keys(flow.conditions ?? {})]);
-  return [...names].sort((a, b) => a.localeCompare(b)).map((name) => ({ name, value: flow.conditions?.[name] === true, used: used.has(name) }));
-}
 
 export class FlowGraph {
   #seq = 0;
@@ -62,10 +39,7 @@ export class FlowGraph {
   }
 
   // The screen an action sits on, or null while it is not linked from one.
-  actionScreenId(actionId) {
-    const link = this.#links.find((l) => l.to === actionId && this.#find(l.from)?.type === 'screen');
-    return link ? link.from : null;
-  }
+  actionScreenId(actionId) { return actionScreenOf(this.#nodes, this.#links, actionId); }
 
   // Every condition name used by a condition node or an action, with its current value.
   conditionList() {
@@ -100,6 +74,18 @@ export class FlowGraph {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return refuse('A position needs two numbers');
     node.x = x;
     node.y = y;
+    return { ok: true };
+  }
+
+  // A screen's own size, at least MIN_SCREEN; actions and conditions keep their fixed size.
+  resizeNode(id, w, h) {
+    const node = this.#find(id);
+    if (!node) return refuse('No such node');
+    if (node.type !== 'screen') return refuse('Only a screen can be resized');
+    if (!Number.isFinite(w) || !Number.isFinite(h)) return refuse('A size needs two numbers');
+    if (w < MIN_SCREEN.w || h < MIN_SCREEN.h) return refuse(`A screen is at least ${MIN_SCREEN.w} x ${MIN_SCREEN.h}`);
+    node.w = w;
+    node.h = h;
     return { ok: true };
   }
 
@@ -153,6 +139,34 @@ export class FlowGraph {
     if (exit !== undefined) link.exit = exit;
     this.#links.push(link);
     return { ok: true, id: link.id };
+  }
+
+  // Direction, line and weight of a link; see applyLinkStyle.
+  setLinkStyle(id, style) {
+    const link = this.#links.find((l) => l.id === id);
+    return link ? applyLinkStyle(link, style) : refuse('No such link');
+  }
+
+  // Reverses a link in place (same id and style); refused, and left as it was, when the reversed link breaks a rule.
+  flipLink(id) {
+    const at = this.#links.findIndex((l) => l.id === id);
+    if (at < 0) return refuse('No such link');
+    const link = this.#links[at];
+    const others = this.#links.filter((l) => l !== link);
+    const checked = checkLink(this.#nodes, others, link.to, link.from, undefined);
+    if (!checked.ok) return checked;
+    const { exit, ...rest } = link;
+    this.#links[at] = { ...rest, from: link.to, to: link.from };
+    return { ok: true };
+  }
+
+  // Adds a node at x, y and links it from `fromId` in one step; nothing is added when the link is refused.
+  addLinkedNode(fromId, type, x, y, exit) {
+    if (!TYPES.includes(type)) return refuse(`Unknown node type: ${type}`);
+    const checked = checkLink([...this.#nodes, { id: '', type }], this.#links, fromId, '', exit);
+    if (!checked.ok) return checked;
+    const added = this.addNode(type, { x, y });
+    return { ok: true, id: added.id, linkId: this.addLink(fromId, added.id, exit).id };
   }
 
   removeLink(id) {
@@ -254,22 +268,16 @@ export class FlowGraph {
     for (const name of this.#usedConditions()) if (!(name in this.#conditions)) this.#conditions[name] = false;
   }
 
-  #checkLink(from, to, exit) {
-    const a = this.#find(from), b = this.#find(to);
-    if (!a || !b) return refuse('A link needs two existing nodes');
-    if (from === to) return refuse('A node cannot link to itself');
-    if (a.type !== 'condition' && exit !== undefined) return refuse('Only a condition exit is true or false');
-    if (a.type === 'screen') {
-      if (b.type !== 'action') return refuse('A screen links only to its own actions');
-      if (this.actionScreenId(to) !== null) return refuse('That action already leaves a screen');
-    } else if (a.type === 'action') {
-      if (b.type === 'action') return refuse('An action leads to a screen or a condition');
-      if (this.#links.some((l) => l.from === from)) return refuse('An action leads to only one place');
-    } else {
-      if (b.type === 'condition') return refuse('A condition exit leads to a screen or an action');
-      if (typeof exit !== 'boolean') return refuse('A condition exit is true or false');
-      if (this.#links.some((l) => l.from === from && l.exit === exit)) return refuse(`The ${exit} exit is already used`);
-    }
-    return { ok: true };
-  }
+  #checkLink(from, to, exit) { return checkLink(this.#nodes, this.#links, from, to, exit); }
+}
+
+// The node types the link rules allow as a new target of `fromId`, from a flow's JSON or a FlowGraph.
+// A condition is tried with its first free exit.
+export function allowedTargets(flow, fromId) {
+  const json = flow instanceof FlowGraph ? flow.toJSON() : flow;
+  const from = json.nodes.find((n) => n.id === fromId);
+  if (!from) return [];
+  const exit = from.type === 'condition' ? [true, false].find((e) => !json.links.some((l) => l.from === fromId && l.exit === e)) : undefined;
+  if (from.type === 'condition' && exit === undefined) return [];
+  return TYPES.filter((type) => FlowGraph.fromJSON(json).addLinkedNode(fromId, type, 0, 0, exit).ok);
 }

@@ -1,0 +1,47 @@
+// The link rules and the optional link style, as pure functions over node and link lists.
+export const LINE_STYLES = ['solid', 'dashed', 'dotted'];
+export const WEIGHTS = ['normal', 'bold'];
+export const MIN_SCREEN = { w: 120, h: 48 };
+
+const refuse = (reason) => ({ ok: false, reason });
+
+// The screen an action sits on, or null while it is not linked from one.
+export function actionScreenOf(nodes, links, actionId) {
+  const link = links.find((l) => l.to === actionId && nodes.find((n) => n.id === l.from)?.type === 'screen');
+  return link ? link.from : null;
+}
+
+// Whether a link from `from` to `to` (with a condition's `exit`) is allowed among these nodes and links.
+export function checkLink(nodes, links, from, to, exit) {
+  const a = nodes.find((n) => n.id === from), b = nodes.find((n) => n.id === to);
+  if (!a || !b) return refuse('A link needs two existing nodes');
+  if (from === to) return refuse('A node cannot link to itself');
+  if (a.type !== 'condition' && exit !== undefined) return refuse('Only a condition exit is true or false');
+  if (a.type === 'screen') {
+    if (b.type !== 'action') return refuse('A screen links only to its own actions');
+    if (actionScreenOf(nodes, links, to) !== null) return refuse('That action already leaves a screen');
+  } else if (a.type === 'action') {
+    if (b.type === 'action') return refuse('An action leads to a screen or a condition');
+    if (links.some((l) => l.from === from)) return refuse('An action leads to only one place');
+  } else {
+    if (b.type === 'condition') return refuse('A condition exit leads to a screen or an action');
+    if (typeof exit !== 'boolean') return refuse('A condition exit is true or false');
+    if (links.some((l) => l.from === from && l.exit === exit)) return refuse(`The ${exit} exit is already used`);
+  }
+  return { ok: true };
+}
+
+// Applies a style patch {both, line, weight} to a link; a default value removes its field. Returns a refusal or {ok: true}.
+export function applyLinkStyle(link, style) {
+  if (!style || typeof style !== 'object') return refuse('A link style needs values');
+  if ('both' in style && typeof style.both !== 'boolean') return refuse('Both ways is true or false');
+  if ('line' in style && !LINE_STYLES.includes(style.line)) return refuse('A line is solid, dashed or dotted');
+  if ('weight' in style && !WEIGHTS.includes(style.weight)) return refuse('A weight is normal or bold');
+  const defaults = { both: false, line: 'solid', weight: 'normal' };
+  for (const key of Object.keys(defaults)) {
+    if (!(key in style)) continue;
+    if (style[key] === defaults[key]) delete link[key];
+    else link[key] = style[key];
+  }
+  return { ok: true };
+}
