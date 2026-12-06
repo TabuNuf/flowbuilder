@@ -6,7 +6,7 @@ export { conditionEntries } from './conditions.js';
 export { LINE_STYLES, WEIGHTS, MIN_SCREEN, MIN_ACTION, MIN_CONDITION } from './linkrules.js';
 export { MIN_AREA } from './areas.js';
 import { ConditionValues, cleanNames } from './conditions.js';
-import { MIN_SCREEN, MIN_ACTION, MIN_CONDITION, checkSize, actionScreenOf, applyLinkStyle, applyLinkPoints, checkLink } from './linkrules.js';
+import { MIN_SCREEN, MIN_ACTION, MIN_CONDITION, checkSize, actionScreenOf, applyLinkStyle, applyLinkPoints, checkLink, flipped, reconnected } from './linkrules.js';
 import { Areas } from './areas.js';
 
 const TYPES = ['screen', 'action', 'condition'];
@@ -155,17 +155,10 @@ export class FlowGraph {
   }
 
   // Reverses a link in place (same id and style); refused, and left as it was, when the reversed link breaks a rule.
-  flipLink(id) {
-    const at = this.#links.findIndex((l) => l.id === id);
-    if (at < 0) return refuse('No such link');
-    const link = this.#links[at];
-    const others = this.#links.filter((l) => l !== link);
-    const checked = checkLink(this.#nodes, others, link.to, link.from, undefined);
-    if (!checked.ok) return checked;
-    const { exit, ...rest } = link;
-    this.#links[at] = { ...rest, from: link.to, to: link.from };
-    return { ok: true };
-  }
+  flipLink(id) { return this.#replaceLink(id, (link, others) => flipped(this.#nodes, others, link)); }
+
+  // Moves one end ("from" or "to") of a link to another node under the link rules; the bend points and style stay.
+  reconnectLink(id, end, nodeId) { return this.#replaceLink(id, (link, others) => reconnected(this.#nodes, others, link, end, nodeId)); }
 
   // Adds a node at x, y and links it from `fromId` in one step; nothing is added when the link is refused.
   addLinkedNode(fromId, type, x, y, exit) {
@@ -272,6 +265,15 @@ export class FlowGraph {
     if (data.areas !== undefined) graph.#areas = Areas.fromJSON(data.areas);
     graph.#syncConditions();
     return graph;
+  }
+
+  // Swaps a link for what `make(link, otherLinks)` returns ({ok, link}), keeping its place; a refusal changes nothing.
+  #replaceLink(id, make) {
+    const at = this.#links.findIndex((l) => l.id === id);
+    if (at < 0) return refuse('No such link');
+    const res = make(this.#links[at], this.#links.filter((_, i) => i !== at));
+    if (res.ok) this.#links[at] = res.link;
+    return res.ok ? { ok: true } : res;
   }
 
   #find(id) { return this.#nodes.find((n) => n.id === id); }

@@ -1,8 +1,9 @@
-// The pointer gestures on links, with no DOM: bend points (drag a line to add one, drag a point to move it, press it twice to remove it).
+// The pointer gestures on links, with no DOM: bend points (drag a line to add one, drag a point to move it, press it twice to remove it)
+// and the end handles of the selected link (drag one onto another node to reconnect that end; empty canvas cancels).
 // Each ends in one Editor command on release. The controller offers it the presses, before the nodes.
 import { toWorld } from './viewport.js';
-import { HANDLE_RADIUS } from './geometry.js';
-import { polyline, insertIndex } from './links.js';
+import { HANDLE_RADIUS, hitNode } from './geometry.js';
+import { polyline, insertIndex, linkEnds } from './links.js';
 
 const THRESHOLD = 3; // pixels a press must travel before it is a drag
 
@@ -30,8 +31,9 @@ export class LinkGestures {
     const link = this.#flow().links.find((l) => l.id === linkId);
     const points = link?.points ?? [];
     const reach = (HANDLE_RADIUS + 4) / this.#view().k;
-    const i = points.findIndex((pt) => Math.hypot(pt.x - w.x, pt.y - w.y) <= reach);
-    if (i < 0) return false;
+    const near = (pt) => Math.hypot(pt.x - w.x, pt.y - w.y) <= reach;
+    const i = points.findIndex(near);
+    if (i < 0) return this.#pressEnd(p, w, link, near);
     const key = `${link.id}#${i}`;
     if (this.#presses.second(key, p, time)) {
       this.#presses.clear();
@@ -40,6 +42,18 @@ export class LinkGestures {
       this.#drag = { kind: 'bend', id: link.id, index: i, points, start: p, moved: false };
       this.#presses.note(key, p, time);
     }
+    return true;
+  }
+
+  // A press on an end handle of the selected link starts a reconnect drag.
+  #pressEnd(p, w, link, near) {
+    if (!link) return false;
+    const nodes = this.#flow().nodes;
+    const { start, end } = linkEnds(nodes.find((n) => n.id === link.from), nodes.find((n) => n.id === link.to), link, this.#flow().links);
+    const which = near(start) ? 'from' : near(end) ? 'to' : null;
+    if (!which) return false;
+    this.#drag = { kind: 'end', id: link.id, end: which, fixed: which === 'from' ? end : start, start: p, cursor: w, target: null, moved: false };
+    this.#presses.clear();
     return true;
   }
 
@@ -59,6 +73,12 @@ export class LinkGestures {
     if (!d.moved && Math.hypot(p.x - d.start.x, p.y - d.start.y) < THRESHOLD) return true;
     d.moved = true;
     const at = toWorld(this.#view(), p.x, p.y);
+    if (d.kind === 'end') {
+      d.cursor = at;
+      d.target = hitNode(this.#flow().nodes, at.x, at.y)?.id ?? null;
+      this.#ui.changed();
+      return true;
+    }
     const list = [...d.points];
     const point = { x: Math.round(at.x), y: Math.round(at.y) };
     if (d.insert) list.splice(d.index, 0, point);
@@ -73,7 +93,9 @@ export class LinkGestures {
     const d = this.#drag;
     if (!d) return false;
     this.#drag = null;
-    if (d.moved) {
+    if (d.moved && d.kind === 'end') {
+      if (d.target && d.target !== this.#flow().links.find((l) => l.id === d.id)?.[d.end]) this.#apply(this.#editor.reconnectLink(d.id, d.end, d.target));
+    } else if (d.moved) {
       this.#presses.clear();
       this.#apply(this.#editor.setLinkPoints(d.id, d.live));
     }
@@ -84,9 +106,12 @@ export class LinkGestures {
   // The links as they would be once the running gesture lands.
   preview(links) {
     const d = this.#drag;
-    return d?.moved ? links.map((l) => (l.id === d.id ? { ...l, points: d.live } : l)) : links;
+    return d?.moved && d.kind === 'bend' ? links.map((l) => (l.id === d.id ? { ...l, points: d.live } : l)) : links;
   }
 
   // The line a drag from a link's end shows, or null.
-  draft() { return null; }
+  draft() {
+    const d = this.#drag;
+    return d?.kind === 'end' && d.moved ? { from: d.fixed, to: d.cursor, target: d.target } : null;
+  }
 }

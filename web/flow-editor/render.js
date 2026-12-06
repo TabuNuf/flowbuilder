@@ -2,7 +2,7 @@
 import { halfExtents, handlePoint, resizePoint, fitLabel, HANDLE_RADIUS, DOT_SPACING } from './geometry.js';
 import { TITLE_H } from './area-geometry.js';
 import { wrapLabel, labelBox, textMeasure, LINE_HEIGHT } from './label.js';
-import { linkCurve, curvePoint, isCurved, linkLabel, polyline, polylineMid } from './links.js';
+import { linkCurve, curvePoint, isCurved, linkLabel, polyline, polylineMid, linkEnds } from './links.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -104,6 +104,10 @@ function drawLink(link, snap, byId) {
   if (link.both) attrs['marker-start'] = arrow;
   if (DASHES[link.line]) attrs['stroke-dasharray'] = DASHES[link.line];
   g.append(svgEl('path', attrs));
+  if (selected) {
+    const { start, end } = linkEnds(from, to, link, snap.links);
+    for (const pt of [start, end]) g.append(svgEl('circle', { class: 'end-handle', cx: pt.x, cy: pt.y, r: HANDLE_RADIUS - 1 }));
+  }
   if (selected) for (const pt of link.points ?? []) g.append(svgEl('circle', { class: 'bend-handle', cx: pt.x, cy: pt.y, r: HANDLE_RADIUS - 1 }));
   const label = linkLabel(link);
   if (label) {

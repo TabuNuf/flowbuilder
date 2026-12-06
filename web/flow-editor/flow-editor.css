@@ -80,6 +80,7 @@
 .link.bold .line { stroke-width: 2.5; }
 .link.selected.bold .line { stroke-width: 3.5; }
 .link { cursor: pointer; }
+.link .end-handle { fill: var(--accent); stroke: var(--paper); stroke-width: 2; cursor: crosshair; }
 .link .bend-handle { fill: var(--paper); stroke: var(--accent); stroke-width: 2; cursor: move; }
 .link-properties .link-flip { margin: 0 0 10px; }
 .arrow { fill: var(--marker); }

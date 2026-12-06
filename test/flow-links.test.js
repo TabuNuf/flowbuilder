@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Editor } from '../src/domain/editor/index.js';
-import { nextExit, linkLabel, isCurved, linkCurve, curvePoint, distanceToCurve, hitLink } from '../web/flow-editor/links.js';
+import { nextExit, linkLabel, isCurved, linkCurve, curvePoint, distanceToCurve, hitLink, linkEnds } from '../web/flow-editor/links.js';
 import { handlePoint } from '../web/flow-editor/geometry.js';
 import { contextItems } from '../web/flow-editor/actions.js';
 import './helpers/web.js';
@@ -309,4 +309,41 @@ test('a bent link is hit along every segment and moves with a selection that hol
   assert.equal(editor.entries().length, before + 1);
   const moved = flow().nodes[0].x - 100;
   assert.deepEqual(flow().links[0].points, [{ x: 250 + moved, y: 300 + flow().nodes[0].y - 100 }]);
+});
+
+test('dragging a selected link end moves it to an allowed node; a refusal keeps the link and says why; empty canvas changes nothing', () => {
+  const { editor, controller, add, flow, notes } = setup();
+  const s = add('screen', 'One', 100, 100);
+  const a = add('action', 'Go', 400, 100);
+  const b = add('action', 'Other', 400, 300);
+  const s2 = add('screen', 'Two', 100, 400);
+  const id = editor.addLink(s, a).id;
+  editor.setLinkPoints(id, [{ x: 250, y: 200 }]);
+  controller.pointerDown({ x: 250, y: 200 }, 1000); // selects the link by its bend
+  controller.pointerUp({ x: 250, y: 200 });
+  controller.pointerDown({ x: 150, y: 150 }, 3000);
+  controller.pointerUp({ x: 150, y: 150 });
+  const drag = (from, to) => { controller.pointerDown(from, 9000); controller.pointerMove({ x: to.x + 5, y: to.y }); controller.pointerMove(to); controller.pointerUp(to); };
+  const end = () => {
+    const l = flow().links[0];
+    const nodes = flow().nodes;
+    return linkEnds(nodes.find((n) => n.id === l.from), nodes.find((n) => n.id === l.to), l, flow().links).end;
+  };
+  controller.selection = { kind: 'link', id };
+  const before = editor.entries().length;
+  drag(end(), { x: 800, y: 500 });
+  assert.equal(flow().links[0].to, a, 'empty canvas changes nothing');
+  assert.equal(editor.entries().length, before);
+  drag(end(), { x: 400, y: 300 });
+  assert.equal(flow().links[0].to, b);
+  assert.deepEqual(flow().links[0].points, [{ x: 250, y: 200 }], 'the bend stays');
+  assert.equal(editor.entries().length, before + 1);
+  controller.selection = { kind: 'link', id };
+  drag(end(), { x: 100, y: 400 });
+  assert.equal(flow().links[0].to, b, 'a screen cannot be the target of a screen');
+  assert.deepEqual(notes, ['A screen links only to its own actions']);
+  assert.equal(editor.entries().length, before + 1);
+  editor.undo();
+  assert.equal(flow().links[0].to, a);
+  assert.ok(s2);
 });

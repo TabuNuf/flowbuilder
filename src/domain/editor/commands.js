@@ -68,6 +68,10 @@ export const COMMANDS = {
     label: () => 'Change link style',
     act: ({ flow }, id, style) => flow.setLinkStyle(id, style),
   },
+  reconnectLink: {
+    label: (m, id) => { const link = m.flow.link(id); return link ? `Reconnect link ${quote(nodeName(m, link.from))} to ${quote(nodeName(m, link.to))}` : 'Reconnect link'; },
+    act: ({ flow }, id, end, nodeId) => flow.reconnectLink(id, end, nodeId),
+  },
   setLinkPoints: {
     label: (m, id) => { const link = m.flow.link(id); return link ? `Bend link ${quote(nodeName(m, link.from))} to ${quote(nodeName(m, link.to))}` : 'Bend link'; },
     act: ({ flow }, id, points) => flow.setLinkPoints(id, points),

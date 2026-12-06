@@ -44,6 +44,29 @@ export function checkLink(nodes, links, from, to, exit) {
   return { ok: true };
 }
 
+// The link reversed, without its exit, or the refusal when the reversed link breaks a rule among `others`.
+export function flipped(nodes, others, link) {
+  const checked = checkLink(nodes, others, link.to, link.from, undefined);
+  const { exit, ...rest } = link;
+  return checked.ok ? { ok: true, link: { ...rest, from: link.to, to: link.from } } : checked;
+}
+
+// The link with one end ("from" or "to") on another node, or the refusal. A condition exit stays with its condition;
+// moved to a condition, the start takes the first free exit, moved to anything else it has none.
+export function reconnected(nodes, others, link, end, nodeId) {
+  if (end !== 'from' && end !== 'to') return refuse('An end is from or to');
+  const next = { ...link, [end]: nodeId };
+  let exit = link.exit;
+  if (end === 'from' && nodeId !== link.from) {
+    exit = nodes.find((n) => n.id === nodeId)?.type === 'condition' ? [true, false].find((e) => !others.some((l) => l.from === nodeId && l.exit === e)) : undefined;
+  }
+  const checked = checkLink(nodes, others, next.from, next.to, exit);
+  if (!checked.ok) return checked;
+  if (exit === undefined) delete next.exit;
+  else next.exit = exit;
+  return { ok: true, link: next };
+}
+
 // Sets a link's bend points [{x, y}] in world units; an empty list removes the field, so a straight link saves nothing extra.
 export function applyLinkPoints(link, points) {
   if (!Array.isArray(points) || !points.every((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))) return refuse('A bend point needs two numbers');

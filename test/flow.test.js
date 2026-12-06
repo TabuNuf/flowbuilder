@@ -227,3 +227,22 @@ test('link bend points round-trip through JSON and are saved only when there are
   g.setLinkPoints(l, []);
   assert.equal('points' in g.link(l), false);
 });
+
+test('reconnectLink moves one end under the link rules and keeps the points and the exit', () => {
+  const g = new FlowGraph();
+  const c = g.addNode('condition', { name: 'Ok' }).id;
+  const a = g.addNode('action', { name: 'A' }).id;
+  const b = g.addNode('action', { name: 'B' }).id;
+  const s = g.addNode('screen', { name: 'S' }).id;
+  const l = g.addLink(c, a, true).id;
+  g.setLinkPoints(l, [{ x: 1, y: 2 }]);
+  assert.equal(g.reconnectLink(l, 'to', b).ok, true);
+  assert.deepEqual([g.link(l).to, g.link(l).exit, g.link(l).points.length], [b, true, 1]);
+  const refused = g.reconnectLink(l, 'to', c);
+  assert.equal(refused.ok, false);
+  assert.equal(g.link(l).to, b, 'a refused move leaves the link');
+  assert.equal(g.reconnectLink(l, 'from', s).ok, true);
+  assert.equal('exit' in g.link(l), false, 'a start moved off a condition loses its exit');
+  assert.equal(g.reconnectLink(l, 'side', s).ok, false);
+  assert.equal(g.reconnectLink('nope', 'to', s).ok, false);
+});
