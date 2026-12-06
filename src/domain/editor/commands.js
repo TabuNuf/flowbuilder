@@ -208,6 +208,19 @@ export const COMMANDS = {
     label: (m, screenId, id) => `Change layout of ${quote(elementLabel(m, screenId, id))}`,
     act: ({ screens }, screenId, id, style) => screens.setElementStyle(screenId, id, style),
   },
+  // One style change on several selected elements, as one entry.
+  setElementsStyle: {
+    label: (m, screenId, ids) => (ids.length === 1 ? `Change layout of ${quote(elementLabel(m, screenId, ids[0]))}` : 'Change layout of group'),
+    act: ({ screens }, screenId, ids, style) => each(ids, (id) => screens.setElementStyle(screenId, id, style)),
+  },
+  // The arrow keys on several elements, as one entry: a step is {id, x, y} (an absolute element's offsets) or
+  // {id, parentId, index} (a relative one's new place), applied in order.
+  arrowElements: {
+    label: () => 'Nudge group',
+    act: ({ screens }, screenId, steps) => each(steps, (s) => (s.parentId !== undefined
+      ? screens.placeElement(screenId, s.id, s.parentId, s.index)
+      : screens.setElementStyle(screenId, s.id, { left: s.x, top: s.y }))),
+  },
   resizeElement: {
     label: (m, screenId, id) => `Resize ${quote(elementLabel(m, screenId, id))}`,
     act: ({ screens }, screenId, id, w, h) => screens.resizeElement(screenId, id, w, h),

@@ -76,7 +76,7 @@ export function createProperties(host, { onSize, onLabel, onType, onItems, onSty
     update({ size, sizes, props, screenId, layout }) {
       const model = propertiesModel({ screenId, props });
       box.replaceChildren(el('h3', 'se-heading', model.heading));
-      const layoutSection = () => layout && box.append(renderLayout(layoutModel(layout.style, { isRoot: layout.isRoot }), (partial) => onStyle(layout.id, partial)));
+      const layoutSection = () => layout && box.append(renderLayout(layoutModel(layout.style, { isRoot: layout.isRoot, mixed: layout.mixed }), (partial) => onStyle(layout.id, partial)));
       const draw = {
         size: () => {
           const current = sizes.find((s) => s.w === size.w && s.h === size.h)?.id;

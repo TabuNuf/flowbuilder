@@ -5,10 +5,11 @@ import { COMPONENTS, ROOT_ID } from '/domain/screens/index.js';
 export const LAYER_DRAG_TYPE = 'application/x-flowbuilder-layer';
 
 // One row per element, the screen root first (depth 0), then each element under its parent. `position` is the mark:
-// 'absolute' or 'relative'. The root row is selected while nothing else is.
-export function layerRows(root, selectedId = null) {
+// 'absolute' or 'relative'. `selected` is an id or a list of ids; the root row is selected while nothing else is.
+export function layerRows(root, selected = null) {
   if (!root) return [];
-  const rows = [{ id: ROOT_ID, label: 'Screen', type: null, depth: 0, position: null, selected: !selectedId }];
+  const chosen = new Set([selected ?? []].flat());
+  const rows = [{ id: ROOT_ID, label: 'Screen', type: null, depth: 0, position: null, selected: chosen.size === 0 }];
   const walk = (node, depth) => {
     for (const child of node.children ?? []) {
       rows.push({
@@ -17,7 +18,7 @@ export function layerRows(root, selectedId = null) {
         type: child.type,
         depth,
         position: child.style?.position === 'absolute' ? 'absolute' : 'relative',
-        selected: child.id === selectedId,
+        selected: chosen.has(child.id),
       });
       walk(child, depth + 1);
     }
@@ -50,7 +51,7 @@ function locate(node, id, parent = null) {
   return null;
 }
 
-// Thin DOM. onSelect(id | null) for a click (the root row passes null); onMove(id, parentId, index) for a row drag;
+// Thin DOM. onSelect(id | null, {toggle}) for a click (the root row passes null; Shift toggles); onMove(id, parentId, index) for a row drag;
 // onContext(id, event) for a right-click on an element's row (not the root's).
 export function createLayers(host, { onSelect, onMove, onContext }) {
   const list = document.createElement('ul');
@@ -72,7 +73,7 @@ export function createLayers(host, { onSelect, onMove, onContext }) {
   return {
     update({ root, selected }) {
       model = { root };
-      const rows = layerRows(root, selected[0] ?? null);
+      const rows = layerRows(root, selected);
       const key = JSON.stringify(rows);
       if (key === last) return;
       last = key;
@@ -93,7 +94,7 @@ export function createLayers(host, { onSelect, onMove, onContext }) {
           mark.textContent = row.position === 'absolute' ? 'abs' : 'rel';
           li.append(mark);
         }
-        li.addEventListener('click', () => onSelect(row.id === ROOT_ID ? null : row.id));
+        li.addEventListener('click', (e) => onSelect(row.id === ROOT_ID ? null : row.id, { toggle: e.shiftKey && row.id !== ROOT_ID }));
         li.addEventListener('contextmenu', (e) => { if (row.id === ROOT_ID) return; e.preventDefault(); onContext?.(row.id, e); });
         li.addEventListener('dragstart', (e) => {
           dragged = row.id;

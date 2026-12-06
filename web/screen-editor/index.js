@@ -48,7 +48,7 @@ export function createScreenEditor({ selection, isTyping, isMod, isZoomWheel, no
         menu.open(e.clientX, e.clientY, items, (pick) => (pick === 'delete' ? controller.removeSelection() : controller.command(pick)));
       };
       const list = createScreenList(side, { onPick: (id) => controller.selectScreen(id) });
-      const layers = createLayers(side, { onSelect: (id) => controller.select(id), onMove: (id, parentId, index) => controller.moveElement(id, parentId, index), onContext: openMenu });
+      const layers = createLayers(side, { onSelect: (id, mods) => controller.select(id, mods), onMove: (id, parentId, index) => controller.moveElement(id, parentId, index), onContext: openMenu });
       createPalette(side, { onAddComponent: (type) => controller.addComponent(type), onAddPattern: (id) => controller.addPattern(id), fold });
       const zoomBar = createZoomBar(stage, { onZoom: (f) => { controller.view.zoomCentre(f); draw(); }, onFit: () => { controller.view.fit(); draw(); } });
       const props = createProperties(aside, {
@@ -78,8 +78,8 @@ export function createScreenEditor({ selection, isTyping, isMod, isZoomWheel, no
         controller.setBoxes(measure(k));
         if (!snap.dragging) props.update({ ...snap, props: controller.properties(), layout: controller.layout() }); // after measuring: it shows the box
         const over = controller.overlay();
-        if (over.handles) {
-          for (const h of handlePoints(over.handles)) {
+        for (const box of over.handles) {
+          for (const h of handlePoints(box)) {
             const grip = document.createElement('div');
             grip.className = 'se-handle';
             grip.style.left = `${h.x}px`;
@@ -122,7 +122,7 @@ export function createScreenEditor({ selection, isTyping, isMod, isZoomWheel, no
           if (e.button !== 0 && e.button !== 1) return;
           if (e.button === 1) e.preventDefault(); // no autoscroll
           wrap.setPointerCapture(e.pointerId);
-          controller.pointerDown(point(e), e.timeStamp, { button: e.button, page: { x: e.clientX, y: e.clientY }, beside: !canvas.contains(e.target) });
+          controller.pointerDown(point(e), e.timeStamp, { button: e.button, page: { x: e.clientX, y: e.clientY }, beside: !canvas.contains(e.target), shift: e.shiftKey });
         }),
         on(canvas, 'contextmenu', (e) => {
           const id = e.target.closest?.('[data-id]')?.dataset.id;

@@ -60,6 +60,8 @@ const CASES = {
   duplicateElements: (c) => [c.main, [c.label]],
   placeElement: (c) => [c.main, c.label, 'root', 0],
   setElementStyle: (c) => [c.main, c.label, { flexGrow: 1, marginTop: 8 }],
+  setElementsStyle: (c) => [c.main, [c.label, c.button], { flexGrow: 2 }],
+  arrowElements: (c) => [c.main, [{ id: c.label, x: 3, y: 4 }, { id: c.ed.addElement(c.main, 'panel').id, parentId: 'root', index: 0 }]],
   resizeElement: (c) => [c.main, c.label, 99, 33],
   moveElements: (c) => [c.main, [{ id: c.label, x: 9, y: 9 }, { id: c.button, x: 99, y: 99 }]],
   nudgeElements: (c) => [c.main, [{ id: c.label, x: 11, y: 11 }, { id: c.button, x: 101, y: 101 }]],
@@ -366,6 +368,19 @@ test('nudge, move and delete of one element are named for it; several are a grou
   assert.equal(elementsOf(ed, main).find((e) => e.id === label).style.left, 5);
   ed.undo();
   assert.equal(elementsOf(ed, main).find((e) => e.id === label).style.left, 1);
+});
+
+test('setElementsStyle sets one value on several elements in one undo step; a refusal changes none', () => {
+  const { ed, main, label, button } = build();
+  const n = ed.entries().length;
+  assert.equal(ed.setElementsStyle(main, [label, button], { flexGrow: 2 }).ok, true);
+  assert.deepEqual([label, button].map((id) => elementsOf(ed, main).find((e) => e.id === id).style.flexGrow), [2, 2]);
+  assert.equal(ed.entries().length, n + 1);
+  assert.equal(ed.entries().at(-1), 'Change layout of group');
+  ed.undo();
+  assert.deepEqual([label, button].map((id) => elementsOf(ed, main).find((e) => e.id === id).style.flexGrow), [undefined, undefined]);
+  assert.equal(ed.setElementsStyle(main, [label, 'nope'], { flexGrow: 3 }).ok, false);
+  assert.equal(elementsOf(ed, main).find((e) => e.id === label).style.flexGrow, undefined, 'rolled back');
 });
 
 test('removeElements takes whole subtrees in one step; a generated element in one takes its action, and one undo brings all back', () => {

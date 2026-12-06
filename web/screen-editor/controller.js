@@ -4,12 +4,13 @@
 // element's measured box (setBoxes). ui: {changed(), notify(text)}.
 import { COMPONENTS, SIZE_PRESETS, PATTERNS, ROOT_ID, flatten } from '/domain/screens/index.js';
 import { fitScale } from '../wireframe/index.js';
-import { elementProps, leadsTo } from './props-model.js';
+import { elementProps, leadsTo, groupProps, sharedStyle } from './props-model.js';
 import { createClipboard } from './clipboard.js';
 import { elementCommand } from './element-commands.js';
 import { ScreenView, areaOf } from './viewport.js';
-import { arrowCommand } from './drag.js';
+import { arrowCommandAll } from './drag.js';
 import { CanvasPointer } from './pointer.js';
+import { pathTo } from './hits.js';
 import { PaletteDrops } from './drops.js';
 
 export class ScreenController {
@@ -23,7 +24,7 @@ export class ScreenController {
   #drops;
   #space = false; // Space held: a left press pans
   #view = new ScreenView(() => ({ screenId: this.screenId, size: this.screen?.size ?? null, area: areaOf(this.#getSize()), fit: this.screen ? fitScale(this.screen.size, this.#getSize()) : 1 }));
-  selected = []; // the selected element's id, or empty; never the screen root
+  selected = []; // the selected elements' ids, in the order picked; never the screen root
 
   // getSize() is the room the canvas has, in page pixels.
   constructor({ editor, selection, ui, getSize, clipboard = createClipboard() }) {
@@ -64,10 +65,12 @@ export class ScreenController {
 
   get selectedId() { return this.selected[0] ?? null; }
 
-  // Selects one element of the open screen, or nothing with null (the layer tree's click).
-  select(id) {
+  // Selects one element of the open screen, or nothing with null (the layer tree's click); with `toggle` (Shift) the
+  // element is added to the selection or taken out of it.
+  select(id, { toggle = false } = {}) {
     const e = id ? this.#element(id) : null;
-    this.selected = e ? [e.id] : [];
+    if (toggle && e) this.selected = this.selected.includes(e.id) ? this.selected.filter((x) => x !== e.id) : [...this.selected, e.id];
+    else this.selected = e ? [e.id] : [];
     this.#pointer.forget();
     this.#ui.changed();
   }
@@ -102,13 +105,14 @@ export class ScreenController {
   }
 
   // What draws over the laid-out tree, from the measured boxes: the selection's corner handles and a relative drag's
-  // insertion line ({x, y, w, h}, w or h 0).
+  // insertion line ({x, y, w, h}, w or h 0). Every selected element has its handles.
   overlay() {
-    return { handles: this.#boxes[this.selectedId] ?? null, insertion: this.#pointer.insertion() || this.#drops.line };
+    return { handles: this.selected.map((id) => this.#boxes[id]).filter(Boolean), insertion: this.#pointer.insertion() || this.#drops.line };
   }
 
-  // The properties panel's content for the selection; null when nothing is selected.
+  // The properties panel's content for the selection; null when nothing is selected, the shared fields for several.
   properties() {
+    if (this.selected.length > 1) return groupProps(this.#elements());
     const e = this.#element(this.selectedId);
     if (!e) return null;
     return elementProps(e, this.#boxes[e.id], leadsTo(this.#editor.state().flow, this.screenId, e));
@@ -116,14 +120,17 @@ export class ScreenController {
 
   // The layout section's content: the selection's style, or the screen root's with nothing selected.
   layout() {
+    if (this.selected.length > 1) return { id: [...this.selected], ...sharedStyle(this.#elements()), isRoot: false };
     const e = this.#element(this.selectedId);
     const root = this.screen?.root;
     return e ? { id: e.id, style: e.style ?? {}, isRoot: false } : root ? { id: ROOT_ID, style: root.style ?? {}, isRoot: true } : null;
   }
 
-  // One layout field committed: a partial style for the element, or the root; one history entry, a refusal in the notice.
+  // One layout field committed: a partial style for the element, the root, or a list of ids (several selected); one
+  // history entry, a refusal in the notice.
   setStyle(id, partial) {
-    if (id === ROOT_ID || this.#element(id)) this.#apply(this.#editor.setElementStyle(this.screenId, id, partial));
+    if (Array.isArray(id)) this.#apply(this.#editor.setElementsStyle(this.screenId, id.filter((x) => this.#element(x)), partial));
+    else if (id === ROOT_ID || this.#element(id)) this.#apply(this.#editor.setElementStyle(this.screenId, id, partial));
     this.#ui.changed();
   }
 
@@ -135,15 +142,16 @@ export class ScreenController {
 
   // Drops a selected element that is gone (undo, a new flow, a deleted screen).
   onModelChanged() {
-    if (!this.#element(this.selectedId)) this.selected = [];
+    this.selected = this.selected.filter((id) => this.#element(id));
     this.#ui.changed();
   }
 
   // The canvas press, move and release (pointer.js): select by level, double press, move and resize. A middle press, or
-  // a left one while Space is held, pans by `page`, the pointer in page pixels. A press `beside` the screen only pans.
-  pointerDown(p, time, { button = 0, page = null, beside = false } = {}) {
+  // a left one while Space is held, pans by `page`, the pointer in page pixels. A press `beside` the screen only pans;
+  // with `shift` a press toggles the element under it in the selection.
+  pointerDown(p, time, { button = 0, page = null, beside = false, shift = false } = {}) {
     const pan = button === 1 || (button === 0 && this.#space);
-    if (pan || (button === 0 && !beside)) this.#pointer.down(p, time, { pan, page });
+    if (pan || (button === 0 && !beside)) this.#pointer.down(p, time, { pan, page, shift });
   }
   pointerMove(p, page = null) { this.#pointer.move(p, page); }
   pointerUp() { this.#pointer.up(); }
@@ -160,7 +168,7 @@ export class ScreenController {
   key(key, { shift = false } = {}) {
     const screen = this.screen;
     if (!this.#element(this.selectedId)) return false;
-    const command = arrowCommand(screen.root, this.#boxes, this.selectedId, key, shift);
+    const command = arrowCommandAll(screen.root, this.#boxes, this.#top(), key, shift);
     if (command !== undefined) { this.#run(command); this.#ui.changed(); return true; }
     if (key === 'Delete' || key === 'Backspace') { this.removeSelection(); return true; }
     return false;
@@ -171,15 +179,17 @@ export class ScreenController {
     const root = this.screen?.root;
     if (!root) return;
     const id = arg?.id ?? this.selectedId;
-    const res = this.#apply(elementCommand(this.#editor, { screenId: this.screenId, root, id, element: this.#element(id), clipboard: this.#clipboard }, name, arg));
-    if (res?.ids) this.selected = [res.ids[0]];
+    const ids = arg?.id ? [arg.id] : this.#top();
+    const res = this.#apply(elementCommand(this.#editor, { screenId: this.screenId, root, id, ids, element: this.#element(id), clipboard: this.#clipboard }, name, arg));
+    if (res?.ids) this.selected = [...res.ids];
     this.#ui.changed();
   }
 
   removeSelection() {
-    const id = this.selectedId;
-    if (!id) return;
-    if (this.#apply(this.#editor.removeElement(this.screenId, id))?.ok) this.selected = [];
+    const ids = this.#top();
+    if (!ids.length) return;
+    const res = ids.length === 1 ? this.#editor.removeElement(this.screenId, ids[0]) : this.#editor.removeElements(this.screenId, ids);
+    if (this.#apply(res)?.ok) this.selected = [];
     this.#ui.changed();
   }
 
@@ -229,6 +239,17 @@ export class ScreenController {
   #element(id) {
     const root = this.screen?.root;
     return id && root ? flatten(root).find((e) => e.id === id) ?? null : null;
+  }
+
+  // The selected elements, in the order picked.
+  #elements() { return this.selected.map((id) => this.#element(id)).filter(Boolean); }
+
+  // The selected ids in tree order, without any inside another selected element: what delete, copy and duplicate take.
+  #top() {
+    const root = this.screen?.root;
+    if (!root) return [];
+    const chosen = new Set(this.selected);
+    return flatten(root).filter((e) => chosen.has(e.id) && !pathTo(root, e.id).slice(0, -1).some((a) => chosen.has(a.id))).map((e) => e.id);
   }
 
   // Runs a gesture's or key's [method, ...args] on the open screen; null does nothing.

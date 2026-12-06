@@ -1,6 +1,7 @@
 // The canvas press with no DOM: a press on a corner of the selection resizes it; otherwise it selects by tree level
 // (hits.js), a second press on the same element within DOUBLE_MS steps one level in, and dragging moves what is selected.
-// A pan press (middle button, or Space held) drags the view instead, by page pixels, and selects nothing.
+// A pan press (middle button, or Space held) drags the view instead, by page pixels, and selects nothing. A Shift press
+// adds the element under the pointer to the selection or takes it out, and drags nothing.
 // host: {root(), boxes(), scale(), selected(), select(ids), run(command), pan(dx, dy), changed()}; points are in canvas units.
 import { hitHandle } from './geometry.js';
 import { pickAt, stepIn } from './hits.js';
@@ -38,7 +39,7 @@ export class CanvasPointer {
 
   // `time` is the event's timestamp in ms; without it a press never counts toward a double press.
   // With `pan`, `page` is the press in page pixels; the view follows it from then on.
-  down(p, time, { pan = false, page = null } = {}) {
+  down(p, time, { pan = false, page = null, shift = false } = {}) {
     const h = this.#host;
     if (pan) {
       this.#press = { pan: true, last: page ?? { x: 0, y: 0 } };
@@ -48,16 +49,23 @@ export class CanvasPointer {
     const root = h.root();
     if (!root) return;
     const boxes = h.boxes();
-    const current = h.selected()[0] ?? null;
-    const box = boxes[current];
-    const handle = box ? hitHandle(box, p.x, p.y, h.scale()) : null;
-    if (handle) {
+    const selected = h.selected();
+    const current = selected[0] ?? null;
+    for (const id of shift ? [] : selected) {
+      const handle = boxes[id] ? hitHandle(boxes[id], p.x, p.y, h.scale()) : null;
+      if (!handle) continue;
       this.#lastPress = null;
-      this.#press = { start: p, moved: false, id: current, gesture: startGesture(root, boxes, current, handle) };
+      this.#press = { start: p, moved: false, id, gesture: startGesture(root, boxes, id, handle) };
       h.changed();
       return;
     }
     const hit = pickAt(root, boxes, p, current);
+    if (shift) {
+      this.#lastPress = null;
+      if (hit) h.select(selected.includes(hit) ? selected.filter((x) => x !== hit) : [...selected, hit]);
+      h.changed();
+      return;
+    }
     let id = hit;
     if (hit && this.#isSecondPress(hit, p, time)) {
       id = stepIn(root, boxes, p, hit) ?? hit;

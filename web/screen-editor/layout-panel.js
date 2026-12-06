@@ -12,8 +12,8 @@ const GROUPS = [
 
 // Groups in panel order, each with its fields: {key, name, kind, value, isDefault, options?}. `value` is the text shown:
 // the stored value, else the default. The offsets show only for an absolute element; the root takes container settings
-// and padding only.
-export function layoutModel(style = {}, { isRoot = false } = {}) {
+// and padding only. A key in `mixed` (several elements whose values differ) shows blank, with `mixed: true`.
+export function layoutModel(style = {}, { isRoot = false, mixed = [] } = {}) {
   const resolved = resolveStyle(style);
   const keys = Object.keys(STYLE).filter((k) => (!isRoot || ROOT_STYLE_KEYS.includes(k))
     && (STYLE[k].group !== 'position' || k === 'position' || resolved.position === 'absolute'));
@@ -24,8 +24,9 @@ export function layoutModel(style = {}, { isRoot = false } = {}) {
       key,
       name: STYLE[key].name,
       kind: STYLE[key].kind,
-      value: String(resolved[key]),
-      isDefault: !Object.hasOwn(style, key),
+      value: mixed.includes(key) ? '' : String(resolved[key]),
+      isDefault: !mixed.includes(key) && !Object.hasOwn(style, key),
+      ...(mixed.includes(key) ? { mixed: true } : {}),
       ...(STYLE[key].kind === 'enum' ? { options: [...STYLE[key].values] } : {}),
     })),
   })).filter((g) => g.fields.length > 0);
@@ -52,6 +53,7 @@ export function renderLayout(model, onChange) {
       let control;
       if (f.kind === 'enum') {
         control = el('select');
+        if (f.mixed) control.append(Object.assign(el('option', '', ''), { value: '', selected: true, disabled: true }));
         for (const o of f.options) {
           const opt = el('option', '', o);
           opt.value = o;

@@ -158,7 +158,7 @@ test('a screen shows its linked button; pressing selects it and offers its prope
   click(controller, { x: b.x + 5, y: b.y + 5 });
   assert.deepEqual(controller.selected, [play().id]);
   assert.equal(controller.selectedId, play().id);
-  assert.deepEqual(controller.overlay().handles, b, 'the handles draw from the measured box');
+  assert.deepEqual(controller.overlay().handles, [b], 'the handles draw from the measured box');
   const props = controller.properties();
   assert.equal(props.linked, true);
   assert.equal(props.label, 'Play');
@@ -167,7 +167,7 @@ test('a screen shows its linked button; pressing selects it and offers its prope
   click(controller, { x: 1800, y: 1000 });
   assert.deepEqual(controller.selected, []);
   assert.equal(controller.properties(), null);
-  assert.equal(controller.overlay().handles, null);
+  assert.deepEqual(controller.overlay().handles, []);
 });
 
 test('a click selects a child of the current level and a double press steps in; select() picks any element', () => {
@@ -369,6 +369,98 @@ test('the selection drops elements that undo removes, and with no screens there 
   assert.equal(snap.root, null);
 });
 
+test('Shift-click adds and takes out elements; the panel shows the shared fields, and a value set there is one undo step on all', async () => {
+  const { layoutModel } = await import('../web/screen-editor/layout-panel.js');
+  const { layerRows } = await import('../web/screen-editor/layers.js');
+  const { propertiesModel } = await import('../web/screen-editor/props-model.js');
+  const t = setup();
+  const { editor, controller, screen, play, box, elements } = t;
+  const a = editor.addElement(screen, 'label').id;
+  editor.setElementStyle(screen, a, { flexGrow: 1 });
+  controller.onModelChanged();
+  const at = (id) => ({ x: box(id).x + 40, y: box(id).y + box(id).h / 2 });
+  click(controller, at(play().id));
+  controller.pointerDown(at(a), 5000, { shift: true }); controller.pointerUp();
+  assert.deepEqual(controller.selected, [play().id, a]);
+  assert.equal(controller.overlay().handles.length, 2, 'handles on each');
+  const props = controller.properties();
+  assert.equal(props.group, true);
+  assert.deepEqual(propertiesModel({ screenId: screen, props }), { mode: 'group', heading: '2 elements', sections: ['layout', 'delete'] });
+  const layout = controller.layout();
+  assert.ok(layout.mixed.includes('flexGrow'));
+  const grow = layoutModel(layout.style, { mixed: layout.mixed }).flatMap((g) => g.fields).find((f) => f.key === 'flexGrow');
+  assert.deepEqual([grow.value, grow.mixed], ['', true], 'values differ: blank');
+  const n = editor.entries().length;
+  controller.setStyle(layout.id, { flexGrow: '2' });
+  const grows = () => [play().id, a].map((id) => elements().find((e) => e.id === id).style.flexGrow);
+  assert.deepEqual(grows(), [2, 2]);
+  assert.equal(editor.entries().length, n + 1, 'one undo step');
+  assert.equal(controller.layout().style.flexGrow, 2, 'now shared');
+  editor.undo();
+  assert.deepEqual(grows(), [undefined, 1]);
+  assert.deepEqual(controller.selected, [play().id, a], 'undo keeps a selection that still exists');
+  controller.pointerDown(at(a), 9000, { shift: true }); controller.pointerUp();
+  assert.deepEqual(controller.selected, [play().id], 'Shift-click again takes it out');
+  controller.select(a, { toggle: true });
+  assert.deepEqual(controller.selected, [play().id, a], 'a Shift-click on a layer row adds it');
+  const rows = layerRows(editor.state().screens[screen].root, controller.selected);
+  assert.deepEqual(rows.filter((r) => r.selected).map((r) => r.id), [play().id, a]);
+  click(controller, at(a));
+  assert.deepEqual(controller.selected, [a], 'a plain click selects one');
+});
+
+test('with several selected, Delete, duplicate, copy and the arrows act on all, each one undo step; a drag moves the pressed one only', () => {
+  const t = setup();
+  const { editor, controller, screen, play, box, elements } = t;
+  const a = editor.addElement(screen, 'label').id;
+  const b = editor.addElement(screen, 'label').id;
+  controller.onModelChanged();
+  const both = () => { controller.select(a); controller.select(b, { toggle: true }); };
+  both();
+  let n = editor.entries().length;
+  assert.equal(controller.key('ArrowUp'), true);
+  assert.deepEqual(rootIds(t), [a, b, play().id], 'both a place earlier');
+  assert.equal(editor.entries().length, n + 1);
+  assert.equal(editor.entries().at(-1), 'Nudge group');
+  controller.key('ArrowUp');
+  assert.deepEqual(rootIds(t), [a, b, play().id], 'a is first and b never passes it');
+  assert.equal(editor.entries().length, n + 1);
+  controller.command('duplicate');
+  assert.equal(rootIds(t).length, 5);
+  assert.equal(controller.selected.length, 2, 'the copies are selected');
+  assert.equal(editor.entries().length, n + 2);
+  editor.undo();
+  both();
+  controller.command('copy');
+  controller.select(null);
+  controller.command('paste');
+  assert.equal(rootIds(t).length, 5, 'both pasted');
+  assert.equal(editor.entries().length, n + 2);
+  editor.undo();
+  both();
+  controller.key('Delete');
+  assert.deepEqual(rootIds(t), [play().id]);
+  assert.equal(editor.entries().at(-1), 'Delete group');
+  assert.equal(editor.entries().length, n + 2);
+  editor.undo();
+  const c = absoluteLabel(t);
+  const d = absoluteLabel(t);
+  editor.setElementStyle(screen, d, { left: 200 });
+  controller.onModelChanged();
+  controller.select(c);
+  controller.select(d, { toggle: true });
+  n = editor.entries().length;
+  controller.key('ArrowRight');
+  assert.deepEqual([c, d].map((id) => elements().find((e) => e.id === id).style.left), [41, 201], 'absolute ones nudge together');
+  assert.equal(editor.entries().length, n + 1);
+  const p = { x: box(d).x + 40, y: box(d).y + box(d).h / 2 };
+  controller.pointerDown(p);
+  controller.pointerMove({ x: p.x + 40, y: p.y });
+  controller.pointerUp();
+  assert.deepEqual(controller.selected, [d]);
+  assert.deepEqual([c, d].map((id) => elements().find((e) => e.id === id).style.left), [41, 240], 'only the pressed one moves');
+});
+
 test('copy, paste and duplicate through the controller: after the selection, into another screen, each one undo step', async () => {
   const { createClipboard } = await import('../web/screen-editor/clipboard.js');
   const editor = new Editor();
@@ -478,7 +570,7 @@ test('the open screen opens fitted, zooms and pans, and hits stay right after a 
   click(controller, { x: b.x + 5, y: b.y + 5 });
   assert.deepEqual(controller.selected, [play().id]);
   // The handle reach is 7 page pixels; at 100 % that is 7 canvas units.
-  const sel = controller.overlay().handles;
+  const sel = controller.overlay().handles[0];
   controller.pointerUp();
   controller.pointerDown({ x: sel.x + sel.w + 5, y: sel.y + sel.h + 5 });
   assert.deepEqual(controller.selected, [], 'five canvas units off a corner is outside the reach at 100 %');

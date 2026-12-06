@@ -66,7 +66,7 @@ Source: recording `~/Documents/ScreenCaptures/Bandicam_20261206_190847.mp4` with
 ## Tasks
 
 - [x] T-009.1 Split ScreenController before it grows (done when: web/screen-editor/controller.js is under 240 lines with no behaviour change; npm test passes)
-- [ ] T-009.2 Space and middle-drag pan in Screens (done when: a controller test shows a Space-held or middle-button drag panning the Screens view; npm test passes)
+- [x] T-009.2 Space and middle-drag pan in Screens (done when: a controller test shows a Space-held or middle-button drag panning the Screens view; npm test passes)
 - [ ] T-009.3 Shift-click multi-select in Screens (done when: tests show Shift-click toggling, a style set on two elements as one undo step, and delete, duplicate and arrows acting on all; npm test passes)
 - [ ] T-009.4 Tab stays in the Screens properties panel (done when: Tab and Shift-Tab step through the panel fields in reading order after a value commits (a DOM-free test of the focus rule, or a page check noted for Check in play); npm test passes)
 - [ ] T-009.5 Fill, line and text colour on every element (done when: tests show borderColor and color in STYLE, drawn by the wireframe, kept by type defaults, and positive and negative buttons drawn from their tokens; npm test passes)
@@ -104,6 +104,7 @@ Source: recording `~/Documents/ScreenCaptures/Bandicam_20261206_190847.mp4` with
 
 Decisions and deviations, newest first.
 
+- 2026-12-06: T-009.3: the arrows on several elements are one new Editor command, `arrowElements`, beside `setElementsStyle`; with several selected the panel shows the shared layout fields and Delete only (no label, type or Leads to), and a corner handle resizes the element it belongs to alone.
 - 2026-12-06: Tabu's rulings: EPIC-008 first; screen name in the middle; Start left of the triangle; vertical icon toolbar; condition exits true/false, renamable; 8 anchors; Hide actions arrows labelled with the action; animated flow on every one-way link, per link and with a toolbar switch; colours on everything, positive green, negative red; notes link with dotted lines; all Play inputs, per visit; duplicate copies links among the selection; PLayer is Tabu's typo, no case rule; condition list only with nothing selected.
 
 ## Close audit

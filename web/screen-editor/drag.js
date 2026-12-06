@@ -110,3 +110,35 @@ export function previewTree(root, id, style) {
     : { ...node, children: (node.children ?? []).map(walk) });
   return walk(root);
 }
+
+// An arrow key on several elements: one arrowElements command. Absolute ones nudge; relative ones move a place along
+// their siblings, the one nearest the move first, and never past a selected sibling that could not move.
+export function arrowCommandAll(root, boxes, ids, key, shift) {
+  if (ids.length === 1) return arrowCommand(root, boxes, ids[0], key, shift);
+  const step = nudgeStep(key, shift);
+  if (!step) return undefined;
+  const later = step.dx + step.dy > 0;
+  const chosen = new Set(ids);
+  const steps = [];
+  const order = (parent) => (later ? [...parent.children].reverse() : parent.children);
+  const walk = (parent) => {
+    const kids = parent.children.map((c) => c.id); // the siblings as the steps so far leave them
+    for (const e of order(parent)) {
+      if (chosen.has(e.id) && isAbsolute(e)) {
+        const { left, top } = offsetOf(root, boxes, e.id);
+        steps.push({ id: e.id, x: left + step.dx, y: top + step.dy });
+      } else if (chosen.has(e.id)) {
+        const from = kids.indexOf(e.id);
+        const to = from + (later ? 1 : -1);
+        if (to >= 0 && to < kids.length && !chosen.has(kids[to])) {
+          kids.splice(from, 1);
+          kids.splice(to, 0, e.id);
+          steps.push({ id: e.id, parentId: parent.id, index: to });
+        }
+      }
+      walk(e);
+    }
+  };
+  walk(root);
+  return steps.length ? ['arrowElements', steps] : null;
+}

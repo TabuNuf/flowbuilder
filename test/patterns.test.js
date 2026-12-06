@@ -140,14 +140,14 @@ test('arrow keys nudge an absolute pattern in one entry, and deleting it removes
 test("clicking empty canvas clears the selection, and the handles follow the selected element's box", () => {
   const { controller, elements, box } = setup();
   const id = controller.addPattern('settingsRow');
-  assert.deepEqual(controller.overlay().handles, box(id));
+  assert.deepEqual(controller.overlay().handles, [box(id)]);
   click(controller, { x: 1800, y: 1000 });
   assert.deepEqual(controller.selected, []);
-  assert.equal(controller.overlay().handles, null);
+  assert.deepEqual(controller.overlay().handles, []);
   const label = elements()[1];
   doubleClick(controller, { x: box(label.id).x + 5, y: box(label.id).y + 5 });
   assert.deepEqual(controller.selected, [label.id], 'the first press selects the row, the second steps in');
-  assert.deepEqual(controller.overlay().handles, box(label.id));
+  assert.deepEqual(controller.overlay().handles, [box(label.id)]);
 });
 
 test('a pattern stays one subtree after a JSON round trip', () => {
