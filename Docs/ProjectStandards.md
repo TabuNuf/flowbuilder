@@ -21,7 +21,18 @@ Why: a standard changed from inside each project slides, because every project s
 - File paths are built with `node:path` and the flows folder comes from the root, never from a hard-coded `~/Documents`. Flow file names refuse Windows reserved names and characters as well.
   Why: the same file must save on macOS and Windows.
 
+## Checking the page
+
+- At an epic's close, before the Check in play task goes to Tabu, the coordinator starts the server with a scratch flows folder (`FLOWBUILDER_FLOWS=<scratch> node bin/server.js`), opens the page in a browser and walks the main path once: add and link nodes, Screens, Play, Cmd-Z.
+  Why: in EPIC-002 every canvas had zero height while 222 DOM-free tests passed; one look found it.
+
+## Install
+
+- After `npm install`, when `node_modules/electron/dist` is missing, run `node node_modules/electron/install.js` once.
+  Why: npm blocked Electron's install script in EPIC-002, so the binary was never fetched and `npm run app` and the dist builds failed.
+
 ## Changelog
 
 - 2026-12-06: file created.
 - 2026-12-06: Dependencies and Desktop app, from the Electron decision in EPIC-002.
+- 2026-12-06: Checking the page and Install, from EPIC-002.

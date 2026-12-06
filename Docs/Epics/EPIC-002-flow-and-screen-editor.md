@@ -54,6 +54,8 @@ Source: interview brief, 2026-12-06
 - [x] T-002.16 Play mode: click through the flow (done when: Play starts at the start or selected screen, linked elements follow their action through conditions to the next screen, back works, a dead end shows a note, and switching to Flow highlights the current screen; npm test passes)
 - [ ] T-002.17 Check in play (done when: Every check is confirmed, or its failure is a task in this epic)
 - [x] T-002.18 Build the Windows installer (done when: npm run dist:win writes a Windows installer (or the zip fallback) to dist/; npm test passes)
+- [ ] T-002.19 Named editor commands replace run() in page modules (done when: No module in web/ calls editor.run; every former call is a named Editor command with unit tests; run is off the Editor's public surface in Architecture.md and the class diagram; npm test passes)
+- [ ] T-002.20 Shell surface, typing check and Electron hardening (done when: web/shell/index.js exports what Architecture.md lists; flow and screen editors use the shell's isTyping; Electron denies permission requests, guards the navigation URL parse and opens outside links in the system browser; npm test passes)
 
 Added with `doit add`, never by hand (`01-Tasks.md`, The board): a short title, the spec in the description, a Claude task's agent, model and effort in its fields (Tasks, A task for Claude). The last one is "Check in play" for Tabu, when there is anything to check; the last build task blocks it.
 
@@ -85,4 +87,15 @@ Decisions and deviations, newest first.
 
 ## Close audit
 
+Audit of `git diff 66dd041^ HEAD` on 2026-12-06 against Architecture.md, Core/03-Design.md, App/README.md, ProjectStandards.md and Deviations.md. Development 222 of 222; Audit category has no tests yet (0 run). Held: Electron window security, server on 127.0.0.1 with the Host/Origin guard, flow name checks, isMod as the only modifier read, no literal colours, only web/wireframe shared between page modules.
+
+- Fix now: page modules changed state through `editor.run(label, fn)` with the live graph (web/play/session.js, web/flow-editor/controller.js, web/screen-editor/controller.js and edits.js), a rule in a view. Went to T-002.19.
+- Fix now: web/shell's public surface disagreed with Architecture.md's Modules row; flow and screen editors re-implemented the typing check (missing select). Electron points folded in: no permission request handler, an unguarded URL parse in will-navigate, outside links not opened in the browser as Architecture.md says. Went to T-002.20.
+- Fix now: the mode container had no height, so no canvas showed; found in the browser smoke check, fixed in 04d0877.
+- Fix before release: no size guard, src/domain/flow/index.js with two reasons to change, web/flow-editor/controller.js and web/styles.css near the limit; fitScale written twice and the notice three times; mode-changed and screen-selected emitted with no listener; bin/server.js hard-codes ~/Documents; src/domain/history/ named off its job; GROUPS and RENDERERS unfrozen. Went to EPIC-003, T-003.1 to .3.
+- Deliberate: web/ imports pure functions and frozen catalogues from domain modules other than the Editor (navigate, conditionEntries, file name check, COMPONENTS, PATTERNS). Asked of Tabu, recommendation: write into Architecture.md that the page may import pure functions and frozen constants from a domain module's index.js and changes state only through the Editor.
+
 ## For the standard
+
+- ProjectStandards.md, Checking the page: a browser walk of the main path at an epic's close, with a scratch data folder. Named to Tabu for the App layer: DOM-free tests miss layout.
+- ProjectStandards.md, Install: fetch Electron's binary by hand when npm blocks its install script.
