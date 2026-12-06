@@ -5,9 +5,10 @@ import { createToolbar, createEditBox, createContextMenu, createDropMenu } from 
 import { nodeProperties, createNodeProperties, createSelectionCount } from './properties.js';
 import { linkProperties, createLinkProperties } from './link-properties.js';
 import { zoomKey } from './viewport.js';
+import { flowKey, runFlowKey } from './keys.js';
 
 // `conditionsPanel` is the root's shared conditions panel, drawn at the right of the canvas.
-export function createFlowEditor({ selection, conditionsPanel, isTyping, isMod, isZoomWheel, isFree = () => false, notify }) {
+export function createFlowEditor({ selection, conditionsPanel, isTyping, isMod, isZoomWheel, isFree = () => false, isModified = () => false, notify }) {
   let savedView = null; // the view survives a trip to another mode
   let teardown = null;
   let toolbarPlace; // where the floating toolbar was left, kept across mode switches (not saved in the file)
@@ -82,8 +83,12 @@ export function createFlowEditor({ selection, conditionsPanel, isTyping, isMod, 
           if (e.key === ' ') { e.preventDefault(); space = true; }
           else if (zoom) { e.preventDefault(); controller.zoomStep(zoom); }
           else if (isMod(e) && !e.altKey && e.key.toLowerCase() === 'a') { e.preventDefault(); controller.selectAll(); }
-          else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); controller.removeSelection(); }
-          else if (e.key === 'Escape') { menu.hide(); drop.hide(); edit.close(); }
+          else {
+            const act = flowKey(e, { typing: isTyping(e), modified: isModified(e) });
+            if (!act) return;
+            e.preventDefault();
+            runFlowKey(act, controller, () => { menu.hide(); drop.hide(); edit.close(); });
+          }
         }),
         on(document, 'keyup', (e) => { if (e.key === ' ') space = false; }),
       ];

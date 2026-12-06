@@ -52,6 +52,7 @@ test('each add button carries a 14 px icon of its shape before its name', async 
     });
     assert.deepEqual(shapes, ['rect', 'circle', 'diamond']);
     assert.deepEqual(buttons.map((b) => b.children[1].textContent), ['+ Screen', '+ Action', '+ Condition']);
+    assert.deepEqual(buttons.map((b) => b.attrs?.title ?? b.title), ['Add screen (S)', 'Add action (A)', 'Add condition (C)']);
     assert.equal(bar.children[4].textContent, '+ Area');
     assert.equal(bar.children[5].textContent, 'Fit view');
   });

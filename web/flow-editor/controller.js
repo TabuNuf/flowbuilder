@@ -253,6 +253,11 @@ export class CanvasController {
     if (this.#sel.count) this.#removals.remove(this.#sel.items);
   }
 
+  clearSelection() {
+    this.selection = null;
+    this.#ui.changed();
+  }
+
   removeNode(id) { this.#removals.removeNode(id); }
 
   // Swaps true and false on a condition's exits, as one history entry (links are removed and made again).

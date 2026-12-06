@@ -695,3 +695,31 @@ test('the floating toolbar stays inside the canvas', async () => {
   assert.deepEqual(clampPlace({ x: 900, y: 700 }, size, bounds), { x: 500, y: 560 });
   assert.deepEqual(clampPlace({ x: 10, y: 10 }, size, { w: 200, h: 20 }), { x: 0, y: 0 });
 });
+
+test('the flow key map covers S, A, C, R, F, Delete, Backspace and Escape, and ignores each while typing or with a modifier', async () => {
+  const { flowKey, runFlowKey, tooltip } = await import('../web/flow-editor/keys.js');
+  const expected = { s: 'addScreen', a: 'addAction', c: 'addCondition', r: 'area', f: 'fit', Delete: 'remove', Backspace: 'remove', Escape: 'clear' };
+  for (const [key, action] of Object.entries(expected)) {
+    assert.equal(flowKey({ key }), action, key);
+    assert.equal(flowKey({ key }, { typing: true }), null, `${key} while typing`);
+    assert.equal(flowKey({ key }, { modified: true }), null, `${key} with a modifier`);
+  }
+  assert.equal(flowKey({ key: 'S' }), 'addScreen', 'caps lock');
+  assert.equal(flowKey({ key: 'x' }), null);
+  assert.equal(tooltip('Add screen', 'addScreen'), 'Add screen (S)');
+  const calls = [];
+  const fake = new Proxy({}, { get: (_, name) => (...args) => calls.push([name, ...args]) });
+  runFlowKey('addCondition', fake);
+  runFlowKey('remove', fake);
+  runFlowKey('clear', fake, () => calls.push(['close']));
+  assert.deepEqual(calls, [['startAdd', 'condition'], ['removeSelection'], ['close'], ['clearSelection']]);
+});
+
+test('Escape clears the selection', () => {
+  const { controller } = withNode();
+  controller.pointerDown({ x: 200, y: 150 });
+  controller.pointerUp({ x: 200, y: 150 });
+  assert.ok(controller.selection);
+  controller.clearSelection();
+  assert.equal(controller.selection, null);
+});

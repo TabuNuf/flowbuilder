@@ -2,7 +2,7 @@
 // It also owns the undo and redo keys, which work in every mode.
 import { createHistoryKeys } from './keys.js';
 
-export { isMod, isTyping, isZoomWheel, isFree } from './keys.js';
+export { isMod, isTyping, isZoomWheel, isFree, hasModifier } from './keys.js';
 
 export function createShell({ container, modes, panels = [], editor }) {
   const labels = { flow: 'Flow', screens: 'Screens', play: 'Play' };

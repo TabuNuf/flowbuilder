@@ -1,9 +1,11 @@
 // The small pieces of page furniture the flow canvas needs: toolbar, in-place name box, context menu.
 import { svgEl } from './render.js';
+import { tooltip } from './keys.js';
 
-function button(label, onClick, icon) {
+function button(label, onClick, icon, title) {
   const b = document.createElement('button');
   b.type = 'button';
+  if (title) b.title = title;
   b.addEventListener('click', onClick);
   if (!icon) {
     b.textContent = label;
@@ -61,11 +63,11 @@ export function createToolbar({ onAdd, onArea, onFit, place = { x: 12, y: 12 }, 
   bar.settle = () => put(at);
   bar.append(
     grip,
-    button('+ Screen', () => onAdd('screen'), shapeIcon('rect')),
-    button('+ Action', () => onAdd('action'), shapeIcon('circle')),
-    button('+ Condition', () => onAdd('condition'), shapeIcon('diamond')),
-    button('+ Area', onArea),
-    button('Fit view', onFit),
+    button('+ Screen', () => onAdd('screen'), shapeIcon('rect'), tooltip('Add screen', 'addScreen')),
+    button('+ Action', () => onAdd('action'), shapeIcon('circle'), tooltip('Add action', 'addAction')),
+    button('+ Condition', () => onAdd('condition'), shapeIcon('diamond'), tooltip('Add condition', 'addCondition')),
+    button('+ Area', onArea, undefined, tooltip('Draw an area', 'area')),
+    button('Fit view', onFit, undefined, tooltip('Fit view', 'fit')),
   );
   return bar;
 }

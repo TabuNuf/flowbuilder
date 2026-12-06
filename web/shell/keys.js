@@ -3,6 +3,9 @@ export function isMod(event, platform = globalThis.navigator?.platform ?? '') {
   return /^Mac/i.test(platform) ? event.metaKey : event.ctrlKey;
 }
 
+// Mod, Ctrl or Alt held: the key is a shortcut of the shell or the editor, not a plain key.
+export const hasModifier = (event) => event.metaKey === true || event.ctrlKey === true || event.altKey === true;
+
 // Alt held: a drag places freely, off the grid.
 export const isFree = (event) => event.altKey === true;
 
