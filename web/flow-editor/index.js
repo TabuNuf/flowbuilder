@@ -2,7 +2,7 @@
 import { CanvasController } from './controller.js';
 import { createCanvas } from './render.js';
 import { createToolbar, createEditBox, createContextMenu, createDropMenu } from './chrome.js';
-import { nodeProperties, createNodeProperties, createSelectionCount } from './properties.js';
+import { nodeProperties, createNodeProperties, createSelectionCount, showConditions } from './properties.js';
 import { linkProperties, createLinkProperties } from './link-properties.js';
 import { zoomKey } from '../viewport/index.js';
 import { flowKey, runFlowKey } from './keys.js';
@@ -36,6 +36,7 @@ export function createFlowEditor({ selection, conditionsPanel, isTyping, isMod, 
         properties.update(nodeProperties(editor.state().flow, snap.selection));
         linkPanel.update(linkProperties(editor.state().flow, snap.selection));
         count.update(snap.count);
+        conditionsHost.hidden = !showConditions(snap.count);
       };
       const controller = new CanvasController({
         editor,
@@ -54,7 +55,9 @@ export function createFlowEditor({ selection, conditionsPanel, isTyping, isMod, 
         onStyle: (id, patch) => controller.setLinkStyle(id, patch),
         onFlip: (id) => controller.flipLink(id),
       });
-      const unmountConditions = conditionsPanel.mount(side, editor);
+      const conditionsHost = document.createElement('div');
+      side.append(conditionsHost);
+      const unmountConditions = conditionsPanel.mount(conditionsHost, editor);
       wrap.append(svg, toolbar);
       body.append(wrap, side);
       root.append(body);

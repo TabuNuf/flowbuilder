@@ -6,7 +6,7 @@ import { FlowGraph, conditionEntries } from '../src/domain/flow/index.js';
 import { createSelection } from '../web/selection/index.js';
 
 const { conditionRows } = await import('../web/conditions-panel/rows.js');
-const { nodeProperties, nextSets } = await import('../web/flow-editor/properties.js');
+const { nodeProperties, nextSets, showConditions } = await import('../web/flow-editor/properties.js');
 const { CanvasController } = await import('../web/flow-editor/controller.js');
 
 function flowWithCondition() {
@@ -99,4 +99,10 @@ test('ticking a box in the action properties stores it in the action\'s sets', (
   controller.toggleSet(act, 'Developer mode', false);
   assert.equal(ed.state().flow.nodes.find((n) => n.id === act).sets, undefined);
   assert.equal(ed.entries().at(-1), 'Set conditions of "Unlock"');
+});
+
+test('the Flow panel lists the conditions only with nothing selected', () => {
+  assert.equal(showConditions(0), true);
+  assert.equal(showConditions(1), false, 'a node, link or area');
+  assert.equal(showConditions(3), false, 'a group');
 });

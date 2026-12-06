@@ -16,6 +16,9 @@ export function nodeProperties(flow, selection) {
   return { id: node.id, type: node.type, name: node.name, options: [...names].map((name) => ({ name, checked: sets.includes(name) })) };
 }
 
+// The conditions list shows only with nothing selected; any node, link, area or group shows its own fields instead.
+export const showConditions = (count) => !(count > 0);
+
 // "3 selected" while several nodes and areas are selected; hidden otherwise.
 export function createSelectionCount(host) {
   const note = document.createElement('p');
