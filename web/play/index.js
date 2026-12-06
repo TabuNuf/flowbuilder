@@ -2,7 +2,7 @@
 // the dead-end note, and the shared conditions panel beside it. The logic lives in session.js.
 import { PlaySession } from './session.js';
 import { fitScale } from './layout.js';
-import { renderElement } from '../wireframe/index.js';
+import { renderScreen } from '../wireframe/index.js';
 
 // `conditionsPanel` is the root's shared conditions panel.
 export function createPlayMode({ selection, conditionsPanel }) {
@@ -61,11 +61,7 @@ export function createPlayMode({ selection, conditionsPanel }) {
         canvas.style.width = `${snap.screen.size.w}px`;
         canvas.style.height = `${snap.screen.size.h}px`;
         canvas.style.transform = `scale(${k})`;
-        canvas.replaceChildren(...snap.screen.elements.map((e) => {
-          const node = renderElement(document, e);
-          if (e.actionId !== undefined) node.classList.add('pl-link');
-          return node;
-        }));
+        canvas.replaceChildren(renderScreen(document, snap.screen.root)); // read only: a linked box carries class wf-linked
       }
 
       const on = (target, type, fn) => { target.addEventListener(type, fn); return () => target.removeEventListener(type, fn); };

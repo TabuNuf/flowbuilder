@@ -1,4 +1,4 @@
-// How each element type looks: a plain shape tree (tag, class, text, children) that tests can read without a DOM,
+// How each element type looks: a plain shape tree (tag, class, text, style, data, children) that tests can read without a DOM,
 // and a thin step that turns it into elements. Colours come from CSS classes that use tokens only.
 import { COMPONENTS } from '/domain/screens/index.js';
 
@@ -34,17 +34,42 @@ export const RENDERERS = {
   backdrop: () => [], // a dimmed layer behind a popup
 };
 
-// The shape of one element: its box at x, y, w, h, the type's parts, and a link mark when an action drives it.
-export function describeElement(element, { showLinkMark = false } = {}) {
-  const parts = (RENDERERS[element.type] ?? RENDERERS.panel)(element);
+const UNITLESS = new Set(['flexGrow', 'flexShrink']);
+
+// An element's stored style as CSS: the keys are CSS properties already; numbers are px, except grow and shrink.
+export function cssOf(style = {}) {
+  return Object.fromEntries(Object.entries(style).map(([k, v]) => [k, typeof v === 'number' && !UNITLESS.has(k) ? `${v}px` : String(v)]));
+}
+
+// One element's box: its parts in a layer behind, then `children` (already described) in flow order.
+function box(element, { showLinkMark = false, editing = false } = {}, style, children = []) {
+  const isGroup = element.type === 'group';
+  const parts = isGroup ? [] : (RENDERERS[element.type] ?? RENDERERS.panel)(element);
   if (showLinkMark && element.actionId !== undefined) parts.push(part('wf-link-mark', '↗'));
+  const cls = ['wf', `wf-${element.type}`];
+  if (isGroup && editing) cls.push('wf-edit');
+  if (element.actionId !== undefined) cls.push('wf-linked');
   return {
     tag: 'div',
-    cls: `wf wf-${element.type}`,
-    style: { left: `${element.x}px`, top: `${element.y}px`, width: `${element.w}px`, height: `${element.h}px` },
+    cls: cls.join(' '),
+    style,
     data: { id: element.id, type: element.type },
-    children: parts,
+    children: [...(parts.length > 0 ? [part('wf-parts', '', parts)] : []), ...children],
   };
+}
+
+// The shape of one element on its own, at x, y, w, h (palette thumbnails and the flat editor canvas).
+export function describeElement(element, options) {
+  return box(element, options, { position: 'absolute', left: `${element.x}px`, top: `${element.y}px`, width: `${element.w}px`, height: `${element.h}px` });
+}
+
+// The shape of a screen tree: nested boxes carrying each element's flex style, for the browser to lay out.
+// options: showLinkMark (a mark on linked elements), editing (group outlines show).
+export function describeScreen(root, options = {}) {
+  const walk = (node) => box(node, options, cssOf(node.style), (node.children ?? []).map(walk));
+  const shape = walk(root);
+  shape.cls = `${shape.cls} wf-root`;
+  return shape;
 }
 
 export function toDom(doc, shape) {
@@ -59,4 +84,8 @@ export function toDom(doc, shape) {
 
 export function renderElement(doc, element, options) {
   return toDom(doc, describeElement(element, options));
+}
+
+export function renderScreen(doc, root, options) {
+  return toDom(doc, describeScreen(root, options));
 }

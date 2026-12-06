@@ -12,6 +12,7 @@ const { createSelection } = await import('../web/selection/index.js');
 const { createEvents } = await import('../web/events/index.js');
 
 const sample = (type) => ({ id: 'e1', type, label: COMPONENTS[type].label, x: 0, y: 0, w: COMPONENTS[type].w, h: COMPONENTS[type].h, ...(COMPONENTS[type].items ? { items: [...COMPONENTS[type].items] } : {}) });
+const partsOf = (shape) => shape.children[0].children;
 const classes = (shape) => [shape.cls, ...shape.children.flatMap(classes)].join(' ').split(' ');
 
 test('every catalogue type has a renderer, and every renderer is for a catalogue type', () => {
@@ -40,10 +41,10 @@ test('the recognisable shapes: pill, box, chevron, knob, cross', () => {
 test('multi-item components draw one part per item, and follow an edited list', () => {
   for (const type of ['radioGroup', 'list', 'tabs']) {
     const shape = describeElement({ ...sample(type), items: ['A', 'B', 'C', 'D'] });
-    assert.deepEqual(shape.children.map((c) => c.text ?? c.children.at(-1).text), ['A', 'B', 'C', 'D'], type);
+    assert.deepEqual(partsOf(shape).map((c) => c.text ?? c.children.at(-1).text), ['A', 'B', 'C', 'D'], type);
   }
-  assert.equal(describeElement({ ...sample('dropdown'), items: ['First', 'Second'] }).children[0].text, 'First');
-  assert.equal(describeElement({ ...sample('list'), items: [] }).children.length, COMPONENTS.list.items.length, 'no items falls back to the catalogue sample');
+  assert.equal(partsOf(describeElement({ ...sample('dropdown'), items: ['First', 'Second'] })).at(0).text, 'First');
+  assert.equal(partsOf(describeElement({ ...sample('list'), items: [] })).length, COMPONENTS.list.items.length, 'no items falls back to the catalogue sample');
 });
 
 test('the palette lists exactly the catalogue components marked for it, once each, in the five groups', () => {

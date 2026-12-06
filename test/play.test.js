@@ -52,7 +52,7 @@ test('a linked element follows its action and the new screen becomes the selecte
   assert.equal(session.screenId, n.game);
   assert.equal(selection.get(), n.game);
   assert.equal(session.snapshot().screen.name, 'Game');
-  assert.ok(session.snapshot().screen.elements.length > 0);
+  assert.ok(session.snapshot().screen.root.children.length > 0);
 });
 
 test('an element with no action does nothing', () => {

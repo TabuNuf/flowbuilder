@@ -2,7 +2,7 @@
 // The current screen is also the page's selected screen, so Flow highlights it and Screens opens it.
 // Play never changes the layout or the flow; a click only changes condition values, through the Editor so they are saved.
 import { next, startScreenId } from '/domain/flow/index.js';
-import { flatten, findElement } from '/domain/screens/index.js';
+import { findElement } from '/domain/screens/index.js';
 
 export class PlaySession {
   #editor;
@@ -31,8 +31,7 @@ export class PlaySession {
     const node = state.flow.nodes.find((n) => n.id === this.screenId);
     const layout = state.screens[this.screenId];
     if (!node || !layout) return { screen: null, canBack: this.canBack, note: this.note };
-    // `elements` flattens the tree for the flat drawing until T-005.5 draws the tree itself.
-    return { screen: { id: node.id, name: node.name, size: layout.size, root: layout.root, elements: flatten(layout.root) }, canBack: this.canBack, note: this.note };
+    return { screen: { id: node.id, name: node.name, size: layout.size, root: layout.root }, canBack: this.canBack, note: this.note };
   }
 
   // A click on an element: nothing unless an action drives it. Returns 'moved', 'dead-end' or 'ignored'.

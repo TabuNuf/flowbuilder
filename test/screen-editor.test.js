@@ -49,12 +49,13 @@ test('arrow keys step by 1, or 10 with Shift', () => {
 test('describeElement places the box and marks linked elements only when asked', () => {
   const e = { id: 'e1', type: 'button', label: 'Play', x: 40, y: 48, w: 200, h: 48, actionId: 'a1' };
   const shape = describeElement(e, { showLinkMark: true });
-  assert.deepEqual(shape.style, { left: '40px', top: '48px', width: '200px', height: '48px' });
-  assert.equal(shape.cls, 'wf wf-button');
-  assert.equal(shape.children[0].text, 'Play');
-  assert.ok(shape.children.some((c) => c.cls === 'wf-link-mark'));
-  assert.ok(!describeElement(e).children.some((c) => c.cls === 'wf-link-mark'));
-  assert.ok(!describeElement({ ...e, actionId: undefined }, { showLinkMark: true }).children.some((c) => c.cls === 'wf-link-mark'));
+  assert.deepEqual(shape.style, { position: 'absolute', left: '40px', top: '48px', width: '200px', height: '48px' });
+  assert.equal(shape.cls, 'wf wf-button wf-linked');
+  const parts = (x) => x.children[0].children; // the parts layer
+  assert.equal(parts(shape)[0].text, 'Play');
+  assert.ok(parts(shape).some((c) => c.cls === 'wf-link-mark'));
+  assert.ok(!parts(describeElement(e)).some((c) => c.cls === 'wf-link-mark'));
+  assert.ok(!parts(describeElement({ ...e, actionId: undefined }, { showLinkMark: true })).some((c) => c.cls === 'wf-link-mark'));
 });
 
 test('toDom builds nested elements with class, text, style and data', () => {
@@ -64,8 +65,10 @@ test('toDom builds nested elements with class, text, style and data', () => {
   assert.equal(dom.className, 'wf wf-toggle');
   assert.equal(dom.dataset.id, 'e9');
   assert.equal(dom.style.width, '3px');
-  assert.equal(dom.kids[0].textContent, 'Sound');
-  assert.equal(dom.kids[1].className, 'wf-pill');
+  const layer = dom.kids[0];
+  assert.equal(layer.className, 'wf-parts');
+  assert.equal(layer.kids[0].textContent, 'Sound');
+  assert.equal(layer.kids[1].className, 'wf-pill');
 });
 
 function setup() {
