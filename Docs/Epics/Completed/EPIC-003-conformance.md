@@ -3,7 +3,8 @@
 In short: The code drifts back to the architecture before the first release: no duplicated helpers, no class near its size limit, the flows folder and the Electron window set up as the docs say.
 Why it exists: The EPIC-002 close audit, 2026-12-06, found drift that breaks no rule outright; it collects here as "fix before release" (`Docs/Standard/Core/01-Tasks.md`, The conformance epic).
 
-Status: Active
+Status: Done
+Closed: 2026-12-06
 Design: Architecture.md, all sections
 Order: after EPIC-005
 Source: EPIC-002, Close audit
@@ -33,7 +34,7 @@ Related: EPIC-002 Flow and screen editor
 - [x] T-003.2 One fitScale and one notice (done when: fitScale exists once in web/wireframe; one notice module is passed in by web/main.js; npm test passes)
 - [x] T-003.3 Unheard events, flows folder default, module name, frozen tables (done when: No event is emitted without a listener or a reason in Architecture.md; bin/server.js and electron/main.js get the flows folder from one root function; the Editor module is src/domain/editor/; GROUPS and RENDERERS are frozen; npm test passes)
 - [x] T-003.4 Remove the grey tokens nothing reads since the paper look (done when: No token in web/tokens.css is unread by web/; npm test passes)
-- [ ] T-003.5 Check in play (done when: The notice and the flows folder behave in the built app)
+- [x] T-003.5 Check in play (done when: The notice and the flows folder behave in the built app)
 
 Added with `doit add`, never by hand (`01-Tasks.md`, The board): a short title, the spec in the description, a Claude task's agent, model and effort in its fields (Tasks, A task for Claude). The last one is "Check in play" for Tabu, when there is anything to check; the last build task blocks it.
 
