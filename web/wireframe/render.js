@@ -2,12 +2,17 @@
 // and a thin step that turns it into elements. Colours come from CSS classes that use tokens only.
 import { COMPONENTS } from '/domain/screens/index.js';
 
-const part = (cls, text, children) => ({ tag: 'div', cls, ...(text !== undefined && text !== '' ? { text } : {}), children: children ?? [] });
+const part = (cls, text, children, extra) => ({ tag: 'div', cls, ...(text !== undefined && text !== '' ? { text } : {}), ...extra, children: children ?? [] });
+// A part that Play reads back from a click: its item number.
+const item = (cls, text, children, index) => part(cls, text, children, { data: { index } });
+const on = (cls, yes) => (yes ? `${cls} wf-on` : cls);
 const itemsOf = (e) => (Array.isArray(e.items) && e.items.length ? e.items : COMPONENTS[e.type]?.items ?? []);
 
 const button = (e) => [part('wf-text', e.label)];
 
 // Keyed by element type; the key set must match COMPONENTS (test/catalogue.test.js).
+// `st` is the element's Play state, {checked, index, open, value, text}; absent, the component draws its resting look.
+// The picked item (radio, tabs, dropdown) is st.index or 0; a toggle rests on, a checkbox off; a slider rests at 40.
 export const RENDERERS = Object.freeze({
   label: (e) => [part('wf-text', e.label)],
   heading: (e) => [part('wf-text', e.label)],
@@ -15,18 +20,21 @@ export const RENDERERS = Object.freeze({
   button,
   positive: button,
   negative: button,
-  toggle: (e) => [part('wf-text', e.label), part('wf-pill', '', [part('wf-knob')])],
-  checkbox: (e) => [part('wf-box'), part('wf-text', e.label)],
-  radioGroup: (e) => itemsOf(e).map((item, i) => part('wf-row', '', [part(i === 0 ? 'wf-radio wf-on' : 'wf-radio'), part('wf-text', item)])),
-  dropdown: (e) => [part('wf-text', itemsOf(e)[0] ?? e.label), part('wf-chevron')],
-  textField: (e) => [part('wf-text', e.label)],
-  slider: () => [part('wf-track', '', [part('wf-fill')]), part('wf-knob')],
+  toggle: (e, st = {}) => [part('wf-text', e.label), part(st.checked === false ? 'wf-pill wf-off' : 'wf-pill', '', [part('wf-knob')])],
+  checkbox: (e, st = {}) => [part(on('wf-box', st.checked), st.checked ? '✓' : ''), part('wf-text', e.label)],
+  radioGroup: (e, st = {}) => itemsOf(e).map((text, i) => item('wf-row', '', [part(on('wf-radio', i === (st.index ?? 0))), part('wf-text', text)], i)),
+  dropdown: (e, st = {}) => [
+    part('wf-text', itemsOf(e)[st.index ?? 0] ?? e.label), part('wf-chevron'),
+    ...(st.open ? [part('wf-menu', '', itemsOf(e).map((text, i) => item(on('wf-row', i === (st.index ?? 0)), text, [], i)))] : []),
+  ],
+  textField: (e, st = {}) => [part(st.text ? 'wf-text wf-typed' : 'wf-text', st.text === undefined && !st.focus ? e.label : `${st.text ?? ''}${st.focus ? '|' : ''}`)],
+  slider: (e, st = {}) => (st.value === undefined ? [part('wf-track', '', [part('wf-fill')]), part('wf-knob')] : [part('wf-track', '', [part('wf-fill', '', [], { style: { width: `${st.value}%` } })]), part('wf-knob', '', [], { style: { left: `${st.value}%` } })]),
   progressBar: () => [part('wf-track', '', [part('wf-fill')])],
   imagePlaceholder: (e) => [part('wf-cross'), part('wf-text', e.label)],
   icon: (e) => [part('wf-text', (e.label || '?').slice(0, 1).toUpperCase())],
   divider: () => [],
-  list: (e) => itemsOf(e).map((item) => part('wf-row', item)),
-  tabs: (e) => itemsOf(e).map((item, i) => part(i === 0 ? 'wf-tab wf-on' : 'wf-tab', item)),
+  list: (e) => itemsOf(e).map((text) => part('wf-row', text)),
+  tabs: (e, st = {}) => itemsOf(e).map((text, i) => item(on('wf-tab', i === (st.index ?? 0)), text, [], i)),
   panel: (e) => [part('wf-caption', e.label)],
   visualElement: () => [], // a container with no drawing of its own
   listItem: (e) => [part('wf-thumb'), part('wf-text', e.label), part('wf-chevron')],
@@ -45,13 +53,16 @@ export function cssOf(style = {}) {
 }
 
 // One element's box: its parts in a layer behind, then `children` (already described) in flow order.
-function box(element, { showLinkMark = false, editing = false } = {}, style, children = []) {
+function box(element, options = {}, style, children = []) {
+  const { showLinkMark = false, editing = false } = options;
   const isGroup = element.type === 'visualElement';
-  const parts = isGroup ? [] : (RENDERERS[element.type] ?? RENDERERS.panel)(element);
+  const st = options.state?.[element.id];
+  const parts = isGroup ? [] : (RENDERERS[element.type] ?? RENDERERS.panel)(element, st);
   if (showLinkMark && element.actionId !== undefined) parts.push(part('wf-link-mark', '↗'));
   const cls = ['wf', `wf-${element.type}`];
   if (isGroup && editing) cls.push('wf-edit');
   if (element.actionId !== undefined) cls.push('wf-linked');
+  if (st?.open) cls.push('wf-open');
   return {
     tag: 'div',
     cls: cls.join(' '),
@@ -67,7 +78,8 @@ export function describeElement(element, options) {
 }
 
 // The shape of a screen tree: nested boxes carrying each element's flex style, for the browser to lay out.
-// options: showLinkMark (a mark on linked elements), editing (visual element outlines show).
+// options: showLinkMark (a mark on linked elements), editing (visual element outlines show),
+// state (Play's input state by element id, see RENDERERS).
 export function describeScreen(root, options = {}) {
   // Offsets apply to an absolute element only.
   const styleOf = (node) => {

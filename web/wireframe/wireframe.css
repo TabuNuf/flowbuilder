@@ -80,3 +80,13 @@
 .wf-visualElement { background: transparent; border-color: transparent; }
 .wf-backdrop { background: var(--dim); border: 0; border-radius: 0; }
 .wf-link-mark { position: absolute; top: 2px; right: 4px; color: var(--text-muted); font-size: 13px; }
+
+/* Play's input states (Design.md, Play): a toggle off, a checked box, an open dropdown, typed text. */
+.wf-pill.wf-off .wf-knob { right: auto; left: 1px; }
+.wf-pill.wf-off { background: var(--wire-fill); }
+.wf-box { display: flex; align-items: center; justify-content: center; font-size: 14px; line-height: 1; }
+.wf-dropdown.wf-open { overflow: visible; z-index: 5; }
+.wf-menu { position: absolute; top: calc(100% + 2px); left: 0; right: 0; display: flex; flex-direction: column; gap: 0; background: var(--wire-fill); border: 2px solid var(--wire-stroke); border-radius: 5px; }
+.wf-menu .wf-row { padding: 6px 8px; }
+.wf-menu .wf-row.wf-on { background: var(--wire-soft); }
+.wf-typed { color: var(--text); }

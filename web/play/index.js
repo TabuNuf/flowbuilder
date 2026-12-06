@@ -61,14 +61,31 @@ export function createPlayMode({ selection, conditionsPanel }) {
         canvas.style.width = `${snap.screen.size.w}px`;
         canvas.style.height = `${snap.screen.size.h}px`;
         canvas.style.transform = `scale(${k})`;
-        canvas.replaceChildren(renderScreen(document, snap.screen.root)); // read only: a linked box carries class wf-linked
+        canvas.replaceChildren(renderScreen(document, snap.screen.root, { state: snap.inputs })); // read only: a linked box carries class wf-linked
       }
 
       const on = (target, type, fn) => { target.addEventListener(type, fn); return () => target.removeEventListener(type, fn); };
       const offs = [
         on(canvas, 'click', (e) => {
           const hit = e.target.closest?.('[data-id]');
-          if (hit && canvas.contains(hit)) { session.click(hit.dataset.id); draw(); }
+          if (!hit || !canvas.contains(hit)) return;
+          const item = e.target.closest?.('[data-index]');
+          session.click(hit.dataset.id, { index: item && hit.contains(item) ? Number(item.dataset.index) : undefined });
+          draw();
+        }),
+        on(canvas, 'pointerdown', (e) => { // a slider's knob follows the pointer from the press until release
+          const slider = e.target.closest?.('.wf-slider');
+          if (!slider || !canvas.contains(slider)) return;
+          const set = (ev) => { const r = slider.getBoundingClientRect(); session.inputs.drag(slider.dataset.id, (ev.clientX - r.left) / r.width); draw(); };
+          const stop = () => { window.removeEventListener('pointermove', set); window.removeEventListener('pointerup', stop); };
+          window.addEventListener('pointermove', set);
+          window.addEventListener('pointerup', stop);
+          set(e);
+        }),
+        on(window, 'keydown', (e) => { // typing in the focused text field
+          if (e.metaKey || e.ctrlKey || e.altKey || !session.inputs.type(e.key)) return;
+          e.preventDefault();
+          draw();
         }),
         on(back, 'click', () => { session.back(); draw(); }),
         on(window, 'resize', draw),

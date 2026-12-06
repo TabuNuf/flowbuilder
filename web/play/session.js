@@ -1,13 +1,16 @@
 // One Play session with no DOM: the current screen, the stack Back walks, and the note a dead end leaves.
 // The current screen is also the page's selected screen, so Flow highlights it and Screens opens it.
-// Play never changes the layout or the flow; a click only changes condition values, through the Editor so they are saved.
+// Play never changes the layout or the flow; a click only changes condition values, through the Editor so they are saved,
+// and the inputs' state (inputs.js), which is kept here only.
 import { next, startScreenId } from '/domain/flow/index.js';
 import { findElement } from '/domain/screens/index.js';
+import { InputState } from './inputs.js';
 
 export class PlaySession {
   #editor;
   #selection;
   #stack = [];
+  inputs = new InputState(); // the inputs' look while Play is open; never saved
   screenId = null;
   note = '';
 
@@ -30,16 +33,19 @@ export class PlaySession {
     const state = this.#editor.state();
     const node = state.flow.nodes.find((n) => n.id === this.screenId);
     const layout = state.screens[this.screenId];
-    if (!node || !layout) return { screen: null, canBack: this.canBack, note: this.note };
-    return { screen: { id: node.id, name: node.name, size: layout.size, root: layout.root }, canBack: this.canBack, note: this.note };
+    if (!node || !layout) return { screen: null, canBack: this.canBack, note: this.note, inputs: {} };
+    return { screen: { id: node.id, name: node.name, size: layout.size, root: layout.root }, canBack: this.canBack, note: this.note, inputs: this.inputs.map() };
   }
 
-  // A click on an element: nothing unless an action drives it. Returns 'moved', 'dead-end' or 'ignored'.
-  click(elementId) {
+  // A click on an element: an input changes its state first (`hit.index` is the item pressed), then an action, if one
+  // drives it, is followed. Returns 'moved', 'dead-end', 'changed' (an input only) or 'ignored'.
+  click(elementId, hit = {}) {
     const state = this.#editor.state();
     const layout = state.screens[this.screenId];
     const element = layout ? findElement(layout.root, elementId) : null;
-    if (!element || element.actionId === undefined) return 'ignored';
+    if (!element) return 'ignored';
+    const isInput = this.inputs.press(element, hit);
+    if (element.actionId === undefined) return isInput ? 'changed' : 'ignored';
     const result = next(state.flow, element.actionId, state.flow.conditions);
     if (result.deadEnd) {
       this.note = result.deadEnd;

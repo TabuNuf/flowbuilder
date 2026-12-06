@@ -151,3 +151,47 @@ test('the screen is scaled to fit the pane, never above 1', () => {
   assert.equal(fitScale({ w: 1000, h: 500 }, { w: 500, h: 500 }), 0.5);
   assert.equal(fitScale({ w: 100, h: 100 }, { w: 0, h: 0 }), 0.05);
 });
+
+test('each input type changes its play state; the state is never an Editor change and a linked toggle then follows its action', () => {
+  const { ed, n, session } = setup();
+  const before = JSON.stringify(ed.toJSON());
+  const entries = ed.entries().length;
+  const add = (type) => ed.addElement(n.menu, type, { label: type }).id;
+  const [toggle, check, radio, drop, tabs, field, slider] = ['toggle', 'checkbox', 'radioGroup', 'dropdown', 'tabs', 'textField', 'slider'].map(add);
+  const st = (id) => session.snapshot().inputs[id] ?? {};
+  const after = () => JSON.stringify(ed.toJSON());
+  const base = after();
+  session.start();
+  assert.equal(session.click(toggle), 'changed');
+  assert.equal(st(toggle).checked, false, 'a toggle rests on, so the first press turns it off');
+  session.click(toggle);
+  assert.equal(st(toggle).checked, true);
+  session.click(check);
+  assert.equal(st(check).checked, true);
+  session.click(radio, { index: 2 });
+  assert.equal(st(radio).index, 2);
+  session.click(drop);
+  assert.equal(st(drop).open, true);
+  session.click(drop, { index: 1 });
+  assert.deepEqual([st(drop).index, st(drop).open], [1, false]);
+  session.click(tabs, { index: 1 });
+  assert.equal(st(tabs).index, 1);
+  session.inputs.drag(slider, 0.254);
+  assert.equal(st(slider).value, 25);
+  session.inputs.drag(slider, 3);
+  assert.equal(st(slider).value, 100);
+  session.click(field);
+  for (const key of 'hi!') session.inputs.type(key);
+  session.inputs.type('Backspace');
+  assert.equal(st(field).text, 'hi');
+  assert.equal(after(), base, 'play state is not saved and no Editor command ran');
+  assert.equal(ed.entries().length, entries + 7, 'only the seven addElement steps');
+  assert.notEqual(before, base);
+
+  // A toggle linked to an action changes, then follows next().
+  const linked = ed.linkElement(n.menu, toggle, n.game);
+  assert.equal(linked.ok, true);
+  assert.equal(session.click(toggle), 'moved');
+  assert.equal(session.screenId, n.game);
+  assert.equal(st(toggle).checked, false);
+});
