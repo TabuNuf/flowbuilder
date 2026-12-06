@@ -21,7 +21,6 @@ function walk(dir) {
 // Files at the line, each with its allowed length and the split the next change makes first.
 // A file that grows past its entry fails; the split is named in Docs/Architecture.md, Known hubs.
 const HUBS = {
-  'src/domain/flow/index.js': 300, // split: link commands into a links module like areas.js
   'web/flow-editor/controller.js': 300, // split: pointer handling into a pointer module
   'src/domain/screens/index.js': 283, // split: element style and type commands into their own module
 };
