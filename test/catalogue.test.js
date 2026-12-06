@@ -125,3 +125,20 @@ test('with no screen, adding does nothing', () => {
   editor.reset();
   assert.equal(controller.addComponent('button'), null);
 });
+
+test('the palette has a thumbnail plan for every component and pattern, fitted inside 40 by 24', async () => {
+  const { thumbnailPlan, THUMB } = await import('../web/screen-editor/thumbnail.js');
+  const { patternList } = await import('../web/screen-editor/palette.js');
+  const pieces = [
+    ...paletteGroups().flatMap((g) => g.entries.map((e) => ['component', e.type])),
+    ...patternList().map((p) => ['pattern', p.id]),
+  ];
+  for (const [kind, id] of pieces) {
+    const plan = thumbnailPlan(kind, id);
+    assert.ok(plan && plan.elements.length > 0, `${kind} ${id}`);
+    assert.ok(plan.w * plan.scale <= THUMB.w + 1e-9 && plan.h * plan.scale <= THUMB.h + 1e-9, `${kind} ${id} fits`);
+    for (const e of plan.elements) assert.ok(describeElement(e).children !== undefined);
+  }
+  assert.equal(thumbnailPlan('pattern', 'popup').elements.length, 5);
+  assert.equal(thumbnailPlan('component', 'nope'), null);
+});

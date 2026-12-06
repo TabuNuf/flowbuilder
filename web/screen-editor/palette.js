@@ -1,6 +1,7 @@
 // The palette: every catalogue component in groups, to drag onto the canvas or click to add at its centre.
 // The lists and the drag payload are plain functions for tests; createPalette is the thin DOM over them.
 import { COMPONENTS, PATTERNS } from '/domain/screens/index.js';
+import { createThumbnail } from './thumbnail.js';
 
 export const DRAG_TYPE = 'application/x-flowbuilder-piece';
 
@@ -32,11 +33,13 @@ export function parsePayload(text) {
   return (kind === 'component' || kind === 'pattern') && id ? { kind, id } : null;
 }
 
-function entry(label, payload, onClick) {
+function entry(label, payload, onClick, kind, id) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'se-piece';
-  b.textContent = label;
+  const name = document.createElement('span');
+  name.textContent = label;
+  b.append(createThumbnail(kind, id), name);
   b.draggable = true;
   b.addEventListener('click', onClick);
   b.addEventListener('dragstart', (e) => {
@@ -54,14 +57,14 @@ export function createPalette(host, { onAddComponent, onAddPattern }) {
     const heading = document.createElement('h3');
     heading.className = 'se-heading';
     heading.textContent = group.name;
-    section.append(heading, ...group.entries.map((e) => entry(e.name, dragPayload('component', e.type), () => onAddComponent(e.type))));
+    section.append(heading, ...group.entries.map((e) => entry(e.name, dragPayload('component', e.type), () => onAddComponent(e.type), 'component', e.type)));
     box.append(section);
   }
   const patterns = document.createElement('section');
   const heading = document.createElement('h3');
   heading.className = 'se-heading';
   heading.textContent = 'Patterns';
-  patterns.append(heading, ...patternList().map((p) => entry(p.name, dragPayload('pattern', p.id), () => onAddPattern(p.id))));
+  patterns.append(heading, ...patternList().map((p) => entry(p.name, dragPayload('pattern', p.id), () => onAddPattern(p.id), 'pattern', p.id)));
   box.append(patterns);
   host.append(box);
 }
