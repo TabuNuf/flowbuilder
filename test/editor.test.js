@@ -33,6 +33,9 @@ const CASES = {
   resizeNode: (c) => [c.main, 300, 100],
   addLinkedNode: (c) => [c.game, 'action', 40, 40],
   setLinkStyle: (c) => [c.ed.state().flow.links[0].id, { line: 'dashed' }],
+  setLinkAnchor: (c) => [c.ed.state().flow.links[0].id, 'to', 3],
+  setNodeColors: (c) => [c.main, { fill: '#FFEEDD', line: '#112233' }],
+  setAreaColors: (c) => [c.ed.addArea({}).id, { fill: '#ffeedd' }],
   reconnectLink: (c) => { const a = c.ed.addNode('action').id; const b = c.ed.addNode('action').id; return [c.ed.addLink(c.cond, a, true).id, 'to', b]; },
   setLinkPoints: (c) => { const a = c.ed.addNode('action').id; return [c.ed.addLink(c.cond, a, true).id, [{ x: 10, y: 20 }]]; },
   flipLink: (c) => { const a = c.ed.addNode('action').id; return [c.ed.addLink(c.cond, a, true).id]; },
@@ -477,4 +480,20 @@ test('linkElement: a plain button gets one action and no second button; another 
   assert.equal(buttons()[0].actionId, undefined);
   assert.equal(ed.linkElement(a, plain, a).ok, false, 'not its own screen');
   assert.equal(ed.linkElement(a, ed.addElement(a, 'label').id, b).ok, false, 'a label is not clickable');
+});
+
+test('swapExits keeps the label, style, bends and anchors of each link', () => {
+  const { ed, main, game, cond } = build();
+  const t = ed.addLink(cond, game, true).id;
+  ed.addLink(cond, main, false);
+  ed.setLinkStyle(t, { label: 'Yes', line: 'dashed', color: '#ff0000' });
+  ed.setLinkPoints(t, [{ x: 1, y: 2 }]);
+  ed.setLinkAnchor(t, 'to', 6);
+  const n = ed.entries().length;
+  const res = ed.swapExits(t);
+  assert.equal(ed.entries().length, n + 1);
+  const { id, ...link } = ed.state().flow.links.find((l) => l.id === res.picked);
+  assert.deepEqual(link, { from: cond, to: game, exit: false, label: 'Yes', line: 'dashed', color: '#ff0000', points: [{ x: 1, y: 2 }], toAnchor: 6 });
+  ed.undo();
+  assert.equal(ed.state().flow.links.find((l) => l.id === t).exit, true);
 });

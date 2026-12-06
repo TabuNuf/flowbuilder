@@ -1,4 +1,6 @@
 // The link rules and the optional link style, as pure functions over node and link lists.
+import { cleanColour } from './colours.js';
+
 export const LINE_STYLES = ['solid', 'dashed', 'dotted'];
 export const WEIGHTS = ['normal', 'bold'];
 export const MIN_SCREEN = { w: 120, h: 48 };
@@ -55,6 +57,9 @@ export function checkLink(nodes, all, from, to, exit) {
   return { ok: true };
 }
 
+// The words a link shows: its label, else a condition exit's "true" or "false", else nothing.
+export const linkText = (link) => link.label ?? (typeof link.exit === 'boolean' ? String(link.exit) : '');
+
 // The link with its note flag in step with its ends: set on a note link, absent on any other.
 export function noteFlagged(nodes, link) {
   const { note, ...rest } = link;
@@ -66,15 +71,20 @@ export function noteFlagged(nodes, link) {
 // The link reversed, without its exit, or the refusal when the reversed link breaks a rule among `others`.
 export function flipped(nodes, others, link) {
   const checked = checkLink(nodes, others, link.to, link.from, undefined);
-  const { exit, ...rest } = link;
-  return checked.ok ? { ok: true, link: { ...rest, from: link.to, to: link.from } } : checked;
+  const { exit, fromAnchor, toAnchor, ...rest } = link;
+  if (!checked.ok) return checked;
+  const next = { ...rest, from: link.to, to: link.from };
+  if (toAnchor !== undefined) next.fromAnchor = toAnchor; // each anchor stays on its node
+  if (fromAnchor !== undefined) next.toAnchor = fromAnchor;
+  return { ok: true, link: next };
 }
 
 // The link with one end ("from" or "to") on another node, or the refusal. A condition exit stays with its condition;
-// moved to a condition, the start takes the first free exit, moved to anything else it has none.
+// moved to a condition, the start takes the first free exit, moved to anything else it has none. The moved end loses its anchor.
 export function reconnected(nodes, others, link, end, nodeId) {
   if (end !== 'from' && end !== 'to') return refuse('An end is from or to');
   const next = { ...link, [end]: nodeId };
+  delete next[`${end}Anchor`];
   let exit = link.exit;
   if (end === 'from' && nodeId !== link.from) {
     exit = nodes.find((n) => n.id === nodeId)?.type === 'condition' ? [true, false].find((e) => !others.some((l) => l.from === nodeId && l.exit === e)) : undefined;
@@ -94,19 +104,34 @@ export function applyLinkPoints(link, points) {
   return { ok: true };
 }
 
-// Applies a style patch {both, line, weight} to a link; a default value removes its field. Returns a refusal or {ok: true}.
-// A note link is always one way.
+// Sets which of a node's eight anchors (0 the top-left, then clockwise) the "from" or "to" end attaches to; null frees it.
+export function applyLinkAnchor(link, end, anchor) {
+  if (end !== 'from' && end !== 'to') return refuse('An end is from or to');
+  if (anchor !== null && !(Number.isInteger(anchor) && anchor >= 0 && anchor <= 7)) return refuse('An anchor is 0 to 7');
+  if (anchor === null) delete link[`${end}Anchor`];
+  else link[`${end}Anchor`] = anchor;
+  return { ok: true };
+}
+
+// Applies a style patch {both, line, weight, label, animate, color} to a link; a default value (or null, an empty label) removes
+// its field. Returns a refusal, changing nothing, or {ok: true}. A note link is always one way.
 export function applyLinkStyle(link, style) {
   if (!style || typeof style !== 'object') return refuse('A link style needs values');
   if ('both' in style && typeof style.both !== 'boolean') return refuse('Both ways is true or false');
   if (link.note && style.both === true) return refuse('A note link is one way');
   if ('line' in style && !LINE_STYLES.includes(style.line)) return refuse('A line is solid, dashed or dotted');
   if ('weight' in style && !WEIGHTS.includes(style.weight)) return refuse('A weight is normal or bold');
-  const defaults = { both: false, line: 'solid', weight: 'normal' };
+  if ('label' in style && style.label !== null && typeof style.label !== 'string') return refuse('A label is text');
+  if ('animate' in style && typeof style.animate !== 'boolean') return refuse('Animate is true or false');
+  if ('color' in style && cleanColour(style.color) === undefined) return refuse('A colour is #rrggbb or none');
+  const values = { ...style };
+  if ('label' in values) values.label = String(values.label ?? '').trim() || null;
+  if ('color' in values) values.color = cleanColour(values.color);
+  const defaults = { both: false, line: 'solid', weight: 'normal', label: null, animate: true, color: null };
   for (const key of Object.keys(defaults)) {
-    if (!(key in style)) continue;
-    if (style[key] === defaults[key]) delete link[key];
-    else link[key] = style[key];
+    if (!(key in values)) continue;
+    if (values[key] === defaults[key]) delete link[key];
+    else link[key] = values[key];
   }
   return { ok: true };
 }

@@ -1,5 +1,5 @@
 // The flow's links: one list, each change checked by the link rules against the nodes the graph passes in.
-import { applyLinkStyle, applyLinkPoints, checkLink, flipped, reconnected, isNoteLink } from './linkrules.js';
+import { applyLinkStyle, applyLinkPoints, applyLinkAnchor, checkLink, flipped, reconnected, isNoteLink } from './linkrules.js';
 
 const refuse = (reason) => ({ ok: false, reason });
 const copy = (value) => JSON.parse(JSON.stringify(value));
@@ -29,6 +29,7 @@ export class LinkList {
 
   setStyle(id, style) { const l = this.#find(id); return l ? applyLinkStyle(l, style) : refuse('No such link'); }
   setPoints(id, points) { const l = this.#find(id); return l ? applyLinkPoints(l, points) : refuse('No such link'); }
+  setAnchor(id, end, anchor) { const l = this.#find(id); return l ? applyLinkAnchor(l, end, anchor) : refuse('No such link'); }
   flip(id, nodes) { return this.#replace(id, (link, others) => flipped(nodes, others, link)); }
   reconnect(id, nodes, end, nodeId) { return this.#replace(id, (link, others) => reconnected(nodes, others, link, end, nodeId)); }
 

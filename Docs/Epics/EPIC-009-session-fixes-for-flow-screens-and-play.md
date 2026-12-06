@@ -76,7 +76,7 @@ Source: recording `~/Documents/ScreenCaptures/Bandicam_20261206_190847.mp4` with
 - [x] T-009.9 Start marker sits left of the start screen, fully visible (done when: a render test puts "Start" left of the triangle on the node's middle line, outside the node; npm test passes)
 - [x] T-009.10 Split FlowGraph before it grows (done when: src/domain/flow/index.js is under 230 lines with no behaviour change; npm test passes)
 - [x] T-009.11 Split the flow CanvasController before it grows (done when: web/flow-editor/controller.js is under 230 lines with no behaviour change; npm test passes)
-- [ ] T-009.12 Note nodes and note links in the flow domain (done when: domain tests show a note added, its multi-line text kept, a note link to any node type accepted, Play and the link rules ignoring note links, and the JSON round trip; npm test passes)
+- [x] T-009.12 Note nodes and note links in the flow domain (done when: domain tests show a note added, its multi-line text kept, a note link to any node type accepted, Play and the link rules ignoring note links, and the JSON round trip; npm test passes)
 - [ ] T-009.13 Link label, anchors, animate and colours in the model (done when: domain tests show each new field set, cleared, refused when bad, and round-tripped through JSON, with an old file loading unchanged; npm test passes)
 - [ ] T-009.14 Duplicate nodes, areas and their links as one command (done when: editor tests show a duplicated screen with its layout and action, an action copied alone getting a new button on the same screen, and one undo step restoring the flow; npm test passes)
 - [ ] T-009.15 Screen nodes drawn as screens (done when: a render test shows a screen node with outline, header bar and footer bar and its label inside the middle band; npm test passes)
@@ -104,6 +104,7 @@ Source: recording `~/Documents/ScreenCaptures/Bandicam_20261206_190847.mp4` with
 
 Decisions and deviations, newest first.
 
+- 2026-12-06: T-009.13: swapExits now keeps every field of the remade links (style, colour, bends, anchors as well as the label; style and bends were lost before). A flip swaps the two anchors so each stays on its node. commands.js passed 300 lines, so the screen commands moved to screen-commands.js and the shared labels and `each` to labels.js. The colour field on a link is `color`, on nodes and areas `fill` and `line`; the read "true"/"false" is the domain's `linkText`, which batch D's drawing can use.
 - 2026-12-06: T-009.12: a note link ignores the exit passed in, rather than refusing it, so a drag from a condition onto a note works with the exit nextExit gives. allowedTargets never lists note (it follows no rule; the drop popup has no note entry until batch D adds one). Setting both ways on a note link is refused.
 - 2026-12-06: T-009.11: a pointer move after the press that opens a rename used to throw (that drag has no start point); NodeGestures now ignores it. Swap exits moved into NodeEdits with the drags' split.
 - 2026-12-06: batch B: T-009.7 and .9 committed before .6 and .8 (shared render.js). wrapLabel returns {lines, size}. Play takes isModified from the root so typing ignores shortcuts. A linked slider's drag does not follow its action.

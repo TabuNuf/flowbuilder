@@ -3,12 +3,13 @@
 export { checkFlowFileName } from './filename.js';
 export { next, startScreenId } from './navigate.js';
 export { conditionEntries } from './conditions.js';
-export { LINE_STYLES, WEIGHTS, MIN_SCREEN, MIN_ACTION, MIN_CONDITION, MIN_NOTE } from './linkrules.js';
+export { LINE_STYLES, WEIGHTS, MIN_SCREEN, MIN_ACTION, MIN_CONDITION, MIN_NOTE, linkText } from './linkrules.js';
 export { MIN_AREA } from './areas.js';
 import { ConditionValues } from './conditions.js';
 import { actionScreenOf, checkLink } from './linkrules.js';
 import { Areas } from './areas.js';
 import { LinkList } from './links.js';
+import { applyColours } from './colours.js';
 import { TYPES, makeNode, applyName, applyMove, applyResize, applyCondition, applySets, checkNodes } from './nodes.js';
 
 const refuse = (reason) => ({ ok: false, reason });
@@ -67,6 +68,9 @@ export class FlowGraph {
   // `x` and `y` (the new centre) are optional, so a resize that keeps a corner in place is one change.
   resizeNode(id, w, h, x, y) { return this.#onNode(id, (node) => applyResize(node, w, h, x, y)); }
 
+  // A node's fill and line colours (#rrggbb, null clears); see applyColours.
+  setNodeColors(id, colours) { return this.#onNode(id, (node) => applyColours(node, colours)); }
+
   // Which condition a condition node tests.
   setNodeCondition(id, name) { return this.#withConditions(applyCondition(this.#find(id), name)); }
 
@@ -93,7 +97,10 @@ export class FlowGraph {
     return checked.ok ? this.#links.add(`l${++this.#seq}`, this.#nodes, from, to, exit) : checked;
   }
 
-  // Direction, line and weight of a link; see applyLinkStyle.
+  // The anchor (0 to 7, or null for free) a link's "from" or "to" end attaches to.
+  setLinkAnchor(id, end, anchor) { return this.#links.setAnchor(id, end, anchor); }
+
+  // Direction, line, weight, label, animate and colour of a link; see applyLinkStyle.
   setLinkStyle(id, style) { return this.#links.setStyle(id, style); }
 
   // The bend points of a link, [{x, y}] in world units; see applyLinkPoints.
@@ -118,6 +125,7 @@ export class FlowGraph {
   renameArea(id, name) { return this.#areas.rename(id, name); }
   resizeArea(id, w, h) { return this.#areas.resize(id, w, h); }
   removeArea(id) { return this.#areas.remove(id); }
+  setAreaColors(id, colours) { return this.#areas.setColours(id, colours); }
 
   // Moves an area and every node whose centre is inside it before the move.
   moveArea(id, dx, dy) { return this.#areas.move(id, dx, dy, this.#nodes); }

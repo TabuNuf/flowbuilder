@@ -1,4 +1,6 @@
 // Areas: named rectangles drawn behind the nodes to group them. Positions are the top-left corner.
+import { applyColours } from './colours.js';
+
 export const MIN_AREA = { w: 160, h: 100 };
 
 const refuse = (reason) => ({ ok: false, reason });
@@ -42,6 +44,9 @@ export class Areas {
     area.h = h;
     return { ok: true };
   }
+
+  // Fill and line colours; see applyColours.
+  setColours(id, colours) { const area = this.#find(id); return area ? applyColours(area, colours) : refuse('No such area'); }
 
   remove(id) {
     const at = this.#list.findIndex((a) => a.id === id);

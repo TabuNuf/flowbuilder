@@ -388,3 +388,55 @@ test('notes are never offered as a new target, and a screen set ignores them', a
   screens.sync(g);
   assert.deepEqual(screens.ids(), [screen]);
 });
+
+test('link label, animate and colour are set, cleared, refused when bad and round-tripped', async () => {
+  const { FlowGraph, linkText } = await import('../src/domain/flow/index.js');
+  const g = new FlowGraph();
+  const s = g.addNode('screen').id, a = g.addNode('action').id, c = g.addNode('condition').id;
+  const id = g.addLink(s, a).id;
+  assert.equal(g.setLinkStyle(id, { label: '  Opens it ', animate: false, color: '#AABBCC' }).ok, true);
+  assert.deepEqual(g.link(id), { id, from: s, to: a, label: 'Opens it', animate: false, color: '#aabbcc' });
+  assert.equal(linkText(g.link(id)), 'Opens it');
+  const back = FlowGraph.fromJSON(JSON.parse(JSON.stringify(g.toJSON())));
+  assert.deepEqual(back.link(id), g.link(id));
+  for (const bad of [{ label: 5 }, { animate: 'yes' }, { color: 'red' }, { color: '#abc' }, { color: '#gg0000' }]) {
+    assert.equal(g.setLinkStyle(id, { line: 'dotted', ...bad }).ok, false, JSON.stringify(bad));
+  }
+  assert.equal(g.link(id).line, undefined, 'a refused patch changes nothing');
+  assert.equal(g.setLinkStyle(id, { label: '  ', animate: true, color: null }).ok, true);
+  assert.deepEqual(g.link(id), { id, from: s, to: a });
+  assert.equal(g.setLinkStyle(id, { label: 'x' }).ok, true);
+  assert.equal(g.setLinkStyle(id, { label: null }).ok, true);
+  assert.equal(g.link(id).label, undefined);
+  // A condition exit reads true or false until it has its own label.
+  const t = g.addLink(c, a, true).id;
+  assert.equal(linkText(g.link(t)), 'true');
+  g.setLinkStyle(t, { label: 'Dev on' });
+  assert.equal(linkText(g.link(t)), 'Dev on');
+  assert.equal(linkText(g.link(id)), '');
+});
+
+test('link anchors are 0 to 7 at either end; reconnecting an end clears its anchor, flipping swaps them', async () => {
+  const { FlowGraph } = await import('../src/domain/flow/index.js');
+  const g = new FlowGraph();
+  const c = g.addNode('condition').id, a = g.addNode('action').id, b = g.addNode('action').id;
+  const id = g.addLink(c, a, true).id;
+  assert.equal(g.setLinkAnchor(id, 'from', 0).ok, true);
+  assert.equal(g.setLinkAnchor(id, 'to', 7).ok, true);
+  assert.deepEqual([g.link(id).fromAnchor, g.link(id).toAnchor], [0, 7]);
+  for (const [end, anchor] of [['to', 8], ['to', -1], ['to', 1.5], ['to', '2'], ['middle', 1]]) {
+    assert.equal(g.setLinkAnchor(id, end, anchor).ok, false, `${end} ${anchor}`);
+  }
+  assert.equal(g.setLinkAnchor('nope', 'to', 1).ok, false);
+  const back = FlowGraph.fromJSON(JSON.parse(JSON.stringify(g.toJSON())));
+  assert.deepEqual(back.link(id), g.link(id));
+  assert.equal(g.reconnectLink(id, 'to', b).ok, true);
+  assert.deepEqual([g.link(id).fromAnchor, g.link(id).toAnchor], [0, undefined]);
+  assert.equal(g.setLinkAnchor(id, 'from', null).ok, true);
+  assert.equal('fromAnchor' in g.link(id), false);
+  const s = g.addNode('screen').id, x = g.addNode('action').id;
+  const flip = g.addLink(x, s).id;
+  g.setLinkAnchor(flip, 'from', 2);
+  assert.equal(g.flipLink(flip).ok, true);
+  assert.deepEqual([g.link(flip).from, g.link(flip).fromAnchor, g.link(flip).toAnchor], [s, undefined, 2], 'the anchor stays on its node');
+});

@@ -1,26 +1,14 @@
 // The named changes the page can make. Each has a label for the history panel and an action on {flow, screens}.
 // The label is built before the action runs, while the names it quotes still exist.
-import { linkElement } from './link-element.js';
-import { COMPONENTS, PATTERNS, findElement } from '../screens/index.js';
+import { SCREEN_COMMANDS } from './screen-commands.js';
+import { nodeName, areaName, quote, each } from './labels.js';
 
-const nodeName = ({ flow }, id) => flow.node(id)?.name ?? id;
-const elementLabel = ({ screens }, screenId, id) => { const s = screens.get(screenId); return (s && findElement(s.root, id)?.label) || id; };
-const areaName = ({ flow }, id) => flow.areas().find((a) => a.id === id)?.name ?? id;
-const quote = (text) => `"${text}"`;
-
-// Several elements in one entry: the first refusal stops the command, and the Editor rolls the rest back.
-function each(items, fn) {
-  for (const item of items) {
-    const res = fn(item);
-    if (!res.ok) return res;
-  }
-  return { ok: true };
-}
-
-// Deletes an element with its children and the action of every generated element among them, so the flow loses them too.
-function removeWithActions({ flow, screens }, screenId, id) {
-  const res = screens.removeElement(screenId, id);
-  return res.ok ? each(res.actionIds, (actionId) => flow.removeNode(actionId)) : res;
+// Gives a remade link everything the old one had but its id and exit: style, label, colour, bends and anchors.
+function carryLink(flow, old, id) {
+  const style = Object.fromEntries(['both', 'line', 'weight', 'label', 'animate', 'color'].filter((k) => k in old).map((k) => [k, old[k]]));
+  const steps = [() => flow.setLinkStyle(id, style), () => flow.setLinkPoints(id, old.points ?? [])];
+  for (const end of ['from', 'to']) steps.push(() => flow.setLinkAnchor(id, end, old[`${end}Anchor`] ?? null));
+  return each(steps, (step) => step());
 }
 
 export const COMMANDS = {
@@ -67,6 +55,20 @@ export const COMMANDS = {
   setLinkStyle: {
     label: () => 'Change link style',
     act: ({ flow }, id, style) => flow.setLinkStyle(id, style),
+  },
+  // `anchor` is 0 to 7 (0 the top-left, then clockwise), or null for a free end.
+  setLinkAnchor: {
+    label: (m, id) => { const link = m.flow.link(id); return link ? `Anchor link ${quote(nodeName(m, link.from))} to ${quote(nodeName(m, link.to))}` : 'Anchor link'; },
+    act: ({ flow }, id, end, anchor) => flow.setLinkAnchor(id, end, anchor),
+  },
+  // `colours` is {fill, line}: #rrggbb, or null for none.
+  setNodeColors: {
+    label: (m, id) => `Colour ${quote(nodeName(m, id))}`,
+    act: ({ flow }, id, colours) => flow.setNodeColors(id, colours),
+  },
+  setAreaColors: {
+    label: (m, id) => `Colour area ${quote(areaName(m, id))}`,
+    act: ({ flow }, id, colours) => flow.setAreaColors(id, colours),
   },
   reconnectLink: {
     label: (m, id) => { const link = m.flow.link(id); return link ? `Reconnect link ${quote(nodeName(m, link.from))} to ${quote(nodeName(m, link.to))}` : 'Reconnect link'; },
@@ -135,7 +137,8 @@ export const COMMANDS = {
       return res.ok ? flow.setNodeCondition(id, name) : res;
     },
   },
-  // Swaps true and false on a condition's exits (the links are made again); the result's `picked` is the new id of the link `linkId` was.
+  // Swaps true and false on a condition's exits (the links are made again, keeping label, style and bends); the result's
+  // `picked` is the new id of the link `linkId` was.
   swapExits: {
     label: (m, linkId) => `Swap true and false of ${quote(nodeName(m, m.flow.link(linkId)?.from))}`,
     act: ({ flow }, linkId) => {
@@ -148,6 +151,8 @@ export const COMMANDS = {
       for (const l of exits) {
         const made = flow.addLink(l.from, l.to, !l.exit);
         if (!made.ok) return made;
+        const carried = carryLink(flow, l, made.id);
+        if (!carried.ok) return carried;
         if (l.id === linkId) picked = made.id;
       }
       return { ok: true, picked };
@@ -178,101 +183,5 @@ export const COMMANDS = {
     label: (m, name) => `Remove condition ${quote(name)}`,
     act: ({ flow }, name) => flow.removeCondition(name),
   },
-  setCanvasSize: {
-    label: (m, screenId, w, h) => `Canvas of ${quote(nodeName(m, screenId))} to ${w} x ${h}`,
-    act: ({ screens }, screenId, w, h) => screens.setSize(screenId, w, h),
-  },
-  addElement: {
-    label: (m, screenId, type) => `Add ${type} to ${quote(nodeName(m, screenId))}`,
-    act: ({ screens }, screenId, type, props) => screens.addElement(screenId, type, props),
-  },
-  // `at` is {parentId, index}; the pattern goes in as one subtree.
-  insertPattern: {
-    label: (m, screenId, patternId) => `Add pattern ${PATTERNS[patternId]?.name ?? patternId}`,
-    act: ({ screens }, screenId, patternId, at) => screens.insertPattern(screenId, patternId, at),
-  },
-  // `at` is {parentId, index}; the subtrees are plain copies, pasted as new elements.
-  pasteElements: {
-    label: (m, screenId, subtrees) => (subtrees?.length === 1 ? `Paste ${quote(subtrees[0].label || subtrees[0].type)}` : 'Paste group'),
-    act: ({ screens }, screenId, subtrees, at) => screens.pasteElements(screenId, subtrees, at),
-  },
-  duplicateElements: {
-    label: (m, screenId, ids) => (ids.length === 1 ? `Duplicate ${quote(elementLabel(m, screenId, ids[0]))}` : 'Duplicate group'),
-    act: ({ screens }, screenId, ids) => screens.duplicateElements(screenId, ids),
-  },
-  placeElement: {
-    label: (m, screenId, id) => `Move ${quote(elementLabel(m, screenId, id))}`,
-    act: ({ screens }, screenId, id, parentId, index) => screens.placeElement(screenId, id, parentId, index),
-  },
-  setElementStyle: {
-    label: (m, screenId, id) => `Change layout of ${quote(elementLabel(m, screenId, id))}`,
-    act: ({ screens }, screenId, id, style) => screens.setElementStyle(screenId, id, style),
-  },
-  // One style change on several selected elements, as one entry.
-  setElementsStyle: {
-    label: (m, screenId, ids) => (ids.length === 1 ? `Change layout of ${quote(elementLabel(m, screenId, ids[0]))}` : 'Change layout of group'),
-    act: ({ screens }, screenId, ids, style) => each(ids, (id) => screens.setElementStyle(screenId, id, style)),
-  },
-  // The arrow keys on several elements, as one entry: a step is {id, x, y} (an absolute element's offsets) or
-  // {id, parentId, index} (a relative one's new place), applied in order.
-  arrowElements: {
-    label: () => 'Nudge group',
-    act: ({ screens }, screenId, steps) => each(steps, (s) => (s.parentId !== undefined
-      ? screens.placeElement(screenId, s.id, s.parentId, s.index)
-      : screens.setElementStyle(screenId, s.id, { left: s.x, top: s.y }))),
-  },
-  resizeElement: {
-    label: (m, screenId, id) => `Resize ${quote(elementLabel(m, screenId, id))}`,
-    act: ({ screens }, screenId, id, w, h) => screens.resizeElement(screenId, id, w, h),
-  },
-  // Moves and nudges set the left and top offsets through setElementStyle; one element is named, several are "group".
-  moveElements: {
-    label: (m, screenId, moves) => (moves.length === 1 ? `Move ${quote(elementLabel(m, screenId, moves[0].id))}` : 'Move group'),
-    act: ({ screens }, screenId, moves) => each(moves, (m) => screens.setElementStyle(screenId, m.id, { left: m.x, top: m.y })),
-  },
-  nudgeElements: {
-    label: (m, screenId, moves) => (moves.length === 1 ? `Nudge ${quote(elementLabel(m, screenId, moves[0].id))}` : 'Nudge group'),
-    act: ({ screens }, screenId, moves) => each(moves, (m) => screens.setElementStyle(screenId, m.id, { left: m.x, top: m.y })),
-  },
-  // Offsets and size together, as a corner handle changes them.
-  setElementRect: {
-    label: (m, screenId, id) => `Resize ${quote(elementLabel(m, screenId, id))}`,
-    act: ({ screens }, screenId, id, rect) => {
-      const moved = screens.setElementStyle(screenId, id, { left: rect.x, top: rect.y });
-      return moved.ok ? screens.resizeElement(screenId, id, rect.w, rect.h) : moved;
-    },
-  },
-  setTypeDefault: {
-    label: (m, type) => `Use as default for ${COMPONENTS[type]?.name ?? type}`,
-    act: ({ screens }, type, style) => screens.setTypeDefault(type, style),
-  },
-  clearTypeDefault: {
-    label: (m, type) => `Reset default for ${COMPONENTS[type]?.name ?? type}`,
-    act: ({ screens }, type) => screens.clearTypeDefault(type),
-  },
-  // `targetId` is a screen or null; a generated element moves or deletes its action, a plain one gets an action.
-  linkElement: {
-    label: (m, screenId, id, targetId) => (targetId ? `Link ${quote(elementLabel(m, screenId, id))} to ${quote(nodeName(m, targetId))}` : `Unlink ${quote(elementLabel(m, screenId, id))}`),
-    act: ({ flow, screens }, screenId, id, targetId) => linkElement(flow, screens, screenId, id, targetId),
-  },
-  removeElements: {
-    label: (m, screenId, ids) => (ids.length === 1 ? `Delete ${quote(elementLabel(m, screenId, ids[0]))}` : 'Delete group'),
-    act: (m, screenId, ids) => each(ids, (id) => removeWithActions(m, screenId, id)),
-  },
-  setElementLabel: {
-    label: (m, screenId, id, label) => `Relabel ${quote(elementLabel(m, screenId, id))} to ${quote(label)}`,
-    act: ({ screens }, screenId, id, label) => screens.setElementLabel(screenId, id, label),
-  },
-  setElementItems: {
-    label: (m, screenId, id) => `Change items of ${quote(elementLabel(m, screenId, id))}`,
-    act: ({ screens }, screenId, id, items) => screens.setElementItems(screenId, id, items),
-  },
-  setElementType: {
-    label: (m, screenId, id, type) => `Change ${quote(elementLabel(m, screenId, id))} to ${type}`,
-    act: ({ screens }, screenId, id, type) => screens.setElementType(screenId, id, type),
-  },
-  removeElement: {
-    label: (m, screenId, id) => `Delete ${quote(elementLabel(m, screenId, id))}`,
-    act: (m, screenId, id) => removeWithActions(m, screenId, id),
-  },
+  ...SCREEN_COMMANDS,
 };

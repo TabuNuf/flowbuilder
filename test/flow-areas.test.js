@@ -83,3 +83,37 @@ test('Editor: moveArea is one history entry that undoes the area and the nodes t
   assert.equal(ed.entries().length, count + 1);
   assert.equal(n.startsWith('s'), true);
 });
+
+test('node and area colours are set, cleared, refused when bad, and an old file loads unchanged', () => {
+  const g = new FlowGraph();
+  const s = g.addNode('screen').id;
+  const a = g.addArea({}).id;
+  const old = JSON.parse(JSON.stringify(g.toJSON()));
+  assert.deepEqual(FlowGraph.fromJSON(old).toJSON(), old);
+  assert.equal(g.setNodeColors(s, { fill: '#FFEEDD', line: '#000000' }).ok, true);
+  assert.equal(g.setAreaColors(a, { line: '#123ABC' }).ok, true);
+  assert.deepEqual([g.node(s).fill, g.node(s).line], ['#ffeedd', '#000000']);
+  assert.deepEqual([g.areas()[0].fill, g.areas()[0].line], [undefined, '#123abc']);
+  const back = FlowGraph.fromJSON(JSON.parse(JSON.stringify(g.toJSON())));
+  assert.deepEqual(back.toJSON(), g.toJSON());
+  for (const bad of [{ fill: 'blue' }, { line: '#12345' }, { fill: '#ffffff', line: 3 }]) {
+    assert.equal(g.setNodeColors(s, bad).ok, false, JSON.stringify(bad));
+    assert.equal(g.setAreaColors(a, bad).ok, false, JSON.stringify(bad));
+  }
+  assert.equal(g.node(s).fill, '#ffeedd', 'a refusal changes nothing');
+  assert.equal(g.setNodeColors('nope', { fill: '#ffffff' }).ok, false);
+  assert.equal(g.setAreaColors('nope', { fill: '#ffffff' }).ok, false);
+  assert.equal(g.setNodeColors(s, { fill: null }).ok, true);
+  assert.deepEqual([g.node(s).fill, g.node(s).line], [undefined, '#000000'], 'null clears one, a key left out stays');
+  assert.equal(g.setAreaColors(a, { fill: null, line: null }).ok, true);
+  assert.equal('line' in g.areas()[0], false);
+});
+
+test('colour commands are one undo step each', () => {
+  const ed = new Editor();
+  const s = ed.addNode('screen', { name: 'Home' }).id;
+  ed.setNodeColors(s, { fill: '#ff0000' });
+  assert.equal(ed.entries().at(-1), 'Colour "Home"');
+  ed.undo();
+  assert.equal(ed.state().flow.nodes[0].fill, undefined);
+});
