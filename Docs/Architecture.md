@@ -200,15 +200,25 @@ classDiagram
     FileController --> Editor : reads, loads, resets
     FileController ..> Server : HTTP /api/flows
     class CanvasController {
-        +pointerDown(p, time)
-        +pointerMove(p)
-        +pointerUp()
-        +wheel(p, deltaY)
+        +pointerDown(p, time, mods)
+        +pointerMove(p, mods)
+        +pointerUp(p)
+        +wheel(p, deltaY, opts)
+        +zoomStep(step)
+        +fit()
+        +selectAll()
+        +duplicateSelection()
+        +contextMenu(p) items
+        +toggleSwitch(name)
+        +switches hideActions, animate
         +startAdd(type)
         +startRename(id)
         +commitRename(id, text)
         +removeSelection()
         +toggleSet(actionId, name, checked)
+        +setLinkStyle(id, patch)
+        +flipLink(id)
+        +setColour(kind, id, key, value)
         +swapExits(linkId)
         +snapshot() object
     }
@@ -216,8 +226,14 @@ classDiagram
         +startAdd(type)
         +startDrop(fromId, at)
         +pickDrop(fromId, type, at, exit)
+        +startRename(id)
         +commitRename(id, text)
+        +startEditCondition(id)
+        +commitCondition(id, text)
         +toggleSet(actionId, name, checked)
+        +setLinkStyle(id, patch)
+        +startLabel(id)
+        +flipLink(id)
         +swapExits(linkId)
         +setColour(kind, id, key, value)
     }
@@ -247,7 +263,7 @@ classDiagram
     }
     class LinkGestures {
         +pressEarly(p, w, linkId, time) bool
-        +pressLine(p, w, link) bool
+        +pressLine(p, w, link, time) bool
         +move(p) bool
         +release() bool
         +preview(links) object
@@ -294,6 +310,8 @@ classDiagram
         +setBoxes(boxes)
         +overlay() handles, insertion
         +view ScreenView
+        +moveElement(id, parentId, index)
+        +setStyle(id, partial)
         +pointerMove(p, page)
         +pointerUp()
         +space(held)
