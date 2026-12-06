@@ -45,14 +45,8 @@ export class PlaySession {
     }
     const changed = Object.keys(result.conditions).filter((name) => (state.flow.conditions[name] === true) !== (result.conditions[name] === true));
     if (changed.length > 0) {
-      const action = state.flow.nodes.find((n) => n.id === element.actionId);
-      this.#editor.run(`Click "${action?.name ?? 'action'}"`, ({ flow }) => {
-        for (const name of changed) {
-          const res = flow.setCondition(name, result.conditions[name] === true);
-          if (!res.ok) return res;
-        }
-        return { ok: true };
-      });
+      const values = Object.fromEntries(changed.map((name) => [name, result.conditions[name] === true]));
+      this.#editor.clickAction(element.actionId, values);
     }
     this.#stack.push(this.screenId);
     this.note = '';

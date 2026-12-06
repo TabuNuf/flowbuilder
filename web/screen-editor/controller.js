@@ -134,7 +134,7 @@ export class ScreenController {
     if (!picked.length) return false;
     const step = nudgeStep(key, shift);
     if (step) {
-      this.#apply(moveMany(this.#editor, this.screenId, picked.map((e) => ({ id: e.id, x: e.x + step.dx, y: e.y + step.dy })), 'Nudge group'));
+      this.#apply(moveMany(this.#editor, this.screenId, picked.map((e) => ({ id: e.id, x: e.x + step.dx, y: e.y + step.dy })), { nudge: true }));
       return true;
     }
     if (key === 'Delete' || key === 'Backspace') { this.removeSelection(); return true; }
@@ -143,7 +143,7 @@ export class ScreenController {
 
   removeSelection() {
     if (!this.selected.length) return;
-    if (this.#apply(removeMany(this.#editor, this.screenId, this.selected, 'Delete group'))?.ok) this.selected = [];
+    if (this.#apply(removeMany(this.#editor, this.screenId, this.selected))?.ok) this.selected = [];
     this.#ui.changed();
   }
 
@@ -193,7 +193,7 @@ export class ScreenController {
     const pattern = PATTERNS[patternId];
     if (!size || !pattern) return null;
     const pos = clampTo(size, centredAt(at ?? { x: size.w / 2, y: size.h / 2 }, pattern.w, pattern.h), pattern.w, pattern.h);
-    const res = this.#apply(this.#editor.run(`Add pattern ${pattern.name}`, ({ screens }) => screens.insertPattern(this.screenId, patternId, pos.x, pos.y)));
+    const res = this.#apply(this.#editor.insertPattern(this.screenId, patternId, pos.x, pos.y));
     if (res?.ok) this.selected = res.ids;
     this.#ui.changed();
     return res?.ok ? res.ids : null;
@@ -203,15 +203,11 @@ export class ScreenController {
     const id = this.screenId;
     if (d.kind === 'move') {
       const moves = Object.entries(d.preview).filter(([eid, to]) => to.x !== d.origins[eid].x || to.y !== d.origins[eid].y).map(([eid, to]) => ({ id: eid, x: to.x, y: to.y }));
-      if (moves.length) this.#apply(moveMany(this.#editor, id, moves, 'Move group'));
+      if (moves.length) this.#apply(moveMany(this.#editor, id, moves));
       return;
     }
     const to = d.preview[d.id];
-    const label = this.screen.elements.find((e) => e.id === d.id)?.label ?? d.id;
-    this.#apply(this.#editor.run(`Resize "${label}"`, ({ screens }) => {
-      const moved = screens.moveElement(id, d.id, to.x, to.y);
-      return moved.ok ? screens.resizeElement(id, d.id, to.w, to.h) : moved;
-    }));
+    this.#apply(this.#editor.setElementRect(id, d.id, to));
   }
 
   #selectedElements() {

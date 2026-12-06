@@ -1,9 +1,19 @@
 // The named changes the page can make. Each has a label for the history panel and an action on {flow, screens}.
 // The label is built before the action runs, while the names it quotes still exist.
+import { PATTERNS } from '../screens/index.js';
 
 const nodeName = ({ flow }, id) => flow.node(id)?.name ?? id;
 const elementLabel = ({ screens }, screenId, id) => screens.get(screenId)?.elements.find((e) => e.id === id)?.label || id;
 const quote = (text) => `"${text}"`;
+
+// Several elements in one entry: the first refusal stops the command, and the Editor rolls the rest back.
+function each(items, fn) {
+  for (const item of items) {
+    const res = fn(item);
+    if (!res.ok) return res;
+  }
+  return { ok: true };
+}
 
 export const COMMANDS = {
   addNode: {
@@ -41,6 +51,37 @@ export const COMMANDS = {
       return res;
     },
   },
+  // A condition node that tests its own name keeps doing so when renamed: one entry for both.
+  renameConditionNode: {
+    label: (m, id, name) => `Rename ${quote(nodeName(m, id))} to ${quote(name)}`,
+    act: ({ flow }, id, name) => {
+      const res = flow.renameNode(id, name);
+      return res.ok ? flow.setNodeCondition(id, name) : res;
+    },
+  },
+  // Swaps true and false on a condition's exits (the links are made again); the result's `picked` is the new id of the link `linkId` was.
+  swapExits: {
+    label: (m, linkId) => `Swap true and false of ${quote(nodeName(m, m.flow.link(linkId)?.from))}`,
+    act: ({ flow }, linkId) => {
+      const link = flow.link(linkId);
+      const cond = link && flow.node(link.from);
+      if (cond?.type !== 'condition') return { ok: false, reason: 'Only a condition has true and false exits' };
+      const exits = flow.outgoing(cond.id);
+      let picked = null;
+      for (const l of exits) flow.removeLink(l.id);
+      for (const l of exits) {
+        const made = flow.addLink(l.from, l.to, !l.exit);
+        if (!made.ok) return made;
+        if (l.id === linkId) picked = made.id;
+      }
+      return { ok: true, picked };
+    },
+  },
+  // Play's click: the condition values an action's click changes, as one entry. `values` is {name: bool}.
+  clickAction: {
+    label: (m, actionId) => `Click ${quote(m.flow.node(actionId)?.name ?? 'action')}`,
+    act: ({ flow }, actionId, values) => each(Object.entries(values), ([name, value]) => flow.setCondition(name, value === true)),
+  },
   setStartScreen: {
     label: (m, id) => `Make ${quote(nodeName(m, id))} the start screen`,
     act: ({ flow }, id) => flow.setStartScreen(id),
@@ -70,7 +111,7 @@ export const COMMANDS = {
     act: ({ screens }, screenId, type, props) => screens.addElement(screenId, type, props),
   },
   insertPattern: {
-    label: (m, screenId, patternId) => `Insert ${patternId} into ${quote(nodeName(m, screenId))}`,
+    label: (m, screenId, patternId) => `Add pattern ${PATTERNS[patternId]?.name ?? patternId}`,
     act: ({ screens }, screenId, patternId, x, y) => screens.insertPattern(screenId, patternId, x, y),
   },
   moveElement: {
@@ -80,6 +121,26 @@ export const COMMANDS = {
   resizeElement: {
     label: (m, screenId, id) => `Resize ${quote(elementLabel(m, screenId, id))}`,
     act: ({ screens }, screenId, id, w, h) => screens.resizeElement(screenId, id, w, h),
+  },
+  moveElements: {
+    label: () => 'Move group',
+    act: ({ screens }, screenId, moves) => each(moves, (m) => screens.moveElement(screenId, m.id, m.x, m.y)),
+  },
+  nudgeElements: {
+    label: () => 'Nudge group',
+    act: ({ screens }, screenId, moves) => each(moves, (m) => screens.moveElement(screenId, m.id, m.x, m.y)),
+  },
+  // Position and size together, as a corner handle changes them.
+  setElementRect: {
+    label: (m, screenId, id) => `Resize ${quote(elementLabel(m, screenId, id))}`,
+    act: ({ screens }, screenId, id, rect) => {
+      const moved = screens.moveElement(screenId, id, rect.x, rect.y);
+      return moved.ok ? screens.resizeElement(screenId, id, rect.w, rect.h) : moved;
+    },
+  },
+  removeElements: {
+    label: () => 'Delete group',
+    act: ({ screens }, screenId, ids) => each(ids, (id) => screens.removeElement(screenId, id)),
   },
   setElementLabel: {
     label: (m, screenId, id, label) => `Relabel ${quote(elementLabel(m, screenId, id))} to ${quote(label)}`,

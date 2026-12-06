@@ -26,6 +26,9 @@ const CASES = {
   removeLink: (c) => [c.ed.state().flow.links[0].id],
   removeNode: (c) => [c.game],
   restoreFromBin: (c) => { c.ed.removeNode(c.game); return [c.ed.state().flow.bin[0].id]; },
+  renameConditionNode: (c) => [c.cond, 'Cheats'],
+  swapExits: (c) => { c.ed.addLink(c.cond, c.game, true); c.ed.addLink(c.cond, c.main, false); return [c.ed.state().flow.links.find((l) => l.from === c.cond).id]; },
+  clickAction: (c) => [c.play, { 'Developer mode': true }],
   setStartScreen: (c) => [c.game],
   setNodeCondition: (c) => [c.cond, 'Cheats'],
   setActionSets: (c) => [c.play, ['Seen intro']],
@@ -36,6 +39,10 @@ const CASES = {
   insertPattern: (c) => [c.main, 'popup', 10, 10],
   moveElement: (c) => [c.main, c.label, 9, 9],
   resizeElement: (c) => [c.main, c.label, 99, 33],
+  moveElements: (c) => [c.main, [{ id: c.label, x: 9, y: 9 }, { id: c.button, x: 99, y: 99 }]],
+  nudgeElements: (c) => [c.main, [{ id: c.label, x: 11, y: 11 }, { id: c.button, x: 101, y: 101 }]],
+  setElementRect: (c) => [c.main, c.label, { x: 12, y: 14, w: 99, h: 33 }],
+  removeElements: (c) => [c.main, [c.label, c.ed.addElement(c.main, 'panel').id]],
   setElementLabel: (c) => [c.main, c.label, 'Bye'],
   setElementItems: (c) => { c.ed.addElement(c.main, 'list'); return [c.main, c.ed.state().screens[c.main].elements.at(-1).id, ['x']]; },
   setElementType: (c) => [c.main, c.button, 'positive'],
@@ -149,13 +156,57 @@ test('a change that alters nothing is not recorded', () => {
   assert.equal(ed.entries().length, n);
 });
 
-test('run applies a custom change and records it under its label', () => {
-  const { ed, main } = build();
-  ed.run('Nudge everything', ({ flow }) => { flow.moveNode(main, 5, 5); return { ok: true }; });
-  assert.equal(ed.entries().at(-1), 'Nudge everything');
-  const bad = ed.run('Break', ({ flow }) => { flow.moveNode(main, 6, 6); return { ok: false, reason: 'no' }; });
-  assert.equal(bad.ok, false);
-  assert.equal(ed.state().flow.nodes.find((n) => n.id === main).x, 5, 'a refused run is rolled back');
+test('run is not on the Editor surface', () => {
+  assert.equal(typeof new Editor().run, 'undefined');
+});
+
+test('the compound commands record one entry under the history panel words', () => {
+  const { ed, main, label, button, cond, game, play } = build();
+  const last = () => ed.entries().at(-1);
+  ed.moveElements(main, [{ id: label, x: 9, y: 9 }, { id: button, x: 99, y: 99 }]);
+  assert.equal(last(), 'Move group');
+  ed.nudgeElements(main, [{ id: label, x: 10, y: 10 }, { id: button, x: 100, y: 100 }]);
+  assert.equal(last(), 'Nudge group');
+  ed.setElementRect(main, label, { x: 20, y: 20, w: 50, h: 40 });
+  assert.equal(last(), 'Resize "Hello"');
+  const el = ed.state().screens[main].elements.find((e) => e.id === label);
+  assert.deepEqual([el.x, el.y, el.w, el.h], [20, 20, 50, 40]);
+  const panel = ed.addElement(main, 'panel').id;
+  ed.removeElements(main, [label, panel]);
+  assert.equal(last(), 'Delete group');
+  assert.equal(ed.state().screens[main].elements.some((e) => e.id === label || e.id === panel), false);
+  ed.clickAction(play, { 'Developer mode': true });
+  assert.equal(last(), 'Click "Play now"');
+  assert.equal(ed.state().flow.conditions['Developer mode'], true);
+  ed.insertPattern(main, 'popup', 10, 10);
+  assert.match(last(), /^Add pattern /);
+  ed.addLink(cond, game, true);
+  ed.renameConditionNode(cond, 'Cheats');
+  assert.equal(last(), 'Rename "Dev?" to "Cheats"');
+  assert.equal(ed.state().flow.nodes.find((n) => n.id === cond).condition, 'Cheats');
+});
+
+test('swapExits flips both exits in one entry and names the link it made from the one given', () => {
+  const { ed, main, game, cond } = build();
+  const t = ed.addLink(cond, game, true).id;
+  ed.addLink(cond, main, false);
+  const res = ed.swapExits(t);
+  assert.equal(res.ok, true);
+  assert.equal(ed.entries().at(-1), 'Swap true and false of "Dev?"');
+  const link = ed.state().flow.links.find((l) => l.id === res.picked);
+  assert.equal(link.to, game);
+  assert.equal(link.exit, false);
+  assert.equal(ed.swapExits(ed.state().flow.links[0].id).ok, false, 'a link from a screen has no exits to swap');
+});
+
+test('a refused compound command changes nothing and is not recorded', () => {
+  const { ed, main, label } = build();
+  const before = JSON.stringify(ed.state());
+  const n = ed.entries().length;
+  const res = ed.moveElements(main, [{ id: label, x: 50, y: 50 }, { id: 'nope', x: 1, y: 1 }]);
+  assert.equal(res.ok, false);
+  assert.equal(JSON.stringify(ed.state()), before);
+  assert.equal(ed.entries().length, n);
 });
 
 test('the history is capped at 200 entries', () => {

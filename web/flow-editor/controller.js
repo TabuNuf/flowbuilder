@@ -167,10 +167,7 @@ export class CanvasController {
     const node = this.#editor.state().flow.nodes.find((n) => n.id === id);
     if (!node || !name || name === node.name) return;
     if (node.type === 'condition' && node.condition === node.name) {
-      this.#apply(this.#editor.run(`Rename "${node.name}" to "${name}"`, ({ flow }) => {
-        const res = flow.renameNode(id, name);
-        return res.ok ? flow.setNodeCondition(id, name) : res;
-      }));
+      this.#apply(this.#editor.renameConditionNode(id, name));
     } else {
       this.#apply(this.#editor.renameNode(id, name));
     }
@@ -226,17 +223,7 @@ export class CanvasController {
     const link = flow.links.find((l) => l.id === linkId);
     const cond = link && flow.nodes.find((n) => n.id === link.from);
     if (!cond || cond.type !== 'condition') return;
-    const res = this.#apply(this.#editor.run(`Swap true and false of "${cond.name}"`, ({ flow: model }) => {
-      const exits = model.outgoing(cond.id);
-      let picked = null;
-      for (const l of exits) model.removeLink(l.id);
-      for (const l of exits) {
-        const made = model.addLink(l.from, l.to, !l.exit);
-        if (!made.ok) return made;
-        if (l.id === linkId) picked = made.id;
-      }
-      return { ok: true, picked };
-    }));
+    const res = this.#apply(this.#editor.swapExits(linkId));
     if (res?.ok) this.selection = { kind: 'link', id: res.picked };
     this.#ui.changed();
   }

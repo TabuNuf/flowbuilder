@@ -18,7 +18,7 @@ export class Editor {
       this[name] = (...args) => {
         const command = COMMANDS[name];
         const label = command.label({ flow: this.#flow, screens: this.#screens }, ...args);
-        return this.run(label, (model) => command.act(model, ...args));
+        return this.#run(label, (model) => command.act(model, ...args));
       };
     }
     this.#startHistory('New flow');
@@ -38,7 +38,7 @@ export class Editor {
   }
 
   // Applies a change, brings the screens in step with the flow and records it unless it was refused or changed nothing.
-  run(label, fn) {
+  #run(label, fn) {
     const result = fn({ flow: this.#flow, screens: this.#screens });
     if (result && result.ok === false) {
       this.#restore(this.#entries[this.#index].json);
