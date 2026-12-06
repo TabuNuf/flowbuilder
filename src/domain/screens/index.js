@@ -2,6 +2,7 @@
 // sync() keeps them in step with the flow without moving what the user placed.
 import { COMPONENTS, CLICKABLE_TYPES, SIZE_PRESETS, DEFAULT_SIZE, PATTERNS } from './catalogue.js';
 import { STYLE, STYLE_KEYS, ROOT_STYLE_KEYS, parseLength, checkStyle, styleDefault, resolveStyle } from './layout.js';
+import { migrateScreen, isOldScreen } from './migrate.js';
 import { ROOT_ID, flatten, locate, findElement, isScreenTree, normalise } from './tree.js';
 
 export { COMPONENTS, CLICKABLE_TYPES, SIZE_PRESETS, DEFAULT_SIZE, PATTERNS };
@@ -56,6 +57,12 @@ export class ScreenSet {
 
   // Puts back a layout that came out of the flow's bin; the next sync reconciles it with the flow.
   put(screenId, layout) {
+    if (layout && layout.size && isOldScreen(layout)) {
+      const moved = migrateScreen(copy(layout), this.#seq);
+      this.#seq = moved.seq;
+      this.#screens[screenId] = moved.screen;
+      return { ok: true };
+    }
     if (!layout || !layout.size || !isScreenTree(layout.root)) return refuse('Not a screen layout');
     this.#screens[screenId] = { size: { ...layout.size }, root: normalise(copy(layout.root)) };
     return { ok: true };
@@ -178,16 +185,20 @@ export class ScreenSet {
 
   toJSON() { return copy({ seq: this.#seq, screens: this.#screens }); }
 
-  // Refuses a screen without a root; T-005.2 reflows the old flat form into the tree.
+  // A screen in the old flat form is reflowed into the tree; one that is neither form is refused.
   static fromJSON(data) {
     const set = new ScreenSet();
     if (!data || typeof data.screens !== 'object' || data.screens === null) throw new Error('The file has no screens');
-    for (const [id, s] of Object.entries(data.screens)) {
-      if (!s || !s.size || !isScreenTree(s.root)) throw new Error(`Screen ${id} is not a screen layout`);
-    }
     set.#seq = Number(data.seq) || 0;
-    set.#screens = copy(data.screens);
-    for (const s of Object.values(set.#screens)) normalise(s.root);
+    for (const [id, s] of Object.entries(data.screens)) {
+      if (s && s.size && isOldScreen(s)) {
+        const moved = migrateScreen(copy(s), set.#seq);
+        set.#seq = moved.seq;
+        set.#screens[id] = moved.screen;
+      } else if (s && s.size && isScreenTree(s.root)) {
+        set.#screens[id] = { size: { ...s.size }, root: normalise(copy(s.root)) };
+      } else throw new Error(`Screen ${id} is not a screen layout`);
+    }
     return set;
   }
 

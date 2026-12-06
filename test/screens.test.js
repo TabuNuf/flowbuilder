@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { OLD_FORM_FILE } from './helpers/old-screens.js';
 import { FlowGraph } from '../src/domain/flow/index.js';
 import {
   ScreenSet, COMPONENTS, PATTERNS, SIZE_PRESETS, CLICKABLE_TYPES,
@@ -313,7 +314,6 @@ test('a binned layout can be put back and survives sync; a nested tree round-tri
   screens.sync(flow);
   assert.equal(flatten(root(screens, main)).length, 3);
   assert.equal(screens.put(main, { nope: 1 }).ok, false);
-  assert.equal(screens.put(main, { size: { w: 1, h: 1 }, elements: [] }).ok, false, 'the old flat form is the next task\'s');
 
   const json = JSON.parse(JSON.stringify(screens.toJSON()));
   const back = ScreenSet.fromJSON(json);
@@ -322,8 +322,34 @@ test('a binned layout can be put back and survives sync; a nested tree round-tri
   assert.deepEqual(back.toJSON(), screens.toJSON());
   assert.equal(back.addElement(keep, 'label').id, screens.addElement(keep, 'label').id);
   assert.throws(() => ScreenSet.fromJSON({}));
-  assert.throws(() => ScreenSet.fromJSON({ screens: { s: { size: { w: 1, h: 1 }, elements: [] } } }));
+  assert.throws(() => ScreenSet.fromJSON({ screens: { s: { size: { w: 1, h: 1 } } } }));
   assert.throws(() => ScreenSet.fromJSON({ screens: { s: { size: { w: 1, h: 1 }, root: { id: 'x', type: 'screen' } } } }));
   const filled = ScreenSet.fromJSON({ screens: { s: { size: { w: 1, h: 1 }, root: { id: 'root', type: 'screen', children: [{ id: 'e1', type: 'label', label: 'A' }] } } } });
   assert.deepEqual(filled.get('s').root.children[0], { id: 'e1', type: 'label', label: 'A', style: {}, children: [] }, 'missing style and children are filled in');
+});
+
+test('an old-form file is reflowed: root children by y then x, px sizes, one group per old groupId, ids continuing from seq', () => {
+  const set = ScreenSet.fromJSON(structuredClone(OLD_FORM_FILE));
+  const { size, root: r } = set.get('s1');
+  assert.deepEqual(size, { w: 1280, h: 720 });
+  assert.deepEqual(r.children.map((e) => e.id), ['e3', 'e9', 'e1']);
+  assert.deepEqual(r.children[0], { id: 'e3', type: 'heading', label: 'Title', style: { width: 320, height: 44 }, children: [] });
+  const group = r.children[1];
+  assert.equal(group.type, 'group');
+  assert.deepEqual(group.children.map((e) => e.id), ['e5', 'e4', 'e6'], 'y then x inside the group');
+  assert.deepEqual(group.children[0].style, { width: 100, height: 50 });
+  assert.equal(r.children[2].actionId, 'a1', 'a linked element keeps its action');
+  const text = JSON.stringify(flatten(set.get("s1").root));
+  assert.ok(!/"(x|y|w|h|groupId|elements)"/.test(text), 'old fields are gone');
+  assert.equal(r.children.length, 3);
+  assert.equal(set.addElement('s1', 'label').id, 'e10', 'new ids continue from seq');
+  assert.equal(set.get('s2').root.children.length, 0);
+  assert.deepEqual(ScreenSet.fromJSON(JSON.parse(JSON.stringify(set.toJSON()))).toJSON(), set.toJSON(), 'the new form loads unchanged');
+});
+
+test('a binned old-form layout is put back reflowed', () => {
+  const set = new ScreenSet();
+  assert.equal(set.put('s1', structuredClone(OLD_FORM_FILE.screens.s1)).ok, true);
+  assert.deepEqual(set.get('s1').root.children.map((e) => e.type), ['heading', 'group', 'button']);
+  assert.equal(set.put('s1', { size: { w: 1, h: 1 } }).ok, false);
 });
