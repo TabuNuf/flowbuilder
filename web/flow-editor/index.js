@@ -26,7 +26,7 @@ export function createFlowEditor({ selection, conditionsPanel, isTyping, isMod, 
       const wrap = document.createElement('div');
       wrap.className = 'flow-canvas-wrap';
       const canvas = createCanvas();
-      const edit = createEditBox(wrap);
+      const edit = createEditBox(wrap, isMod);
       const menu = createContextMenu(wrap);
       const drop = createDropMenu(wrap);
       const { svg } = canvas;
@@ -53,6 +53,7 @@ export function createFlowEditor({ selection, conditionsPanel, isTyping, isMod, 
       const properties = createNodeProperties(side, {
         onRename: (id, text) => controller.commitRename(id, text),
         onToggle: (id, name, checked) => controller.toggleSet(id, name, checked),
+        isMod,
       });
       const count = createSelectionCount(side);
       const linkPanel = createLinkProperties(side, {

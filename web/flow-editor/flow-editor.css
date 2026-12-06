@@ -127,3 +127,7 @@
 .node .screen-rule { stroke: var(--marker); stroke-width: 1; pointer-events: none; }
 .node:hover .screen-rule { stroke: var(--marker-strong); }
 .node.selected .screen-rule { stroke: var(--accent); }
+.node-note .shape { fill: var(--flow-note); }
+.node .note-fold { fill: none; stroke: var(--marker); stroke-width: 1.5; stroke-linejoin: round; pointer-events: none; }
+.node text.note-text { fill: var(--marker); text-anchor: start; }
+.flow-edit-note { text-align: left; resize: none; line-height: 20px; }

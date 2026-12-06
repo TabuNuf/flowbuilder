@@ -18,3 +18,18 @@ export function screenBands(node) {
     svgEl('line', { class: 'screen-rule', x1: left, y1: bottom - band, x2: left + hw * 2, y2: bottom - band }),
   ];
 }
+
+const FOLD = 14; // the folded top-right corner
+
+// A sticky note's outline: a rectangle with its top-right corner cut, and the small fold drawn in that cut.
+export function noteShape(node, cls = 'shape') {
+  const { hw, hh } = halfExtents(node);
+  const l = node.x - hw, t = node.y - hh, r = node.x + hw, b = node.y + hh;
+  return svgEl('path', { class: cls, d: `M${l} ${t} H${r - FOLD} L${r} ${t + FOLD} V${b} H${l} Z` });
+}
+
+export function noteFold(node) {
+  const { hw, hh } = halfExtents(node);
+  const r = node.x + hw, t = node.y - hh;
+  return svgEl('path', { class: 'note-fold', d: `M${r - FOLD} ${t} V${t + FOLD} H${r}` });
+}

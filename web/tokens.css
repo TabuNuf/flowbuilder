@@ -29,6 +29,9 @@
   --red-700: #a8433a;
   --red-900: #42221f;
   --red-300: #e58f86;
+  /* Sticky note on the flow canvas: pale yellow (light), dim olive (dark). */
+  --yellow-100: #f8efc2;
+  --yellow-900: #4a4426;
 }
 /* tokens:end */
 
@@ -58,6 +61,7 @@
   --wf-positive-line: var(--green-700);
   --wf-negative-fill: var(--red-100);
   --wf-negative-line: var(--red-700);
+  --flow-note: var(--yellow-100);
 }
 
 :root[data-theme="dark"] {
@@ -84,6 +88,7 @@
   --wf-positive-line: var(--green-300);
   --wf-negative-fill: var(--red-900);
   --wf-negative-line: var(--red-300);
+  --flow-note: var(--yellow-900);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -111,6 +116,7 @@
     --wf-positive-line: var(--green-300);
     --wf-negative-fill: var(--red-900);
     --wf-negative-line: var(--red-300);
+    --flow-note: var(--yellow-900);
   }
 }
 /* tokens:end */

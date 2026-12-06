@@ -5,6 +5,8 @@ export const LABEL_SIZE = 17;
 export const MIN_LABEL_SIZE = 12;
 const FONT_STACK = 'system-ui, sans-serif'; // the same stack as --flow-font in styles.css
 export const LINE_HEIGHT = 20;
+export const NOTE_SIZE = 15; // a note's text is a little smaller than a name
+export const NOTE_PAD = 8; // from the note's top-left corner to its text
 
 let context = null;
 
@@ -69,10 +71,23 @@ export function wrapLabel(text, width, maxLines, measure, startSize = LABEL_SIZE
   return { lines: layout(text, width, maxLines, measure, MIN_LABEL_SIZE, true), size: MIN_LABEL_SIZE };
 }
 
+// A note's text: each paragraph (line break) wrapped on its own at one font size, the smallest any paragraph needs; the lines run
+// out with an ellipsis. Returns {lines, size}.
+export function wrapNote(text, width, maxLines, measure, startSize = NOTE_SIZE) {
+  const paragraphs = String(text).split('\n');
+  const size = Math.min(...paragraphs.map((par) => wrapLabel(par, width, maxLines, measure, startSize).size));
+  const lines = paragraphs.flatMap((par) => (par.trim() ? wrapLabel(par, width, maxLines, measure, size).lines : ['']));
+  if (lines.length <= maxLines) return { lines, size };
+  const kept = lines.slice(0, Math.max(1, maxLines));
+  kept[kept.length - 1] = ellipsize(kept[kept.length - 1], width, measure, size);
+  return { lines: kept, size };
+}
+
 // The room for a label inside a node of half sizes hw x hh: the width, and how many lines fit.
 export function labelBox(type, hw, hh) {
   if (type === 'action') return { width: hw * 1.4 - 4, lines: Math.max(1, Math.floor((hh * 1.4) / LINE_HEIGHT)) };
   if (type === 'condition') return { width: hw * 1.2, lines: Math.max(1, Math.floor((hh * 1.1) / LINE_HEIGHT)) };
+  if (type === 'note') return { width: hw * 2 - 2 * NOTE_PAD, lines: Math.max(1, Math.floor((hh * 2 - 2 * NOTE_PAD) / LINE_HEIGHT)) };
   if (type === 'screen') return { width: hw * 2 - 16, lines: Math.max(1, Math.floor((hh * 2 - 2 * bandHeight(hh * 2) - 8) / LINE_HEIGHT)) };
   return { width: hw * 2 - 16, lines: Math.max(1, Math.floor((hh * 2 - 8) / LINE_HEIGHT)) };
 }

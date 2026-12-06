@@ -195,3 +195,41 @@ test('a screen node is drawn with a header bar and a footer bar and its label in
     assert.ok(labelBox('screen', 80, 60).lines < Math.floor((120 - 8) / 20), 'the bands take lines off');
   });
 });
+
+test('a note is a sticky note with a folded corner and left-aligned lines from a top-left padding', async () => {
+  await withDocument(async () => {
+    const { createCanvas } = await import('../web/flow-editor/render.js');
+    const canvas = createCanvas();
+    const note = { id: 'n1', type: 'note', name: 'First\nSecond', x: 100, y: 50, w: 160, h: 96 };
+    canvas.draw({ ...snap(null), nodes: [note] });
+    const g = find(canvas.svg, (e) => e.attrs['data-id'] === 'n1')[0];
+    assert.match(g.className, /node-note/);
+    assert.equal(g.children.find((e) => e.className === 'shape').tag, 'path');
+    assert.equal(g.children.filter((e) => e.className === 'note-fold').length, 1);
+    const lines = g.children.filter((e) => e.className === 'note-text');
+    assert.deepEqual(lines.map((l) => l.textContent), ['First', 'Second']);
+    assert.equal(lines[0].attrs.x, '28', 'left edge 20 plus 8');
+    assert.equal(Number(lines[1].attrs.y) - Number(lines[0].attrs.y), 20);
+    assert.equal(Number(lines[0].attrs.y), 2 + 8 + 10, 'top edge plus padding plus half a line');
+  });
+});
+
+test('a note link is dotted, has no arrowhead and no animation, even when its style says otherwise', async () => {
+  await withDocument(async () => {
+    const { createCanvas } = await import('../web/flow-editor/render.js');
+    const canvas = createCanvas();
+    const nodes = [{ id: 'n1', type: 'note', name: 'Hint', x: 0, y: 0 }, { id: 's1', type: 'screen', name: 'A', x: 300, y: 0 }];
+    canvas.draw({ ...snap(null), nodes, links: [{ id: 'l1', from: 'n1', to: 's1', note: true, line: 'solid', both: true }] });
+    const path = find(canvas.svg, (e) => e.className === 'line')[0];
+    assert.equal(path.attrs['stroke-dasharray'], '2 4');
+    assert.ok(!path.attrs['marker-end'] && !path.attrs['marker-start']);
+  });
+});
+
+test('the note colour is a token in light and dark', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const tokens = await readFile(new URL('../web/tokens.css', import.meta.url), 'utf8');
+  assert.equal(tokens.match(/\s--flow-note: var\(--yellow-/g)?.length, 3);
+  const css = await readFile(new URL('../web/flow-editor/flow-editor.css', import.meta.url), 'utf8');
+  assert.match(css, /\.node-note \.shape \{ fill: var\(--flow-note\)/);
+});

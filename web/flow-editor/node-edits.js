@@ -4,10 +4,10 @@ import { toWorld, toScreen } from './viewport.js';
 import { halfExtents, freeSpot } from './geometry.js';
 import { nextExit } from './links.js';
 import { nextSets } from './properties.js';
-import { allowedTargets } from '/domain/flow/index.js';
+import { allowedTargets, FlowGraph } from '/domain/flow/index.js';
 
 const TYPES = ['screen', 'action', 'condition'];
-const TITLES = { screen: 'Screen', action: 'Action', condition: 'Condition' };
+const TITLES = { screen: 'Screen', action: 'Action', condition: 'Condition', note: 'Note' };
 
 export class NodeEdits {
   #editor;
@@ -38,9 +38,10 @@ export class NodeEdits {
     const c = toWorld(view, w / 2, h / 2);
     const spot = freeSpot(this.#editor.state().flow.nodes, Math.round(c.x), Math.round(c.y));
     const at = toScreen(view, spot.x, spot.y);
+    const { hw, hh } = halfExtents({ type });
     this.#ui.edit({
-      x: at.x, y: at.y, width: halfExtents({ type }).hw * 2 * view.k, initial: '',
-      placeholder: `Name this ${type}`, label: `Name of the new ${type}`,
+      x: at.x, y: at.y, width: hw * 2 * view.k, height: type === 'note' ? hh * 2 * view.k : 0, multiline: type === 'note', initial: '',
+      placeholder: type === 'note' ? 'Write the note' : `Name this ${type}`, label: `${type === 'note' ? 'Text' : 'Name'} of the new ${type}`,
       commit: (text) => this.commitAdd(type, text, spot),
     });
   }
@@ -59,8 +60,11 @@ export class NodeEdits {
     const from = flow.nodes.find((n) => n.id === fromId);
     if (!from) return;
     const exit = nextExit(from, flow.links);
-    const types = allowedTargets(flow, fromId);
-    const reason = types.length ? '' : this.#reasonNone(fromId, exit);
+    const base = allowedTargets(flow, fromId);
+    const types = [...base];
+    // A note follows no link rule; ask the domain whether this node may link to one (a dry run on a copy).
+    if (FlowGraph.fromJSON(flow).addLinkedNode(fromId, 'note', 0, 0, exit).ok) types.push('note');
+    const reason = base.length ? '' : this.#reasonNone(fromId, exit);
     const items = types.map((type) => ({ id: type, label: TITLES[type] }));
     const screen = toScreen(this.#view(), at.x, at.y);
     this.#ui.drop(screen, { items, reason }, (type) => this.pickDrop(fromId, type, at, exit));
@@ -86,7 +90,7 @@ export class NodeEdits {
 
   startRename(id) {
     const node = this.#node(id);
-    if (node) this.#edit(node, node.name, 'Node name', (text) => this.commitRename(id, text));
+    if (node) this.#edit(node, node.name, node.type === 'note' ? 'Note text' : 'Node name', (text) => this.commitRename(id, text));
   }
 
   // A condition node that tests its own name keeps doing so when renamed, in one history entry.
@@ -144,6 +148,8 @@ export class NodeEdits {
   #edit(node, initial, label, commit) {
     const view = this.#view();
     const at = toScreen(view, node.x, node.y);
-    this.#ui.edit({ x: at.x, y: at.y, width: halfExtents(node).hw * 2 * view.k, initial, label, commit });
+    const { hw, hh } = halfExtents(node);
+    const note = node.type === 'note';
+    this.#ui.edit({ x: at.x, y: at.y, width: hw * 2 * view.k, height: note ? hh * 2 * view.k : 0, multiline: note, initial, label, commit });
   }
 }

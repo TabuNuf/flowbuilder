@@ -403,7 +403,7 @@ test('a link dropped on empty canvas offers the allowed types; a pick adds a lin
   const id = editor.addNode('screen', { x: 0, y: 0, name: 'Home' }).id;
   dropFrom(controller, editor.state().flow.nodes[0], { x: 300, y: 200 });
   assert.equal(drops.length, 1);
-  assert.deepEqual(drops[0].items.map((i) => i.id), ['action']);
+  assert.deepEqual(drops[0].items.map((i) => i.id), ['action', 'note'], 'a note can be linked from anywhere');
   assert.equal(drops[0].reason, '');
   const before = editor.entries().length;
   drops[0].pick('action');
@@ -433,7 +433,7 @@ test('a drop from a node with no allowed type shows the reason, and a drop on a 
   controller.pointerMove(toScreen(controller.view, 240, 300));
   controller.pointerUp(toScreen(controller.view, 240, 300));
   assert.equal(drops.length, 1);
-  assert.deepEqual(drops[0].items, []);
+  assert.deepEqual(drops[0].items.map((i) => i.id), ['note'], 'only a note, which follows no rule');
   assert.ok(drops[0].reason.length > 0);
   assert.equal(editor.state().flow.nodes.length, 3);
   assert.deepEqual(notes, []);
@@ -735,4 +735,76 @@ test('the Hide actions and Animate switches live in the controller, start off an
   const snap = controller.snapshot();
   assert.equal(snap.hideActions, true);
   assert.equal(snap.animate, false);
+});
+
+test('N and the toolbar add a note at the view centre through a several-line box; the text is kept with its line breaks', () => {
+  const { editor, controller, edits } = setup();
+  controller.startAdd('note');
+  assert.equal(edits[0].multiline, true);
+  assert.deepEqual([edits[0].x, edits[0].y], [400, 300]);
+  edits[0].commit('First line\nSecond line');
+  const [note] = editor.state().flow.nodes;
+  assert.deepEqual([note.type, note.name, note.x, note.y], ['note', 'First line\nSecond line', 400, 300]);
+  assert.deepEqual(controller.selection, { kind: 'node', id: note.id });
+  assert.match(editor.entries().at(-1), /^Add note/);
+  controller.startRename(note.id);
+  assert.equal(edits[1].multiline, true);
+  assert.equal(edits[1].initial, 'First line\nSecond line');
+  edits[1].commit('Only one');
+  assert.equal(editor.state().flow.nodes[0].name, 'Only one');
+  controller.startAdd('screen');
+  assert.equal(edits[2].multiline, false, 'other types keep the one-line box');
+});
+
+test('a link dragged from a note to a node, or to a note, is a note link; the drop popup offers Note from a node', () => {
+  const { editor, controller, drops } = setup();
+  const n = editor.addNode('note', { x: 0, y: 0, name: 'Hint' }).id;
+  const s = editor.addNode('screen', { x: 400, y: 0, name: 'Home' }).id;
+  const { halfExtents: half } = { halfExtents };
+  const from = editor.state().flow.nodes[0];
+  const out = { x: from.x + half(from).hw, y: from.y };
+  controller.pointerDown(toScreen(controller.view, out.x, out.y));
+  controller.pointerMove(toScreen(controller.view, 400, 0));
+  controller.pointerUp(toScreen(controller.view, 400, 0));
+  const [link] = editor.state().flow.links;
+  assert.deepEqual([link.from, link.to, link.note], [n, s, true]);
+  assert.deepEqual(drops, []);
+  editor.undo();
+  dropFrom(controller, editor.state().flow.nodes[1], { x: 600, y: 300 });
+  assert.ok(drops.at(-1).items.some((i) => i.id === 'note'));
+  drops.at(-1).pick('note');
+  assert.equal(editor.state().flow.nodes.at(-1).type, 'note');
+  assert.equal(editor.state().flow.links.at(-1).note, true);
+});
+
+test('the Text field of a note takes several lines and commits on Cmd-Enter or leaving it', async () => {
+  const real = globalThis.document;
+  const make = (tag) => {
+    const el = { tag, children: [], attrs: {}, listeners: {}, className: '', textContent: '', value: '', hidden: false };
+    el.append = (...k) => { el.children.push(...k); };
+    el.replaceChildren = (...k) => { el.children = k; };
+    el.setAttribute = (k, v) => { el.attrs[k] = v; };
+    el.addEventListener = (t, fn) => { el.listeners[t] = fn; };
+    el.blur = () => el.listeners.blur();
+    return el;
+  };
+  globalThis.document = { createElement: make };
+  try {
+    const { createNodeProperties } = await import('../web/flow-editor/properties.js');
+    const calls = [];
+    const host = make('div');
+    const panel = createNodeProperties(host, { onRename: (id, text) => calls.push([id, text]), onToggle() {}, isMod: (e) => e.mod === true });
+    const [, field] = host.children[0].children;
+    const [caption, line, text] = field.children;
+    panel.update({ id: 'n1', type: 'note', name: 'a\nb', options: null });
+    assert.deepEqual([caption.textContent, line.hidden, text.hidden, text.value], ['Text', true, false, 'a\nb']);
+    text.listeners.focus();
+    text.value = 'a\nb\nc';
+    text.listeners.keydown({ key: 'Enter', mod: false });
+    assert.deepEqual(calls, [], 'Enter adds a line');
+    text.listeners.keydown({ key: 'Enter', mod: true });
+    assert.deepEqual(calls, [['n1', 'a\nb\nc']]);
+    panel.update({ id: 's1', type: 'screen', name: 'Home', options: null });
+    assert.deepEqual([caption.textContent, line.hidden, text.hidden], ['Name', false, true]);
+  } finally { globalThis.document = real; }
 });

@@ -96,7 +96,8 @@ export function createToolbar({ onAdd, onArea, onFit, onSwitch = () => {}, place
 }
 
 // A text box over the canvas at a screen position. Enter commits (even empty), Escape cancels, leaving it commits unless empty.
-export function createEditBox(host) {
+// `multiline` (a note) makes it a textarea of `height` px: Enter adds a line, Cmd-Enter (`isMod`) commits.
+export function createEditBox(host, isMod = () => false) {
   let input = null;
   function close() {
     const old = input;
@@ -105,19 +106,20 @@ export function createEditBox(host) {
   }
   return {
     close,
-    open({ x, y, width, initial, placeholder = '', label, commit }) {
+    open({ x, y, width, height = 0, multiline = false, initial, placeholder = '', label, commit }) {
       close();
-      const box = document.createElement('input');
+      const box = document.createElement(multiline ? 'textarea' : 'input');
       input = box;
-      box.type = 'text';
-      box.className = 'flow-edit';
+      if (multiline) box.className = 'flow-edit flow-edit-note';
+      else { box.type = 'text'; box.className = 'flow-edit'; }
       box.value = initial;
       box.placeholder = placeholder;
       box.setAttribute('aria-label', label);
       const w = Math.max(140, width);
       box.style.width = `${w}px`;
       box.style.left = `${x - w / 2}px`;
-      box.style.top = `${y - 14}px`;
+      if (multiline) box.style.height = `${Math.max(60, height)}px`;
+      box.style.top = `${multiline ? y - Math.max(60, height) / 2 : y - 14}px`;
       const finish = (accept) => {
         if (input !== box) return;
         const text = box.value;
@@ -126,8 +128,8 @@ export function createEditBox(host) {
       };
       box.addEventListener('keydown', (event) => {
         event.stopPropagation();
-        if (event.key === 'Enter') finish(true);
-        else if (event.key === 'Escape') finish(false);
+        if (event.key === 'Escape') finish(false);
+        else if (event.key === 'Enter' && (!multiline || isMod(event))) finish(true);
       });
       box.addEventListener('blur', () => finish(box.value.trim() !== ''));
       host.append(box);
@@ -186,7 +188,7 @@ export function createDropMenu(host) {
       menu.setAttribute('role', 'menu');
       menu.style.left = `${point.x}px`;
       menu.style.top = `${point.y}px`;
-      if (items.length === 0) {
+      if (reason) {
         const li = document.createElement('li');
         li.className = 'flow-drop-reason';
         li.textContent = reason;

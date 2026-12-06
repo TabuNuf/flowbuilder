@@ -1,8 +1,8 @@
 // Draws the flow as SVG from a controller snapshot. Names go in as text content, never as markup.
 import { halfExtents, handlePoint, resizePoint, fitLabel, HANDLE_RADIUS, DOT_SPACING } from './geometry.js';
 import { TITLE_H } from './area-geometry.js';
-import { wrapLabel, labelBox, textMeasure, LINE_HEIGHT, LABEL_SIZE } from './label.js';
-import { screenBands } from './node-shapes.js';
+import { wrapLabel, wrapNote, labelBox, textMeasure, LINE_HEIGHT, LABEL_SIZE, NOTE_PAD } from './label.js';
+import { screenBands, noteShape, noteFold } from './node-shapes.js';
 import { linkCurve, curvePoint, isCurved, linkLabel, polyline, polylineMid, linkEnds } from './links.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -17,6 +17,7 @@ export function svgEl(tag, attrs = {}, text) {
 // The node's outline shape, grown by `pad` on every side (0 for the shape itself).
 function shape(node, cls = 'shape', pad = 0) {
   const { hw, hh } = halfExtents(node);
+  if (node.type === 'note' && pad === 0) return noteShape(node, cls);
   if (node.type === 'action') return svgEl('circle', { class: cls, cx: node.x, cy: node.y, r: hw + pad });
   if (node.type === 'condition') {
     const grow = 1 + (pad * Math.hypot(hw, hh)) / (hw * hh);
@@ -39,6 +40,14 @@ function drawLines(g, lines, node, subFrom, size = LABEL_SIZE) {
   });
 }
 
+// A note's lines, left-aligned from the top-left corner with a small padding.
+function drawNoteLines(g, lines, node, size) {
+  const { hw, hh } = halfExtents(node);
+  lines.forEach((line, i) => {
+    g.append(svgEl('text', { class: 'note-text', x: node.x - hw + NOTE_PAD, y: node.y - hh + NOTE_PAD + (i + 0.5) * LINE_HEIGHT, style: `font-size: ${size}px` }, line));
+  });
+}
+
 // Selected as one of several, or alone.
 const isSelected = (snap, kind, id) => (snap.selectedIds ? snap.selectedIds.has(id) : snap.selection?.kind === kind && snap.selection.id === id);
 
@@ -47,11 +56,15 @@ function drawNode(node, snap) {
   const alone = selected && (snap.count ?? 1) === 1;
   const g = svgEl('g', { class: `node node-${node.type}${selected ? ' selected' : ''}${snap.draft?.target === node.id ? ' link-target' : ''}`, 'data-id': node.id });
   g.append(svgEl('title', {}, node.name), shape(node), ...screenBands(node));
+  if (node.type === 'note') g.append(noteFold(node));
   if (selected) g.append(shape(node, 'outline', OUTLINE_GAP));
   const { hw, hh } = halfExtents(node);
   const box = labelBox(node.type, hw, hh);
   const measure = textMeasure();
-  if (node.type === 'condition') {
+  if (node.type === 'note') {
+    const { lines, size } = wrapNote(node.name, box.width, box.lines, measure);
+    drawNoteLines(g, lines, node, size);
+  } else if (node.type === 'condition') {
     // The condition's test is one line under the name, which gets the lines left over.
     const { lines, size } = wrapLabel(node.name, box.width, box.lines - 1, measure);
     const sub = wrapLabel(`if ${node.condition}`, box.width, 1, measure).lines[0];
@@ -100,12 +113,15 @@ function drawLink(link, snap, byId) {
   if (!from || !to) return null;
   const selected = snap.selection?.kind === 'link' && snap.selection.id === link.id;
   const curve = linkCurve(from, to, isCurved(link, snap.links));
-  const g = svgEl('g', { class: `link${selected ? ' selected' : ''}${link.weight === 'bold' ? ' bold' : ''}`, 'data-id': link.id });
-  const arrow = `url(#${selected ? 'flow-arrow-selected' : 'flow-arrow'})`;
+  const g = svgEl('g', { class: `link${link.note ? ' note-link' : ''}${selected ? ' selected' : ''}${link.weight === 'bold' ? ' bold' : ''}`, 'data-id': link.id });
+  const arrow = link.note ? null : `url(#${selected ? 'flow-arrow-selected' : 'flow-arrow'})`;
   const bent = link.points?.length ? polyline(from, to, link.points) : null;
-  const attrs = { class: 'line', d: bent ? polyPath(bent) : curvePath(curve), 'marker-end': arrow };
-  if (link.both) attrs['marker-start'] = arrow;
-  if (DASHES[link.line]) attrs['stroke-dasharray'] = DASHES[link.line];
+  const attrs = { class: 'line', d: bent ? polyPath(bent) : curvePath(curve) };
+  if (arrow) attrs['marker-end'] = arrow;
+  if (arrow && link.both) attrs['marker-start'] = arrow;
+  // A note link is always dotted, with no arrowhead.
+  const dash = link.note ? DASHES.dotted : DASHES[link.line];
+  if (dash) attrs['stroke-dasharray'] = dash;
   g.append(svgEl('path', attrs));
   if (selected) {
     const { start, end } = linkEnds(from, to, link, snap.links);

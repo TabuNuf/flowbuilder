@@ -1,8 +1,8 @@
-// The properties of the selected node: a Name field for any node, and for an action the conditions it sets to true
+// The properties of the selected node: a Name field for any node (a Text field, several lines, for a note), and for an action the conditions it sets to true
 // when clicked in play. The model and the list arithmetic are pure; the DOM below is thin.
 import { conditionEntries } from '/domain/flow/index.js';
 
-const KIND = { screen: 'Screen', action: 'Action', condition: 'Condition' };
+const KIND = { screen: 'Screen', action: 'Action', condition: 'Condition', note: 'Note' };
 
 // null unless a node is selected; otherwise its id, type and name, and for an action one checklist option per
 // condition name (options is null for other nodes).
@@ -36,7 +36,7 @@ export function nextSets(sets, name, checked) {
 
 // The Name field keeps what is typed while it has focus, and commits to the node it was focused on when Enter is
 // pressed or the field is left, even if the selection moved in between. Escape puts the old name back.
-export function createNodeProperties(host, { onRename, onToggle }) {
+export function createNodeProperties(host, { onRename, onToggle, isMod = () => false }) {
   const root = document.createElement('section');
   root.className = 'flow-properties';
   root.hidden = true;
@@ -47,9 +47,12 @@ export function createNodeProperties(host, { onRename, onToggle }) {
   const caption = document.createElement('span');
   caption.className = 'se-field-label';
   caption.textContent = 'Name';
-  const input = document.createElement('input');
-  input.type = 'text';
-  field.append(caption, input);
+  const line = document.createElement('input');
+  line.type = 'text';
+  const text = document.createElement('textarea'); // a note's text: Enter adds a line, Cmd-Enter or leaving commits
+  text.rows = 5;
+  field.append(caption, line, text);
+  let input = line; // the control of the selected node's type
   const checklist = document.createElement('div');
   root.append(heading, field, checklist);
   host.append(root);
@@ -58,18 +61,20 @@ export function createNodeProperties(host, { onRename, onToggle }) {
   let editing = null; // { id, name } of the node the focused field renames
   let drawnList = '';
 
-  input.addEventListener('focus', () => { editing = current && { id: current.id, name: current.name }; });
-  input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') input.blur();
-    else if (event.key === 'Escape') { if (editing) input.value = editing.name; input.blur(); }
-  });
-  input.addEventListener('blur', () => {
-    const target = editing;
-    editing = null;
-    if (target) onRename(target.id, input.value);
-    input.value = current?.name ?? '';
-    root.hidden = current === null;
-  });
+  for (const control of [line, text]) {
+    control.addEventListener('focus', () => { editing = current && { id: current.id, name: current.name }; });
+    control.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && (control === line || isMod(event))) control.blur();
+      else if (event.key === 'Escape') { if (editing) control.value = editing.name; control.blur(); }
+    });
+    control.addEventListener('blur', () => {
+      const target = editing;
+      editing = null;
+      if (target) onRename(target.id, control.value);
+      control.value = current?.name ?? '';
+      root.hidden = current === null;
+    });
+  }
 
   function drawChecklist(model) {
     const key = JSON.stringify(model.options && { id: model.id, options: model.options });
@@ -108,8 +113,14 @@ export function createNodeProperties(host, { onRename, onToggle }) {
       current = model;
       root.hidden = model === null && !editing;
       if (!model) return;
-      heading.textContent = `${KIND[model.type] ?? model.type}: ${model.name}`;
-      input.setAttribute('aria-label', `Name of the ${model.type}`);
+      heading.textContent = `${KIND[model.type] ?? model.type}: ${model.name.split('\n')[0]}`;
+      if (!editing) {
+        input = model.type === 'note' ? text : line;
+        line.hidden = input !== line;
+        text.hidden = input !== text;
+      }
+      caption.textContent = model.type === 'note' ? 'Text' : 'Name';
+      input.setAttribute('aria-label', `${model.type === 'note' ? 'Text' : 'Name'} of the ${model.type}`);
       if (!editing) input.value = model.name;
       drawChecklist(model);
     },
