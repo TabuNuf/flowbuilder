@@ -1,6 +1,7 @@
 // The pointer gestures on areas, with no DOM: draw (after "+ Area"), move by the title bar, resize by the corner, rename, delete.
 // Each ends in one Editor command on release. The controller offers it each press, before and after the nodes.
 import { toWorld, toScreen } from './viewport.js';
+import { snapDelta } from './geometry.js';
 import { TITLE_H, titleAt, hitAreaCorner, dragAreaSize, drawnRect, holds } from './area-geometry.js';
 
 const THRESHOLD = 3; // pixels a press must travel before it is a drag
@@ -63,7 +64,8 @@ export class AreaGestures {
   }
 
   // True when an area gesture is running (and has taken the move).
-  move(p) {
+  // `free` (Alt held) turns the grid snap off.
+  move(p, free = false) {
     const d = this.#drag;
     if (!d) return false;
     const dx = p.x - d.start.x;
@@ -72,7 +74,10 @@ export class AreaGestures {
     d.moved = true;
     const at = toWorld(this.#view(), p.x, p.y);
     if (d.kind === 'draw') d.to = at;
-    else if (d.kind === 'move') d.delta = { dx: Math.round(dx / this.#view().k), dy: Math.round(dy / this.#view().k) };
+    else if (d.kind === 'move') {
+      const area = this.#areas().find((x) => x.id === d.id);
+      d.delta = snapDelta(area, dx / this.#view().k, dy / this.#view().k, free);
+    }
     else d.size = dragAreaSize(this.#areas().find((a) => a.id === d.id), at.x, at.y);
     this.#ui.changed();
     return true;

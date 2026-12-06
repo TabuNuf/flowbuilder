@@ -148,11 +148,11 @@ test('dragging a node records one move; a plain click selects without recording'
   assert.equal(editor.entries().length, before);
 
   controller.pointerDown({ x: 200, y: 150 });
-  controller.pointerMove({ x: 230, y: 170 });
+  controller.pointerMove({ x: 230, y: 170 }, { free: true });
   const mid = controller.snapshot().nodes[0];
   assert.deepEqual([mid.x, mid.y], [230, 170]);
   assert.equal(editor.state().flow.nodes[0].x, 200, 'the model moves only on release');
-  controller.pointerMove({ x: 260, y: 190 });
+  controller.pointerMove({ x: 260, y: 190 }, { free: true });
   controller.pointerUp();
   assert.deepEqual([editor.state().flow.nodes[0].x, editor.state().flow.nodes[0].y], [260, 190]);
   assert.equal(editor.entries().length, before + 1);
@@ -165,7 +165,7 @@ test('a drag at another zoom moves by world distance', () => {
   const { editor, controller } = withNode();
   controller.view = { x: 0, y: 0, k: 2 };
   controller.pointerDown({ x: 400, y: 300 });
-  controller.pointerMove({ x: 440, y: 300 });
+  controller.pointerMove({ x: 440, y: 300 }, { free: true });
   controller.pointerUp();
   assert.equal(editor.state().flow.nodes[0].x, 220);
 });
@@ -477,7 +477,7 @@ test('dragging an area title moves it with the nodes inside in one undo step; th
   const id = editor.addArea({ x: 0, y: 0, w: 400, h: 260 }).id;
   const before = editor.entries().length;
   controller.pointerDown({ x: 300, y: 10 });
-  controller.pointerMove({ x: 350, y: 40 });
+  controller.pointerMove({ x: 350, y: 40 }, { free: true });
   assert.equal(controller.snapshot().nodes.find((n) => n.id === inside).x, 200, 'the preview moves the nodes too');
   controller.pointerUp({ x: 350, y: 40 });
   const node = (nid) => editor.state().flow.nodes.find((n) => n.id === nid);
@@ -632,7 +632,7 @@ test('dragging one selected node moves the whole selection as one undo step', ()
   controller.selectAll();
   const before = editor.entries().length;
   controller.pointerDown({ x: 100, y: 100 });
-  controller.pointerMove({ x: 130, y: 120 });
+  controller.pointerMove({ x: 130, y: 120 }, { free: true });
   assert.equal(controller.snapshot().nodes[2].x, 530, 'the preview moves them all');
   controller.pointerUp({ x: 130, y: 120 });
   const nodes = editor.state().flow.nodes;
@@ -652,7 +652,7 @@ test('moving a selection that holds an area moves the area and its nodes once', 
   click(controller, { x: 150, y: 120 }, { shift: true });
   assert.equal(controller.snapshot().count, 2);
   controller.pointerDown({ x: 150, y: 120 });
-  controller.pointerMove({ x: 170, y: 120 });
+  controller.pointerMove({ x: 170, y: 120 }, { free: true });
   controller.pointerUp({ x: 170, y: 120 });
   assert.equal(editor.state().flow.nodes.find((x) => x.id === n).x, 170);
   assert.equal(editor.state().flow.areas[0].x, 20);
@@ -670,4 +670,18 @@ test('Delete removes the whole selection as one undo step; screens go to the bin
   assert.ok(notes.some((t) => t.includes('2 screens')));
   editor.undo();
   assert.equal(editor.state().flow.nodes.length, 3);
+});
+
+test('a dragged node lands on the grid by its top-left corner; Alt leaves it free', () => {
+  const snapped = withNode(); // a screen at (200, 150): top-left (120, 118)
+  snapped.controller.pointerDown({ x: 200, y: 150 });
+  snapped.controller.pointerMove({ x: 233, y: 171 });
+  snapped.controller.pointerUp();
+  const n = snapped.editor.state().flow.nodes[0];
+  assert.deepEqual([n.x - 80, n.y - 32], [160, 140]);
+  const free = withNode();
+  free.controller.pointerDown({ x: 200, y: 150 });
+  free.controller.pointerMove({ x: 233, y: 171 }, { free: true });
+  free.controller.pointerUp();
+  assert.deepEqual([free.editor.state().flow.nodes[0].x, free.editor.state().flow.nodes[0].y], [233, 171]);
 });

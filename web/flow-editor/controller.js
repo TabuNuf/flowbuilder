@@ -3,7 +3,7 @@
 // through the Editor, so every change is recorded, and shows a refusal's reason through ui.notify. Selecting a screen tells
 // `selection`, the screen the modes share. ui: {changed(), notify(text), edit(spec), menu(point, items, pick), drop(point, {items, reason}, pick)}.
 import { toWorld, zoomAt, wheelFactor, fitView, panBy } from './viewport.js';
-import { hitNode, hitHandle, hitResize, dragSize, handlePoint } from './geometry.js';
+import { hitNode, hitHandle, hitResize, dragSize, handlePoint, topLeft, snapDelta } from './geometry.js';
 import { hitLink, nextExit } from './links.js';
 import { contextItems } from './actions.js';
 import { DoublePress } from './double-press.js';
@@ -140,8 +140,9 @@ export class CanvasController {
     this.#ui.changed();
   }
 
-  pointerMove(p) {
-    if (this.#areas.move(p)) return;
+  // mods.free (Alt held) turns the grid snap off.
+  pointerMove(p, mods = {}) {
+    if (this.#areas.move(p, mods.free)) return;
     const d = this.#drag;
     if (!d) return;
     const dx = p.x - d.start.x;
@@ -169,7 +170,8 @@ export class CanvasController {
     } else {
       if (!d.moved && Math.hypot(dx, dy) < THRESHOLD) return;
       d.moved = true;
-      d.delta = { dx: Math.round(dx / this.view.k), dy: Math.round(dy / this.view.k) };
+      const node = this.#editor.state().flow.nodes.find((n) => n.id === d.id);
+      d.delta = snapDelta(topLeft(node), dx / this.view.k, dy / this.view.k, mods.free);
     }
     this.#ui.changed();
   }
@@ -190,7 +192,8 @@ export class CanvasController {
     if (d?.kind === 'link' && d.moved) {
       const at = p ? toWorld(this.view, p.x, p.y) : d.cursor;
       const target = hitNode(this.#editor.state().flow.nodes, at.x, at.y);
-      if (target) this.#connect(d.from, target.id);
+      if (target?.id === d.from) { /* released on its own node: nothing to link */ }
+      else if (target) this.#connect(d.from, target.id);
       else if (p) this.#edits.startDrop(d.from, at);
     }
     this.#ui.changed();

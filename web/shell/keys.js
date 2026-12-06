@@ -3,6 +3,9 @@ export function isMod(event, platform = globalThis.navigator?.platform ?? '') {
   return /^Mac/i.test(platform) ? event.metaKey : event.ctrlKey;
 }
 
+// Alt held: a drag places freely, off the grid.
+export const isFree = (event) => event.altKey === true;
+
 // A wheel event that zooms: Cmd (Ctrl elsewhere) held, or a trackpad pinch, which browsers send as a wheel with ctrlKey set.
 export function isZoomWheel(event, platform) {
   return isMod(event, platform) || event.ctrlKey === true;

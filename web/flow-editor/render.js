@@ -1,5 +1,5 @@
 // Draws the flow as SVG from a controller snapshot. Names go in as text content, never as markup.
-import { halfExtents, handlePoint, resizePoint, fitLabel, HANDLE_RADIUS } from './geometry.js';
+import { halfExtents, handlePoint, resizePoint, fitLabel, HANDLE_RADIUS, DOT_SPACING } from './geometry.js';
 import { TITLE_H } from './area-geometry.js';
 import { wrapLabel, labelBox, textMeasure, LINE_HEIGHT } from './label.js';
 import { linkCurve, curvePoint, isCurved, linkLabel } from './links.js';
@@ -117,7 +117,6 @@ function arrowMarker(id, cls) {
 }
 
 const DOTS_ID = 'flow-dots';
-const DOT_SPACING = 20;
 const PAPER = 50000;
 
 function dotPattern() {

@@ -6,6 +6,7 @@ const HALF = {
 };
 
 export const HANDLE_RADIUS = 7;
+export const DOT_SPACING = 20; // the dot grid, and what dragged nodes and areas snap to
 
 export const MIN_SCREEN = { w: 120, h: 48 };
 export const MIN_ACTION = 48;
@@ -15,6 +16,16 @@ export const MIN_CONDITION = { w: 64, h: 48 };
 export function halfExtents(node) {
   if (node.w && node.h) return { hw: node.w / 2, hh: node.h / 2 };
   return HALF[node.type];
+}
+
+// The node's top-left corner, which a drag snaps to the grid.
+export const topLeft = (node) => { const { hw, hh } = halfExtents(node); return { x: node.x - hw, y: node.y - hh }; };
+
+// The shift a drag of (dx, dy) gives a thing whose top-left is `origin`: its corner lands on the grid, unless `free` (Alt held).
+export function snapDelta(origin, dx, dy, free = false) {
+  if (free) return { dx: Math.round(dx), dy: Math.round(dy) };
+  const snap = (v) => Math.round(v / DOT_SPACING) * DOT_SPACING;
+  return { dx: snap(origin.x + dx) - origin.x, dy: snap(origin.y + dy) - origin.y };
 }
 
 // The corner handle that resizes a node, at the bottom-right of its box.

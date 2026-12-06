@@ -7,7 +7,7 @@ import { linkProperties, createLinkProperties } from './link-properties.js';
 import { zoomKey } from './viewport.js';
 
 // `conditionsPanel` is the root's shared conditions panel, drawn at the right of the canvas.
-export function createFlowEditor({ selection, conditionsPanel, isTyping, isMod, isZoomWheel, notify }) {
+export function createFlowEditor({ selection, conditionsPanel, isTyping, isMod, isZoomWheel, isFree = () => false, notify }) {
   let savedView = null; // the view survives a trip to another mode
   let teardown = null;
 
@@ -69,7 +69,7 @@ export function createFlowEditor({ selection, conditionsPanel, isTyping, isMod, 
           svg.setPointerCapture(e.pointerId);
           controller.pointerDown(point(e), e.timeStamp, { pan: space || e.button === 1, shift: e.shiftKey });
         }),
-        on(svg, 'pointermove', (e) => controller.pointerMove(point(e))),
+        on(svg, 'pointermove', (e) => controller.pointerMove(point(e), { free: isFree(e) })),
         on(svg, 'pointerup', (e) => controller.pointerUp(point(e))),
         on(svg, 'pointercancel', () => controller.pointerUp()),
         on(svg, 'contextmenu', (e) => { e.preventDefault(); controller.contextMenu(point(e)); }),

@@ -90,7 +90,7 @@ test('a link the domain refuses shows its reason and records nothing', () => {
   link(s1, { x: 400, y: 100 });
   assert.deepEqual(notes, ['A screen links only to its own actions']);
   link(a, { x: 400, y: 300 });
-  assert.equal(notes.at(-1), 'A node cannot link to itself');
+  assert.equal(notes.length, 1, 'a drop on its own node gives no notice');
   link(s1, { x: 400, y: 300 });
   link(a, { x: 400, y: 100 });
   link(s2, { x: 400, y: 300 });
@@ -250,7 +250,7 @@ test('a handle under another node does not steal the press', () => {
   add('action', 'Over', 175, 100); // drawn on top, covering the handle
   const before = editor.entries().length;
   controller.pointerDown({ x: 180, y: 100 });
-  controller.pointerMove({ x: 220, y: 100 });
+  controller.pointerMove({ x: 220, y: 100 }, { free: true });
   controller.pointerUp({ x: 220, y: 100 });
   assert.equal(flow().links.length, 0);
   assert.equal(flow().nodes[1].x, 215, 'the top node was dragged instead');
