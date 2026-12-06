@@ -1,0 +1,90 @@
+# Flow Builder: Design
+
+In short: A desktop tool where a user flow (actions, screens, conditions) generates low-fidelity wireframe screens that can be edited and clicked through, switching freely between the flow and the screens.
+
+2026-12-06 · Tabu
+
+What the app is now. The source of truth for what gets built. When code and this document disagree, one of them changes in the same commit and the Changelog says which.
+
+## Purpose
+
+Tabu designs UI menus for games and apps. Today the flow and the wireframes are drawn separately, so every change is made twice. Here the flow is the starting point and creates every screen it needs; the screens are then edited by hand and clicked through along the flow.
+
+Left out for now: the export Claude converts into a UI Toolkit setup (a later epic; the saved file is kept clean enough for it), high-fidelity styling, sharing and collaboration.
+
+## Users and their jobs
+
+**Tabu, designing a menu.** Builds a flow, opens its screens, arranges and adds components, clicks through the result, and goes back to the flow to change it. Done means the flow and the clickable wireframes agree and show how the menu works.
+
+**Claude, later.** Reads a saved flow file and implements it as UI Toolkit with the project's own components. Needs a file that names every screen, component, action, condition and link plainly.
+
+## Starting the app
+
+Double-clicking `Flow Builder.app` starts a local server in the background and opens the app in the browser. Quitting the applet stops the server. No terminal.
+
+## Modes
+
+Three views of the same flow, switched from a bar at the top. Switching keeps the selection: a screen selected in the flow opens in the screen editor and in play, and the screen shown in play is highlighted in the flow.
+
+- **Flow:** the diagram.
+- **Screens:** the wireframe editor.
+- **Play:** the click-through prototype.
+
+## Flow
+
+Three node types on a canvas:
+
+| Node | Shape | Means |
+|---|---|---|
+| Action | circle | Something the user can do on a screen ("Play now", "Settings") |
+| Screen | rectangle | Something the user sees ("Main menu") |
+| Condition | diamond | A branch on a named condition ("Developer mode") |
+
+Rules:
+
+- An action leaves exactly one screen (the screen it is on) and leads to one screen or one condition.
+- A condition names one condition and has two exits, true and false, each to a screen or an action.
+- One screen is the start screen; the first screen made is the start until another is marked.
+- Nodes are added from a toolbar, dragged, renamed in place, connected by dragging from one node to another, and deleted. The canvas pans and zooms.
+
+## Screens
+
+Every screen node has a screen. A new screen node creates its screen; the screen editor shows a list of screens and one canvas.
+
+- **Generated elements.** Each action leaving a screen puts one button on it, labelled with the action's name, placed in the first free slot of a column. Renaming the action renames the button. The element can be moved, resized and changed to another clickable type (button, positive, negative, toggle, checkbox, list item, card), but not deleted while its action exists in the flow.
+- **Components** are low-fidelity wireframe pieces in greys, dragged from a palette: label, heading, paragraph, button, positive button, negative button, toggle, checkbox, radio group, dropdown, text field, slider, progress bar, image placeholder, icon, divider, list, tabs, panel. Each can be moved, resized, relabelled and deleted.
+- **Patterns** are groups of components inserted together: popup, confirm dialog, header bar, tab bar, settings row (label and toggle), list with items, card grid, toast.
+- **Canvas size:** a preset per screen, starting at 1920 × 1080; also 1280 × 720 and 390 × 844 (phone portrait).
+
+## Conditions
+
+Conditions are named true/false states belonging to the flow.
+
+- A condition node names one. The flow's condition list shows every name used.
+- In play, a conditions panel lists each condition with its value. A value set there is saved with the flow and stays until changed.
+- An action can set one or more conditions to true when it is clicked in play.
+- When play reaches a condition node, it follows the true or false exit by the condition's current value.
+
+## Play
+
+Starts at the start screen, or at the screen selected in the flow. Clicking an element linked to an action follows that action's link: to a screen, or through conditions until a screen is reached. Other components do nothing. A back control returns to the previous screen. A link that leads nowhere shows a short note on the screen instead of moving.
+
+## Deleting, the bin and history
+
+- Deleting a screen node moves it to the bin with its screen layout and the actions leaving it. Restoring puts them back; links to nodes that no longer exist are dropped.
+- Deleting an action removes it and its element from its screen.
+- Every change is recorded. Undo and redo step through them (Cmd-Z, Shift-Cmd-Z), and a history panel lists the changes by name so one can be returned to.
+
+## Files
+
+- A flow is one JSON file in the flows folder, `~/Documents/Flow Builder/` by default.
+- File menu: new, save (Cmd-S), open from the flows folder, export. Export downloads the flow file.
+- The file holds the flow, the screens, the bin, the condition values and the start screen. History is kept for the session only.
+
+## Data
+
+Flow files on disk, in the flows folder, kept until Tabu deletes them. No personal data. The server listens on 127.0.0.1:4327 only.
+
+## Changelog
+
+- 2026-12-06, EPIC-002: first version of this document, from the interview brief.

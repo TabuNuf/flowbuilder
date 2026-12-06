@@ -1,0 +1,75 @@
+# EPIC-002: Flow and screen editor
+
+In short: Tabu can build a full user flow, open its generated screens, add wireframe components, and click through the flow, switching between flow and screens at will.
+Why it exists: Asked for by Tabu on 2026-12-06 in the interview that scoped the tool; it replaces drawing flows and wireframes separately. The UI Toolkit export is a later epic.
+
+Status: Planned
+Design: Design.md, all sections
+Source: interview brief, 2026-12-06
+
+## Findings
+
+1. `[design]` **Desktop start with no terminal** `Decided`
+   - Decided: a stay-open AppleScript applet starts a Node server (no dependencies) on 127.0.0.1:4327 and opens the page; quitting it stops the server. Same pattern as Doit's launcher.
+2. `[design]` **Flow with three node types** `Decided`
+   - Decided: circle = user action, rectangle = screen, diamond = condition. An action leaves one screen and leads to one screen or condition. Nodes are added, dragged, renamed, connected and deleted on a canvas that pans and zooms.
+3. `[design]` **Flow generates the screens** `Decided`
+   - Decided: each screen node has a screen; each action leaving it puts a button labelled with the action's name on it. The button can be moved, restyled and changed; removing the action removes it.
+4. `[design]` **Generated element type and deletion** `Proposed`
+   - Proposed: a generated element can change to another clickable type (button, positive, negative, toggle, checkbox, list item, card) but cannot be deleted while its action exists; renaming the action renames it.
+5. `[design]` **Component palette and patterns** `Decided`
+   - Decided: low-fidelity grey components (button, positive, negative, toggle, checkbox, dropdown and the other basics in Design.md, Screens) and patterns (popup and the others listed there), dragged onto a screen, moved, resized, relabelled, deleted.
+6. `[design]` **Canvas size presets** `Proposed`
+   - Proposed: per screen, 1920 × 1080 by default, also 1280 × 720 and 390 × 844.
+7. `[design]` **Conditions as named true/false states** `Decided`
+   - Decided: values set by hand in play are saved with the flow until changed; an action can set conditions to true when clicked; a diamond follows its true or false exit by the current value.
+8. `[design]` **Play mode and switching** `Decided`
+   - Decided: play starts at the start screen or the selected screen, follows actions and conditions, has a back control; switching modes keeps the current screen selected and highlighted.
+9. `[design]` **Bin for deleted screens** `Decided`
+   - Decided: a deleted screen goes to a bin with its layout and outgoing actions and can be restored; links to nodes that no longer exist are dropped.
+10. `[design]` **History and undo** `Decided`
+    - Decided: every change is recorded; undo and redo, and a history panel listing changes by name. Kept for the session only (proposed: not saved in the file).
+11. `[design]` **Flow files** `Decided`
+    - Decided: new, save, open, export. One JSON file per flow in `~/Documents/Flow Builder/` (folder proposed); export downloads the file. The file names everything plainly so a later export can produce a framework Claude maps onto a project's UI Toolkit components.
+
+## Tasks
+
+- [ ] T-002.1 Scaffold the Node server, test runner and boundary test (done when: npm test passes, including the boundary test and its own proof that it catches a forbidden import)
+- [ ] T-002.2 Add the macOS launcher applet (done when: launcher/build.sh builds Flow Builder.app; double-clicking it opens http://localhost:4327/ and quitting it stops the server)
+- [ ] T-002.3 Build the page shell with mode bar and colour tokens (done when: The page shows a top bar with Flow, Screens and Play and a File menu placeholder; npm test passes including the token test)
+- [ ] T-002.4 Domain: the flow graph and its rules (done when: Unit tests cover adding, linking, renaming, moving and deleting nodes, the link rules, the bin and JSON round trip; npm test passes)
+- [ ] T-002.5 Domain: screens generated from the flow, component and pattern catalogues (done when: Unit tests show a new screen node gets a screen, a new action a labelled button, a rename relabels it and a removal removes it; npm test passes)
+- [ ] T-002.6 Domain: editor facade with named commands, undo and redo (done when: Unit tests show every command can be undone and redone, history lists labels, and jumpTo restores an earlier state; npm test passes)
+- [ ] T-002.7 Store and API for flow files in the flows folder (done when: API tests list, save and load a flow in a temp folder and refuse ../x, an absolute path, a hidden name and a wrong extension; npm test passes)
+- [ ] T-002.8 File menu: new, save, open and export (done when: From the page a flow can be made, saved with Cmd-S, reopened from the list and exported as a .json download; npm test passes)
+- [ ] T-002.9 Flow canvas: add, drag, rename and delete nodes, pan and zoom (done when: In Flow mode the three node shapes can be added from a toolbar, dragged, renamed in place and deleted, and the canvas pans and zooms; npm test passes)
+- [ ] T-002.10 Flow canvas: connect nodes and show links (done when: Dragging from one node to another creates a link the domain allows, shows the domain's reason when not, and condition exits are labelled true and false; npm test passes)
+- [ ] T-002.11 Screen editor: screen list, canvas and generated elements (done when: In Screens mode each screen node has a screen showing its action buttons, which can be selected, moved, resized and changed in type; npm test passes)
+- [ ] T-002.12 Component palette with every basic wireframe component (done when: Every component in Design.md, Screens can be dragged from the palette onto a screen, relabelled and deleted, and renders as a grey low-fi wireframe; npm test passes)
+- [ ] T-002.13 Patterns: popup, dialogs, bars, lists and toast (done when: Every pattern in Design.md, Screens inserts its group of components in one undo step and each piece can then be edited alone; npm test passes)
+- [ ] T-002.14 History and bin panels with keyboard undo (done when: Cmd-Z and Shift-Cmd-Z undo and redo in every mode, the history panel lists changes and returns to one on click, and the bin restores a deleted screen with its layout; npm test passes)
+- [ ] T-002.15 Conditions: list, values and actions that set them (done when: The flow lists every condition name used, an action's properties can set conditions to true, and condition values are saved in the file; npm test passes)
+- [ ] T-002.16 Play mode: click through the flow (done when: Play starts at the start or selected screen, linked elements follow their action through conditions to the next screen, back works, a dead end shows a note, and switching to Flow highlights the current screen; npm test passes)
+- [ ] T-002.17 Check in play (done when: Every check is confirmed, or its failure is a task in this epic)
+
+Added with `doit add`, never by hand (`01-Tasks.md`, The board): a short title, the spec in the description, a Claude task's agent, model and effort in its fields (Tasks, A task for Claude). The last one is "Check in play" for Tabu, when there is anything to check; the last build task blocks it.
+
+## Test plan
+
+- Batch A: T-002.1 to .3 (scaffold, launcher, web shell and tokens): development
+- Batch B: T-002.4 to .7 (domain flow, screens, history and bin, store and API): development
+- Batch C: T-002.8 to .10 (file menu, flow canvas, connections): development
+- Batch D: T-002.11 to .13 (screen editor, palette, patterns): development
+- Batch E: T-002.14 to .16 (history and bin panels, conditions, play): development
+- Performance: none
+- Check in play: T-002.17
+
+## Notes
+
+Decisions and deviations, newest first.
+
+- 2026-12-06: Findings 4 and 6, the session-only history in 10 and the flows folder in 11 are the planner's calls, made to fill gaps in the brief. Tabu confirms or changes them before the epic goes Active.
+
+## Close audit
+
+## For the standard

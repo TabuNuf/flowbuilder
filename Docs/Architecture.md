@@ -1,0 +1,41 @@
+# Architecture
+
+Flow Builder is built from modules wired in one composition root. The general rules are in `Docs/Standard/Core/03-Design.md`; this file holds this project's instance of them. Planned in EPIC-002; the build tasks fill the Modules list and the class diagram.
+
+## Layers
+
+| Tier | Modules | May reference | Never references |
+|---|---|---|---|
+| Domain | `src/domain/` (`flow`, `screens`, `history`), also loaded by the page | lower domain modules only; no `node:` built-ins, no DOM | the store, the server, `web/` |
+| Adapters | `src/store/` (flow files) | the domain, `node:fs`, `node:path`, `node:os` | the server, `web/` |
+| Interface | `src/server/`, `web/` (shell, flow editor, screen editor, play) | the domain's facades; `web/` talks to the server over HTTP only | the store, each other's internals |
+| Composition root | `src/root.js`, `bin/server.js`, `web/main.js` | everything | |
+
+Module order, low to high: flow → screens → history → store → server, web → root.
+
+The domain is plain ES modules with no Node or browser APIs, so the server serves `src/domain/` to the page and both run the same rules.
+
+## How the boundaries are enforced
+
+`test/boundaries.test.js` reads every `import` in `src/`, `bin/` and `web/` and fails when a module imports a tier it may not, per the table above. `test/tokens.test.js` fails on a literal colour in `web/` outside the token blocks.
+
+## Modules
+
+Filled by the build tasks: one line per module, its job, its public surface, what the root gives it.
+
+## Class diagram
+
+```mermaid
+classDiagram
+```
+
+## Departures
+
+| Where | What | Why | Until |
+|---|---|---|---|
+
+## Design hooks
+
+| Hook | Why the later iteration needs it |
+|---|---|
+| The flow file names every screen, element, action, condition and link by id and plain name, with element types from one fixed list | The later export turns it into a framework Claude maps onto each project's UI Toolkit components |
