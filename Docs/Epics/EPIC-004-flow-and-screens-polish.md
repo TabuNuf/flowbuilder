@@ -33,7 +33,7 @@ Related: EPIC-003 Conformance (same files: web/flow-editor/controller.js, web/st
    - Decided: a dotted-paper background that pans and zooms with the flow.
 7. `[design]` **A nicer canvas** `Decided`
    - Seen: the canvas looks plain (00:01:06).
-   - Decided: soft node shadows, a hover state, links and arrowheads in the token greys, the selected one in the accent; tokens only.
+   - Decided (changed 2026-12-06, look direction 3): marker on paper, light and dark, flat strokes with no shadows, a darker stroke on hover, the selected one in the accent, labels in the bundled Patrick Hand font; tokens only (Design.md, Look).
 8. `[design]` **Add a node by dropping a link on empty canvas** `Decided`
    - Seen: a connected node takes two steps, add then link (00:01:15).
    - Decided: a link dropped on empty canvas opens a popup with the node types the link rules allow; the pick is created, named and linked in one undo step.
@@ -55,6 +55,9 @@ Related: EPIC-003 Conformance (same files: web/flow-editor/controller.js, web/st
 14. `[design]` **Areas that group nodes** `Decided`
     - Seen: a large flow cannot be split into areas (00:03:22).
     - Decided: "+ Area" then a drag draws a named, tinted rectangle behind the nodes; its title bar moves it with every node whose centre is inside; its corner resizes it; deleting it leaves the nodes; saved with the flow.
+15. `[design]` **Wireframes and chrome in the same paper look** `Decided`
+    - Seen: Tabu picked look direction 3 (marker on paper) from ten mockups, 2026-12-06; the wireframes and the chrome are still flat greys.
+    - Decided: wireframe components in Screens and Play are drawn in marker on paper with handwritten text; the top bar, panels and dialogs take the paper tones; menus, panels and lists keep the system font (Design.md, Look).
 
 ## Tasks
 
@@ -70,10 +73,11 @@ Related: EPIC-003 Conformance (same files: web/flow-editor/controller.js, web/st
 - [x] T-004.10 Link settings in the panel: direction, flip, line and weight (done when: A controller test changes each setting and flips a link (and gets the refusal reason); a render test finds both arrowheads and the dash pattern; npm test passes)
 - [ ] T-004.11 Drop a link on empty canvas to add a linked node (done when: A controller test drops a link on empty canvas, picks a type and finds the new node linked in one undo step; a drop from a node with no allowed type shows the reason; npm test passes)
 - [ ] T-004.12 Areas on the flow canvas: draw, move with their nodes, resize, rename, delete (done when: Controller tests draw an area, move it with the nodes inside, resize it, rename it and delete it, each one undo step; npm test passes)
-- [ ] T-004.13 Look pass on the flow canvas (done when: The flow canvas under npm start shows soft node shadows, a hover state and token-grey links; tokens.test.js and npm test pass)
+- [ ] T-004.13 Marker-on-paper look on the flow canvas, with the bundled handwriting font (done when: Under npm start the flow canvas shows flat marker strokes, a darker hover stroke and handwritten labels in light and dark; the font is served as font/ttf; tokens.test.js and npm test pass)
 - [ ] T-004.14 Check in play (done when: Every check is confirmed, or its failure is a task in this epic)
 - [ ] T-004.15 Screens: double-click picks one pattern piece in the built app (done when: A screen controller test picks one piece of a pattern with two presses on it, and dblclick is no longer wired in web/screen-editor; npm test passes)
-- [ ] T-004.16 Screen node resize keeps the top-left corner in place (done when: A controller test drags the corner handle and finds the node's top-left corner unchanged and its size changed, in one undo step; npm test passes)
+- [x] T-004.16 Screen node resize keeps the top-left corner in place (done when: A controller test drags the corner handle and finds the node's top-left corner unchanged and its size changed, in one undo step; npm test passes)
+- [ ] T-004.17 Marker-on-paper look in the wireframes and the chrome (done when: Under npm start, Screens and Play show the components in marker on paper with handwritten text, and the top bar and panels in paper tones, in light and dark; tokens.test.js and npm test pass)
 
 ## Test plan
 
@@ -81,6 +85,7 @@ Related: EPIC-003 Conformance (same files: web/flow-editor/controller.js, web/st
 - Batch B: T-004.5 to .7 (domain flow, history, flow-editor render): development
 - Batch C: T-004.8 to .10 (flow-editor controller, properties, render): development
 - Batch D: T-004.11 to .13 and .15 (flow-editor, styles, screen-editor controller): development
+- Batch E: T-004.17 (wireframe, styles, tokens): development
 - Performance: none
 - Check in play: T-004.14
 
@@ -88,6 +93,7 @@ Related: EPIC-003 Conformance (same files: web/flow-editor/controller.js, web/st
 
 Decisions and deviations, newest first.
 
+- 2026-12-06: look direction 3, marker on paper, chosen from ten mockups. Finding 7 changes from soft shadows to paper; T-004.13 is rewritten for it and bundles the font; T-004.17 (finding 15) carries the look to the wireframes and the chrome.
 - 2026-12-06: T-004.8 found why double-click failed in the built app: every press redraws the SVG, so Electron sends no click or dblclick on the replaced element. The flow controller now detects two presses itself. Screens wires dblclick the same way, so T-004.15 was added; T-004.12 uses the controller's detection. Rule for ProjectStandards.md at the close.
 
 - 2026-12-06: the flow file gains optional fields (a screen's `w` and `h`, a link's `both`, `line` and `weight`, a top-level `areas` list). A file without them loads as before; T-004.5 and .6 hold that with a test.
