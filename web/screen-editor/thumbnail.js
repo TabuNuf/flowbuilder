@@ -17,7 +17,9 @@ export function thumbnailPlan(kind, id) {
     ({ w, h } = def);
   } else if (kind === 'pattern' && PATTERNS[id]) {
     const pattern = PATTERNS[id];
-    elements = pattern.parts.map((p) => box({ ...p, items: p.items ?? COMPONENTS[p.type].items }));
+    // Until T-005.8 draws thumbnails with the layout engine: each node of the tree in its own box, stacked at the corner.
+    const nodes = (n) => [n, ...n.children.flatMap(nodes)];
+    elements = nodes(pattern.root).map((n) => box({ type: n.type, label: n.label, items: n.items ?? COMPONENTS[n.type].items, w: Number.isFinite(n.style.width) ? n.style.width : pattern.w, h: Number.isFinite(n.style.height) ? n.style.height : pattern.h }));
     ({ w, h } = pattern);
   } else {
     return null;

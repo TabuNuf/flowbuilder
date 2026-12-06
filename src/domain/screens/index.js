@@ -87,18 +87,23 @@ export class ScreenSet {
     return placed.ok ? { ok: true, id: element.id } : placed;
   }
 
-  // Inserts a pattern's pieces as siblings in `parentId` from `index` on, each at its pattern size. T-005.3 makes a pattern one tree.
+  // Inserts a pattern as one subtree into `parentId` at `index`; returns the root element's id.
   insertPattern(screenId, patternId, { parentId = ROOT_ID, index } = {}) {
     const pattern = PATTERNS[patternId];
     if (!pattern) return refuse(`Unknown pattern: ${patternId}`);
     const parent = this.#container(screenId, parentId);
     if (!parent.ok) return parent;
-    const pieces = pattern.parts.map((p) => ({ ...this.#make(p.type, p.label, p.items), style: { width: p.w, height: p.h } }));
-    const at = index ?? parent.element.children.length;
-    const placed = insertAt(parent.element.children, pieces[0], at);
-    if (!placed.ok) return placed;
-    parent.element.children.splice(at + 1, 0, ...pieces.slice(1));
-    return { ok: true, ids: pieces.map((p) => p.id) };
+    const build = (n) => {
+      const element = this.#make(n.type, n.label, n.items);
+      element.style = Object.fromEntries(STYLE_KEYS.map((k) => [k, { ...element.style, ...n.style }[k]]).filter(([, v]) => v !== undefined));
+      element.children = n.children.map(build);
+      return element;
+    };
+    const seq = this.#seq;
+    const root = build(pattern.root);
+    const placed = insertAt(parent.element.children, root, index);
+    if (!placed.ok) { this.#seq = seq; return placed; }
+    return { ok: true, id: root.id };
   }
 
   // Moves an element into `parentId`, ending at `index` among its new siblings (last when undefined); never into itself or its own subtree.

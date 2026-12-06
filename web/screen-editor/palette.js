@@ -11,7 +11,7 @@ export const GROUPS = [
   { id: 'buttons', name: 'Buttons', types: ['button', 'positive', 'negative'] },
   { id: 'inputs', name: 'Inputs', types: ['toggle', 'checkbox', 'radioGroup', 'dropdown', 'textField', 'slider'] },
   { id: 'display', name: 'Display', types: ['progressBar', 'imagePlaceholder', 'icon', 'list'] },
-  { id: 'layout', name: 'Layout', types: ['divider', 'tabs', 'panel'] },
+  { id: 'layout', name: 'Layout', types: ['divider', 'tabs', 'panel', 'group'] },
 ];
 
 // The groups with each type's display name from the catalogue.

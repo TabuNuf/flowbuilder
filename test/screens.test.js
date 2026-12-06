@@ -260,32 +260,58 @@ test('parseLength reads auto, px numbers and percentages, and says why a length 
 
 test('the catalogue has the components, patterns and sizes of the design, each component with its starting style', () => {
   const palette = Object.entries(COMPONENTS).filter(([, c]) => c.palette).map(([t]) => t);
-  assert.deepEqual(palette, ['label', 'heading', 'paragraph', 'button', 'positive', 'negative', 'toggle', 'checkbox', 'radioGroup', 'dropdown', 'textField', 'slider', 'progressBar', 'imagePlaceholder', 'icon', 'divider', 'list', 'tabs', 'panel']);
+  assert.deepEqual(palette, ['label', 'heading', 'paragraph', 'button', 'positive', 'negative', 'toggle', 'checkbox', 'radioGroup', 'dropdown', 'textField', 'slider', 'progressBar', 'imagePlaceholder', 'icon', 'divider', 'list', 'tabs', 'panel', 'group']);
   assert.deepEqual(Object.keys(PATTERNS), ['popup', 'confirmDialog', 'headerBar', 'tabBar', 'settingsRow', 'listWithItems', 'cardGrid', 'toast']);
   assert.deepEqual(SIZE_PRESETS.map((p) => [p.w, p.h]), [[1920, 1080], [1280, 720], [390, 844]]);
   for (const c of Object.values(COMPONENTS)) {
     assert.ok(c.w > 0 && c.h > 0 && typeof c.label === 'string');
     assert.deepEqual(c.style, { width: c.w, height: c.h });
   }
-  for (const p of Object.values(PATTERNS)) for (const part of p.parts) assert.ok(COMPONENTS[part.type]);
+  const types = (n) => [n.type, ...n.children.flatMap(types)];
+  for (const p of Object.values(PATTERNS)) for (const t of types(p.root)) assert.ok(COMPONENTS[t]);
+  assert.deepEqual([COMPONENTS.group.name, COMPONENTS.group.w, COMPONENTS.group.h], ['Group', 320, 200]);
   assert.throws(() => { COMPONENTS.label.w = 1; });
   assert.throws(() => { COMPONENTS.label.style.width = 1; });
 });
 
-test('inserting a pattern adds its pieces into the parent at the index, each at its pattern size', () => {
+test('every pattern inserts as one element with children, at the index, and returns the root id', () => {
   const { screens, main } = setup();
   const first = screens.addElement(main, 'label').id;
-  const res = screens.insertPattern(main, 'confirmDialog', { index: 0 });
-  assert.equal(res.ok, true);
-  const els = kids(screens, main);
-  assert.equal(els.length, PATTERNS.confirmDialog.parts.length + 1);
-  assert.deepEqual(els.map((e) => e.id), [...res.ids, first]);
-  assert.deepEqual([els[0].type, els[0].style], ['panel', { width: 480, height: 240 }]);
-  assert.equal(els.some((e) => 'groupId' in e), false);
+  const count = (n) => 1 + n.children.reduce((sum, c) => sum + count(c), 0);
+  for (const [id, pattern] of Object.entries(PATTERNS)) {
+    const res = screens.insertPattern(main, id, { index: 0 });
+    assert.equal(res.ok, true, id);
+    assert.equal(kids(screens, main)[0].id, res.id, id);
+    const root = el(screens, main, res.id);
+    assert.equal(root.type, pattern.root.type);
+    assert.equal(flatten(root).length + 1, count(pattern.root), `${id} is one subtree`);
+    assert.equal(kids(screens, main).at(-1).id, first);
+    assert.equal(JSON.stringify(screens.toJSON()).includes('groupId'), false);
+  }
   assert.equal(screens.insertPattern(main, 'nope').ok, false);
-  assert.equal(screens.insertPattern(main, 'tabBar').ok, true);
-  assert.deepEqual(kids(screens, main).at(-1).items, COMPONENTS.tabs.items);
   assert.equal(screens.insertPattern(main, 'toast', { parentId: 'nope' }).ok, false);
+  const before = JSON.stringify(screens.toJSON());
+  assert.equal(screens.insertPattern(main, 'toast', { index: 99 }).ok, false);
+  assert.equal(JSON.stringify(screens.toJSON()), before, 'a refused insert leaves no trace, not even a used id');
+  const tab = screens.insertPattern(main, 'tabBar');
+  assert.deepEqual(flatten(el(screens, main, tab.id)).at(-1).items, COMPONENTS.tabs.items);
+});
+
+test('the popup is an absolute group filling the screen, with a backdrop filling it and a padded column panel', () => {
+  const { screens, main } = setup();
+  const { id } = screens.insertPattern(main, 'popup');
+  const popup = el(screens, main, id);
+  assert.deepEqual(popup.style, { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', justifyContent: 'center', alignItems: 'center' });
+  const [backdrop, panel] = popup.children;
+  assert.deepEqual([backdrop.type, backdrop.style], ['backdrop', { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' }]);
+  assert.equal(panel.style.paddingLeft, 24);
+  assert.deepEqual(panel.children.map((c) => c.type), ['heading', 'paragraph', 'button']);
+  assert.equal(el(screens, main, id).style.flexDirection, undefined, 'column is the default');
+  for (const [pid, dir] of [['settingsRow', 'row'], ['headerBar', 'row'], ['tabBar', 'row'], ['cardGrid', 'row']]) {
+    const r = el(screens, main, screens.insertPattern(main, pid).id);
+    assert.equal(r.style.flexDirection, dir, pid);
+  }
+  assert.equal(el(screens, main, screens.insertPattern(main, 'cardGrid').id).style.flexWrap, 'wrap');
 });
 
 test('canvas size takes a preset only and leaves elements alone', () => {

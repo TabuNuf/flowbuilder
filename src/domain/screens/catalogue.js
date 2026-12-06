@@ -30,6 +30,7 @@ export const COMPONENTS = deepFreeze({
   list: c('List', 320, 180, 'List', { items: ['Item 1', 'Item 2', 'Item 3'] }),
   tabs: c('Tabs', 360, 44, 'Tabs', { items: ['Tab 1', 'Tab 2', 'Tab 3'] }),
   panel: c('Panel', 400, 300, 'Panel'),
+  group: c('Group', 320, 200, 'Group'), // an empty container; the wireframe draws nothing for it
   listItem: c('List item', 320, 56, 'List item', { palette: false }),
   card: c('Card', 240, 160, 'Card', { palette: false }),
   backdrop: c('Backdrop', 560, 400, 'Backdrop', { palette: false }),
@@ -45,40 +46,78 @@ export const SIZE_PRESETS = deepFreeze([
 ]);
 export const DEFAULT_SIZE = Object.freeze({ w: 1920, h: 1080 });
 
-// Pattern parts, drawn in order (later on top): type, label, offset and size. Sizes default to the component's own.
-const part = (type, label, x, y, w, h, items) => ({ type, label, x, y, w: w ?? COMPONENTS[type].w, h: h ?? COMPONENTS[type].h, ...(items ? { items } : {}) });
+// A pattern is a tree: one root node with its layout settings and children. A node's size defaults to its component's.
+// `style` holds only what differs from the component's starting width and height.
+const node = (type, label, style = {}, children = [], items) => ({ type, label, style, children, ...(items ? { items } : {}) });
+const ABSOLUTE_FILL = { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%' };
+const gap = { marginBottom: 16 };
 
+// name, w and h describe the pattern's overall size for the palette picture.
 export const PATTERNS = deepFreeze({
   popup: {
     name: 'Popup', w: 560, h: 400,
-    parts: [part('backdrop', 'Backdrop', 0, 0, 560, 400), part('panel', 'Popup', 40, 40, 480, 320), part('heading', 'Popup title', 64, 64, 432), part('paragraph', 'Popup text', 64, 124, 432, 120), part('button', 'Close', 180, 284)],
+    root: node('group', 'Popup', { ...ABSOLUTE_FILL, justifyContent: 'center', alignItems: 'center' }, [
+      node('backdrop', 'Backdrop', ABSOLUTE_FILL),
+      node('panel', 'Popup', { width: 480, height: 320, paddingLeft: 24, paddingTop: 24, paddingRight: 24, paddingBottom: 24 }, [
+        node('heading', 'Popup title', { width: 432, ...gap }),
+        node('paragraph', 'Popup text', { width: 432, height: 120, ...gap }),
+        node('button', 'Close'),
+      ]),
+    ]),
   },
   confirmDialog: {
     name: 'Confirm dialog', w: 480, h: 240,
-    parts: [part('panel', 'Confirm', 0, 0, 480, 240), part('heading', 'Are you sure?', 24, 24, 432), part('paragraph', 'This cannot be undone.', 24, 80, 432, 60), part('negative', 'Cancel', 24, 168, 200), part('positive', 'Confirm', 256, 168, 200)],
+    root: node('panel', 'Confirm', { width: 480, height: 240, paddingLeft: 24, paddingTop: 24, paddingRight: 24, paddingBottom: 24 }, [
+      node('heading', 'Are you sure?', { width: 432, ...gap }),
+      node('paragraph', 'This cannot be undone.', { width: 432, height: 60, ...gap }),
+      node('group', 'Buttons', { width: 432, height: 48, flexDirection: 'row', justifyContent: 'space-between' }, [
+        node('negative', 'Cancel'),
+        node('positive', 'Confirm'),
+      ]),
+    ]),
   },
   headerBar: {
     name: 'Header bar', w: 800, h: 64,
-    parts: [part('panel', 'Header', 0, 0, 800, 64), part('button', 'Back', 12, 8, 96, 48), part('heading', 'Title', 128, 10, 400)],
+    root: node('panel', 'Header', { width: 800, height: 64, flexDirection: 'row', alignItems: 'center', paddingLeft: 12, paddingRight: 12 }, [
+      node('button', 'Back', { width: 96, marginRight: 20 }),
+      node('heading', 'Title', { width: 400 }),
+    ]),
   },
   tabBar: {
     name: 'Tab bar', w: 480, h: 56,
-    parts: [part('panel', 'Tab bar', 0, 0, 480, 56), part('tabs', 'Tabs', 8, 6, 464)],
+    root: node('panel', 'Tab bar', { width: 480, height: 56, flexDirection: 'row', alignItems: 'center', paddingLeft: 8, paddingRight: 8 }, [
+      node('tabs', 'Tabs', { width: 464 }),
+    ]),
   },
   settingsRow: {
     name: 'Settings row', w: 480, h: 48,
-    parts: [part('label', 'Setting', 0, 10, 240), part('toggle', 'On', 280, 8, 200), part('divider', '', 0, 44, 480)],
+    root: node('group', 'Setting row', { width: 480, height: 48, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, [
+      node('label', 'Setting', { width: 240 }),
+      node('toggle', 'On'),
+    ]),
   },
   listWithItems: {
     name: 'List with items', w: 320, h: 244,
-    parts: [part('heading', 'List', 0, 0, 320), part('listItem', 'Item 1', 0, 52), part('listItem', 'Item 2', 0, 116), part('listItem', 'Item 3', 0, 180)],
+    root: node('group', 'List with items', { width: 320, height: 244 }, [
+      node('heading', 'List', { marginBottom: 8 }),
+      node('listItem', 'Item 1', { marginBottom: 8 }),
+      node('listItem', 'Item 2', { marginBottom: 8 }),
+      node('listItem', 'Item 3'),
+    ]),
   },
   cardGrid: {
     name: 'Card grid', w: 512, h: 336,
-    parts: [part('card', 'Card 1', 0, 0), part('card', 'Card 2', 272, 0), part('card', 'Card 3', 0, 176), part('card', 'Card 4', 272, 176)],
+    root: node('group', 'Card grid', { width: 512, height: 336, flexDirection: 'row', flexWrap: 'wrap' }, [
+      node('card', 'Card 1', { marginRight: 32, marginBottom: 16 }),
+      node('card', 'Card 2', { marginBottom: 16 }),
+      node('card', 'Card 3', { marginRight: 32 }),
+      node('card', 'Card 4'),
+    ]),
   },
   toast: {
     name: 'Toast', w: 320, h: 56,
-    parts: [part('panel', 'Toast', 0, 0, 320, 56), part('label', 'Saved', 16, 14, 288)],
+    root: node('panel', 'Toast', { width: 320, height: 56, flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingRight: 16 }, [
+      node('label', 'Saved', { width: 288 }),
+    ]),
   },
 });

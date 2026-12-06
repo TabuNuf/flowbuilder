@@ -32,7 +32,7 @@ Related: EPIC-003 Conformance (it will rename src/domain/history/ and move fitSc
 ## Tasks
 
 - [x] T-005.1 Screens domain: element tree, layout styles and tree commands (done when: Domain tests build a nested tree, set and refuse styles, place an element into another (refusing its own descendant), resize to px, remove a subtree (refused with a linked element inside), and round-trip it; npm test passes)
-- [ ] T-005.2 Reflow screens from older files into the tree (done when: A test opens an old-form flow file and a bin layout and finds relative children of the root sorted by y then x, sizes kept as px, one group per old groupId; npm test passes)
+- [x] T-005.2 Reflow screens from older files into the tree (done when: A test opens an old-form flow file and a bin layout and finds relative children of the root sorted by y then x, sizes kept as px, one group per old groupId; npm test passes)
 - [ ] T-005.3 Group component and patterns as element trees (done when: Catalogue and pattern tests find a group component and every pattern inserted as one element with children, the popup backdrop absolute and filling the screen; npm test passes)
 - [ ] T-005.4 Editor commands for placing, styling and resizing tree elements (done when: History tests run placeElement, setElementStyle, resizeElement, nudge and removeElements, each one named undo step that undoes and redoes; npm test passes)
 - [ ] T-005.5 Wireframe renderer draws the element tree with flex styles (done when: Render tests find nested divs with the flex styles of each element, parts behind the children, absolute offsets, and the group outline only in edit mode; Play draws the same tree; npm test passes)

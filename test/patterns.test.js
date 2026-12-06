@@ -49,11 +49,13 @@ test.skip('every pattern inserts its pieces in one undo step named for it, shari
   }
 });
 
-test('the popup is a dimmed backdrop, a panel, a title, body text and a close button', () => {
-  assert.deepEqual(PATTERNS.popup.parts.map((p) => p.type), ['backdrop', 'panel', 'heading', 'paragraph', 'button']);
+test('the popup is a group holding a backdrop and a panel with title, body text and a close button', () => {
+  const types = (n) => [n.type, ...n.children.flatMap(types)];
+  assert.deepEqual(types(PATTERNS.popup.root), ['group', 'backdrop', 'panel', 'heading', 'paragraph', 'button']);
   assert.ok(COMPONENTS.backdrop);
   assert.equal(COMPONENTS.backdrop.palette, false);
   assert.equal(describeElement({ id: 'x', type: 'backdrop', label: '', x: 0, y: 0, w: 1, h: 1 }).cls, 'wf wf-backdrop');
+  assert.equal(describeElement({ id: 'x', type: 'group', label: 'G', x: 0, y: 0, w: 1, h: 1 }).children.length, 0, 'a group draws nothing of its own');
 });
 
 // Skipped in T-005.1: the controller still reads the flat x, y model; T-005.8 restores it on the tree.

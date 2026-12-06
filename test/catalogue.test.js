@@ -142,7 +142,7 @@ test('the palette has a thumbnail plan for every component and pattern, fitted i
     assert.ok(plan.w * plan.scale <= THUMB.w + 1e-9 && plan.h * plan.scale <= THUMB.h + 1e-9, `${kind} ${id} fits`);
     for (const e of plan.elements) assert.ok(describeElement(e).children !== undefined);
   }
-  assert.equal(thumbnailPlan('pattern', 'popup').elements.length, 5);
+  assert.equal(thumbnailPlan('pattern', 'popup').elements.length, 6);
   assert.equal(thumbnailPlan('component', 'nope'), null);
 });
 

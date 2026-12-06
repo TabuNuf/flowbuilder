@@ -28,6 +28,7 @@ export const RENDERERS = {
   list: (e) => itemsOf(e).map((item) => part('wf-row', item)),
   tabs: (e) => itemsOf(e).map((item, i) => part(i === 0 ? 'wf-tab wf-on' : 'wf-tab', item)),
   panel: (e) => [part('wf-caption', e.label)],
+  group: () => [], // a container with no drawing of its own
   listItem: (e) => [part('wf-thumb'), part('wf-text', e.label), part('wf-chevron')],
   card: (e) => [part('wf-cross'), part('wf-text', e.label)],
   backdrop: () => [], // a dimmed layer behind a popup
