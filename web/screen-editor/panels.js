@@ -50,28 +50,43 @@ export function createScreenList(host, { onPick }) {
   };
 }
 
-// The colour field of a visual element: a colour input and a None button. With none set the picker rests on the paper colour.
-function colourControl(props, onStyle) {
+// A token's colour as a colour input takes it, read from the page.
+function tokenHex(token) {
   const probe = el('span');
-  probe.style.color = 'var(--paper)';
+  probe.style.color = `var(${token})`;
   document.body.append(probe);
-  const paper = rgbToHex(getComputedStyle(probe).color);
+  const hex = rgbToHex(getComputedStyle(probe).color);
   probe.remove();
-  const f = colourField(props.color, paper);
-  const wrap = el('div', 'se-colour');
-  const input = el('input');
-  input.type = 'color';
-  input.dataset.field = 'colour';
-  if (f.shown) input.value = f.shown;
-  input.classList.toggle('is-default', f.isNone);
-  input.addEventListener('change', () => onStyle(props.id, { backgroundColor: input.value }));
-  const none = el('button', 'se-none', 'None');
-  none.type = 'button';
-  none.dataset.field = 'colour-none';
-  none.disabled = f.isNone;
-  none.addEventListener('click', () => onStyle(props.id, { backgroundColor: null }));
-  wrap.append(input, none);
-  return field('Colour', wrap);
+  return hex;
+}
+
+const COLOURS = [
+  { key: 'backgroundColor', name: 'Fill', rest: '--paper' },
+  { key: 'borderColor', name: 'Line', rest: '--wire-stroke' },
+  { key: 'color', name: 'Text', rest: '--text' },
+];
+
+// Fill, line and text colour: a colour input and a None button each, one setElementStyle per change. With none set the
+// picker rests on the colour the component draws with. Several selected elements take one change together.
+function colourControls(props, onStyle) {
+  const target = props.ids ?? props.id;
+  return COLOURS.map(({ key, name, rest }) => {
+    const f = colourField(props.colours?.[key] ?? null, tokenHex(rest));
+    const wrap = el('div', 'se-colour');
+    const input = el('input');
+    input.type = 'color';
+    input.dataset.field = `colour:${key}`;
+    if (f.shown) input.value = f.shown;
+    input.classList.toggle('is-default', f.isNone);
+    input.addEventListener('change', () => onStyle(target, { [key]: input.value }));
+    const none = el('button', 'se-none', 'None');
+    none.type = 'button';
+    none.dataset.field = `colour-none:${key}`;
+    none.disabled = f.isNone;
+    none.addEventListener('click', () => onStyle(target, { [key]: null }));
+    wrap.append(input, none);
+    return field(name, wrap);
+  });
 }
 
 export function createProperties(host, { onSize, onLabel, onType, onItems, onStyle, onDelete, onLeads }) {
@@ -107,7 +122,7 @@ export function createProperties(host, { onSize, onLabel, onType, onItems, onSty
           box.append(field('Items, one per line', items, 'items'));
         },
         layout: layoutSection,
-        colour: () => box.append(colourControl(props, onStyle)),
+        colour: () => box.append(...colourControls(props, onStyle)),
         delete: () => {
           if (props.linked) box.append(el('p', 'se-note', `\u2197 Deleting it also deletes the action ${props.label} from the flow.`));
           const del = el('button', 'se-delete', 'Delete');

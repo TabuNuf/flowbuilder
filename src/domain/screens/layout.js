@@ -44,7 +44,9 @@ export const STYLE = deepFreeze({
   paddingTop: padding('Padding top'),
   paddingRight: padding('Padding right'),
   paddingBottom: padding('Padding bottom'),
-  backgroundColor: { kind: 'color', group: 'appearance', name: 'Colour', default: undefined },
+  backgroundColor: { kind: 'color', group: 'appearance', name: 'Fill', default: undefined },
+  borderColor: { kind: 'color', group: 'appearance', name: 'Line', default: undefined },
+  color: { kind: 'color', group: 'appearance', name: 'Text', default: undefined },
 });
 
 export const STYLE_KEYS = Object.freeze(Object.keys(STYLE));
@@ -84,7 +86,7 @@ export function checkStyle(key, value) {
     return spec.values.includes(value) ? ok(value) : refuse(`${spec.name} is one of ${spec.values.join(', ')}`);
   }
   if (spec.kind === 'color') {
-    return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? ok(value.toLowerCase()) : refuse('Colour is a #rrggbb value');
+    return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? ok(value.toLowerCase()) : refuse(`${spec.name} colour is a #rrggbb value`);
   }
   if (spec.kind === 'number') {
     const n = typeof value === 'string' && NUMBER.test(value.trim()) ? Number(value) : value;

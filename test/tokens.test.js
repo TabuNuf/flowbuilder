@@ -76,3 +76,14 @@ test('wireframes write in the handwriting font and the chrome takes the paper to
     assert.ok(uses.every((family) => family !== 'grey'), `${role} still reads a grey: ${uses}`);
   }
 });
+
+test('positive and negative buttons are drawn from their own fill and line tokens, set in light and dark, with the line colour over the strokes', () => {
+  const wf = fs.readFileSync(path.join(root, 'web/wireframe/wireframe.css'), 'utf8');
+  assert.match(wf, /\.wf-positive \{[^}]*background: var\(--wf-positive-fill\)[^}]*border-color: var\(--wf-positive-line\)/);
+  assert.match(wf, /\.wf-negative \{[^}]*background: var\(--wf-negative-fill\)[^}]*border-color: var\(--wf-negative-line\)/);
+  assert.match(wf, /\.wf-pill \{[^}]*var\(--wf-line, var\(--wire-stroke\)\)/);
+  const tokens = fs.readFileSync(path.join(root, 'web/tokens.css'), 'utf8');
+  for (const token of ['--wf-positive-fill', '--wf-positive-line', '--wf-negative-fill', '--wf-negative-line']) {
+    assert.equal([...tokens.matchAll(new RegExp(`\\s${token}: var\\(--`, 'g'))].length, 3, token);
+  }
+});

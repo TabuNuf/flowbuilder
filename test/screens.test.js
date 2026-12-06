@@ -231,7 +231,7 @@ test('removeElement removes the subtree and names the actions of the generated e
 test('the style table has UI Toolkit names and defaults', () => {
   assert.deepEqual(STYLE_KEYS, ['position', 'left', 'top', 'right', 'bottom', 'width', 'height', 'minWidth', 'minHeight', 'maxWidth', 'maxHeight',
     'flexDirection', 'flexWrap', 'justifyContent', 'alignItems', 'alignContent', 'alignSelf', 'flexGrow', 'flexShrink', 'flexBasis',
-    'marginLeft', 'marginTop', 'marginRight', 'marginBottom', 'paddingLeft', 'paddingTop', 'paddingRight', 'paddingBottom', 'backgroundColor']);
+    'marginLeft', 'marginTop', 'marginRight', 'marginBottom', 'paddingLeft', 'paddingTop', 'paddingRight', 'paddingBottom', 'backgroundColor', 'borderColor', 'color']);
   const d = resolveStyle({});
   assert.deepEqual([d.position, d.flexDirection, d.alignItems, d.flexGrow, d.flexShrink, d.width, d.left, d.marginTop, d.maxWidth], ['relative', 'column', 'stretch', 0, 1, 'auto', 'auto', 0, 'none']);
   assert.equal(resolveStyle({ flexGrow: 3 }).flexGrow, 3);
@@ -384,6 +384,26 @@ test('a saved group loads as a visual element, in fromJSON and put', () => {
   assert.deepEqual(flatten(set.get('s1').root).map((e) => e.type), ['visualElement', 'visualElement']);
   set.put('s2', { size: { w: 1920, h: 1080 }, root: JSON.parse(JSON.stringify(tree)) });
   assert.equal(set.get('s2').root.children[0].type, 'visualElement');
+});
+
+test('borderColor and color are colours like backgroundColor: appearance, #rrggbb lower-cased, cleared by null, kept by type defaults', () => {
+  for (const [key, name] of [['backgroundColor', 'Fill'], ['borderColor', 'Line'], ['color', 'Text']]) {
+    assert.deepEqual([STYLE[key].kind, STYLE[key].group, STYLE[key].name], ['color', 'appearance', name]);
+  }
+  const screens = new ScreenSet();
+  const flow = new FlowGraph();
+  const main = flow.addNode('screen', { name: 'Main' }).id;
+  screens.sync(flow);
+  const id = screens.addElement(main, 'positive').id;
+  assert.equal(screens.setElementStyle(main, id, { borderColor: '#AA0000', color: '#00BB00' }).ok, true);
+  assert.deepEqual([el(screens, main, id).style.borderColor, el(screens, main, id).style.color], ['#aa0000', '#00bb00']);
+  assert.match(screens.setElementStyle(main, id, { color: 'green' }).reason, /^Text colour/);
+  assert.equal(screens.setTypeDefault('positive', { ...el(screens, main, id).style, backgroundColor: '#112233' }).ok, true);
+  assert.deepEqual(screens.defaults().positive, { ...screens.defaults().positive, backgroundColor: '#112233', borderColor: '#aa0000', color: '#00bb00' });
+  const fresh = screens.addElement(main, 'positive').id;
+  assert.equal(el(screens, main, fresh).style.borderColor, '#aa0000', 'a new element of the type starts with the colours');
+  assert.equal(screens.setElementStyle(main, id, { borderColor: null }).ok, true);
+  assert.equal('borderColor' in el(screens, main, id).style, false);
 });
 
 test('backgroundColor takes #rrggbb (lower-cased), is refused otherwise and cleared by null', () => {

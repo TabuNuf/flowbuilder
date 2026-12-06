@@ -385,7 +385,7 @@ test('Shift-click adds and takes out elements; the panel shows the shared fields
   assert.equal(controller.overlay().handles.length, 2, 'handles on each');
   const props = controller.properties();
   assert.equal(props.group, true);
-  assert.deepEqual(propertiesModel({ screenId: screen, props }), { mode: 'group', heading: '2 elements', sections: ['layout', 'delete'] });
+  assert.deepEqual(propertiesModel({ screenId: screen, props }), { mode: 'group', heading: '2 elements', sections: ['layout', 'colour', 'delete'] });
   const layout = controller.layout();
   assert.ok(layout.mixed.includes('flexGrow'));
   const grow = layoutModel(layout.style, { mixed: layout.mixed }).flatMap((g) => g.fields).find((f) => f.key === 'flexGrow');

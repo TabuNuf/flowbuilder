@@ -239,9 +239,9 @@ test('each layout change is one setElementStyle, an empty selection edits the ro
 test('the panel shows only the element with an element selected, and the screen properties otherwise', async () => {
   const { propertiesModel, colourField, rgbToHex } = await import('../web/screen-editor/props-model.js');
   const el = { id: 'e1', type: 'button', typeName: 'Button', items: null };
-  assert.deepEqual(propertiesModel({ screenId: 's', props: el }), { mode: 'element', heading: 'Button', sections: ['label', 'type', 'layout', 'delete'] });
+  assert.deepEqual(propertiesModel({ screenId: 's', props: el }), { mode: 'element', heading: 'Button', sections: ['label', 'type', 'layout', 'colour', 'delete'] });
   assert.ok(!propertiesModel({ screenId: 's', props: el }).sections.includes('size'), 'no canvas size with an element selected');
-  assert.deepEqual(propertiesModel({ screenId: 's', props: { ...el, items: ['a'], type: 'list', typeName: 'List' } }).sections, ['label', 'type', 'items', 'layout', 'delete']);
+  assert.deepEqual(propertiesModel({ screenId: 's', props: { ...el, items: ['a'], type: 'list', typeName: 'List' } }).sections, ['label', 'type', 'items', 'layout', 'colour', 'delete'], 'every element has its colours');
   assert.deepEqual(propertiesModel({ screenId: 's', props: null }), { mode: 'screen', heading: 'Screen', sections: ['size', 'layout'] });
   assert.equal(propertiesModel({ screenId: null, props: null }).mode, 'none');
   const ve = propertiesModel({ screenId: 's', props: { ...el, type: 'visualElement', typeName: 'Visual element' } });

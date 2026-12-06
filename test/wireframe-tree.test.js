@@ -58,6 +58,13 @@ test('a visual element draws its background colour inline, and no other element 
   assert.equal(find(describeScreen(root), 'v').style.backgroundColor, '#ffcc00');
 });
 
+test('fill, line and text colours are drawn inline over the component, and the line colour reaches its own strokes', () => {
+  const root = el('root', 'panel', {}, [el('t', 'toggle', { backgroundColor: '#ffcc00', borderColor: '#aa0000', color: '#00bb00' }), el('p', 'positive', {})]);
+  const t = find(describeScreen(root), 't');
+  assert.deepEqual([t.style.backgroundColor, t.style.borderColor, t.style.color, t.style['--wf-line']], ['#ffcc00', '#aa0000', '#00bb00', '#aa0000']);
+  assert.equal(find(describeScreen(root), 'p').style['--wf-line'], undefined, 'no line colour: the component draws its own');
+});
+
 test('a relative element is drawn without offsets', () => {
   const shape = describeScreen(el('root', 'panel', {}, [el('r', 'button', { left: 4, top: 6, width: 40 })]));
   assert.deepEqual(find(shape, 'r').style, { width: '40px' });

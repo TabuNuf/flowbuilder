@@ -3,17 +3,21 @@
 
 import { COMPONENTS, CLICKABLE_TYPES, STYLE_KEYS } from '/domain/screens/index.js';
 
+// The colour keys every element shows in the panel, in order: fill, line, text.
+export const COLOUR_KEYS = Object.freeze(['backgroundColor', 'borderColor', 'color']);
+const coloursOf = (style) => Object.fromEntries(COLOUR_KEYS.map((k) => [k, style?.[k] ?? null]));
+
 // The properties of one element with its measured box (canvas units, rounded): what the controller's properties() returns.
 export function elementProps(e, box = { x: 0, y: 0, w: 0, h: 0 }, leads = null) {
   const linked = e.actionId !== undefined;
   const types = (linked ? CLICKABLE_TYPES : Object.keys(COMPONENTS)).map((type) => ({ type, name: COMPONENTS[type].name }));
   const [x, y, w, h] = [box.x, box.y, box.w, box.h].map(Math.round);
-  return { id: e.id, label: e.label, type: e.type, typeName: COMPONENTS[e.type]?.name ?? e.type, color: e.style?.backgroundColor ?? null, types, linked, items: e.items ?? null, leads, x, y, w, h };
+  return { id: e.id, label: e.label, type: e.type, typeName: COMPONENTS[e.type]?.name ?? e.type, color: e.style?.backgroundColor ?? null, colours: coloursOf(e.style), types, linked, items: e.items ?? null, leads, x, y, w, h };
 }
 
-// Several selected elements: the panel heads the count and shows the fields they share.
+// Several selected elements: the panel heads the count and shows the fields they share (a colour that differs shows none).
 export function groupProps(elements) {
-  return { group: true, ids: elements.map((e) => e.id), count: elements.length, typeName: `${elements.length} elements` };
+  return { group: true, ids: elements.map((e) => e.id), count: elements.length, typeName: `${elements.length} elements`, colours: coloursOf(sharedStyle(elements).style) };
 }
 
 // The style several elements share: a key every one holds with the same value (or none holds), and the keys whose
@@ -44,17 +48,16 @@ export function leadsTo(flow, screenId, e) {
 export function propertiesModel({ screenId, props }) {
   if (!screenId) return { mode: 'none', heading: 'Properties', sections: [] };
   if (!props) return { mode: 'screen', heading: 'Screen', sections: ['size', 'layout'] };
-  if (props.group) return { mode: 'group', heading: props.typeName, sections: ['layout', 'delete'] };
+  if (props.group) return { mode: 'group', heading: props.typeName, sections: ['layout', 'colour', 'delete'] };
   const sections = ['label', 'type'];
   if (props.leads) sections.push('leads');
   if (props.items) sections.push('items');
-  sections.push('layout');
-  if (props.type === 'visualElement') sections.push('colour');
-  sections.push('delete');
+  sections.push('layout', 'colour', 'delete');
   return { mode: 'element', heading: props.typeName, sections };
 }
 
-// The colour field: what is stored (null for none), and what the picker shows, which is the paper colour while none is set.
+// A colour field: what is stored (null for none), and what the picker shows, which is the resting colour (the paper for
+// a fill, the marker for a line or text) while none is set.
 export function colourField(stored, paperHex) {
   return { value: stored ?? null, shown: stored ?? paperHex, isNone: stored == null };
 }

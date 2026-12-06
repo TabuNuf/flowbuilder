@@ -37,8 +37,11 @@ export const RENDERERS = Object.freeze({
 const UNITLESS = new Set(['flexGrow', 'flexShrink']);
 
 // An element's stored style as CSS: the keys are CSS properties already; numbers are px, except grow and shrink.
+// A line colour also goes to --wf-line, which the component's own strokes (wireframe.css) draw with.
 export function cssOf(style = {}) {
-  return Object.fromEntries(Object.entries(style).map(([k, v]) => [k, typeof v === 'number' && !UNITLESS.has(k) ? `${v}px` : String(v)]));
+  const css = Object.fromEntries(Object.entries(style).map(([k, v]) => [k, typeof v === 'number' && !UNITLESS.has(k) ? `${v}px` : String(v)]));
+  if (style.borderColor) css['--wf-line'] = style.borderColor;
+  return css;
 }
 
 // One element's box: its parts in a layer behind, then `children` (already described) in flow order.
@@ -82,7 +85,10 @@ export function toDom(doc, shape) {
   const el = doc.createElement(shape.tag);
   el.className = shape.cls;
   if (shape.text !== undefined) el.textContent = shape.text;
-  if (shape.style) Object.assign(el.style, shape.style);
+  for (const [k, v] of Object.entries(shape.style ?? {})) {
+    if (k.startsWith('--')) el.style.setProperty(k, v);
+    else el.style[k] = v;
+  }
   if (shape.data) Object.assign(el.dataset, shape.data);
   for (const child of shape.children ?? []) el.append(toDom(doc, child));
   return el;
