@@ -38,7 +38,7 @@ Filled by the build tasks: one line per module, its job, its public surface, wha
 | `web/events/` | Event bus carrying facts between page modules | `createEvents()` → `on`, `emit` | |
 | `web/flow-editor/` | Flow mode: the SVG node canvas. Add (toolbar), drag, rename in place, delete, make start screen, connect by dragging from an edge handle (true then false from a condition, swap from the link's menu), pan and zoom; selecting a screen calls `selection.select(id)`. Pure parts (`geometry.js`, `viewport.js`, `links.js`, `actions.js`) and a DOM-free `CanvasController`; `render.js` and `chrome.js` are thin DOM | `createFlowEditor({selection})` → `{name: 'flow', mount(container, editor), unmount()}` | the selection |
 | `web/selection/` | The screen the modes share: page state, kept off the Editor. Clears itself when the screen is deleted or gone after undo; emits `screen-selected {screenId}` | `createSelection({editor, events})` → `get()`, `select(id)` | the editor, events |
-| `web/screen-editor/` | Screens mode: a screen list, the canvas at the screen's size scaled to fit, a properties panel. Select, drag to move (8 px grid), corner handles to resize, arrow keys nudge (1, Shift 10), label, size, type (linked elements: clickable types only, link mark, no delete). Pure parts: `geometry.js` (snap, fit, hit tests, resize, nudge), `render.js` (every element type as a shape tree, `toDom`), a DOM-free `ScreenController`; `panels.js` and `index.js` are thin DOM | `createScreenEditor({selection})` → `{name: 'screens', mount(container, editor), unmount()}`; also exports `renderElement`, `describeElement` | the selection |
+| `web/screen-editor/` | Screens mode: a screen list, the canvas at the screen's size scaled to fit, a properties panel. Select, drag to move (8 px grid), corner handles to resize, arrow keys nudge (1, Shift 10), label, size, type (linked elements: clickable types only, link mark, no delete). The palette lists the catalogue's components in five groups (text, buttons, inputs, display, layout), dragged onto the canvas or clicked to add at its centre; items of multi-item components are edited as lines. Pure parts: `geometry.js` (snap, fit, hit tests, resize, nudge), `render.js` (every element type as a shape tree, `toDom`), `palette.js` (groups, drag payloads), a DOM-free `ScreenController`; `panels.js`, the palette's DOM and `index.js` are thin DOM | `createScreenEditor({selection})` → `{name: 'screens', mount(container, editor), unmount()}`; also exports `renderElement`, `describeElement` | the selection |
 | `web/play/` | The Play mode, a placeholder until built | `createPlayMode({selection})` → `{name, mount(container, editor), unmount()}` | the selection |
 | `web/main.js` | Page composition root | | |
 | `electron/` | Desktop shell: single instance, one window on the server URL, the save dialog for an exported flow (`will-download`), closes the server on quit | `electron/main.js` (composition root, nothing imports it) | |
@@ -145,6 +145,7 @@ classDiagram
         +setType(id, type)
         +setItems(id, text)
         +setSize(preset)
+        +addComponent(type, at) id
         +removeSelection()
         +snapshot() object
     }

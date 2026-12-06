@@ -234,3 +234,16 @@ body {
   background: var(--accent);
   border-radius: 6px;
 }
+.se-palette section { margin-bottom: 8px; }
+.se-piece {
+  display: inline-block;
+  margin: 0 4px 4px 0;
+  padding: 3px 8px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  cursor: grab;
+}
+.se-piece:hover { background: var(--surface-raised); }

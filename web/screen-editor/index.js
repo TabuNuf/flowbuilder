@@ -4,6 +4,7 @@ import { ScreenController } from './controller.js';
 import { createScreenList, createProperties, createNotice } from './panels.js';
 import { renderElement } from './render.js';
 import { handlePoints } from './geometry.js';
+import { createPalette, DRAG_TYPE, parsePayload } from './palette.js';
 
 export { renderElement, describeElement } from './render.js';
 
@@ -37,6 +38,7 @@ export function createScreenEditor({ selection }) {
       const getSize = () => { const r = wrap.getBoundingClientRect(); return { w: Math.max(r.width - 32, 1), h: Math.max(r.height - 32, 1) }; };
       const controller = new ScreenController({ editor, selection, getSize, ui: { changed: () => draw(), notify } });
       const list = createScreenList(side, { onPick: (id) => controller.selectScreen(id) });
+      createPalette(side, { onAddComponent: (type) => controller.addComponent(type) });
       const props = createProperties(aside, {
         onSize: (v) => controller.setSize(v),
         onLabel: (id, text) => controller.setLabel(id, text),
@@ -89,6 +91,13 @@ export function createScreenEditor({ selection }) {
         on(canvas, 'pointermove', (e) => controller.pointerMove(point(e))),
         on(canvas, 'pointerup', () => controller.pointerUp()),
         on(canvas, 'pointercancel', () => controller.pointerUp()),
+        on(canvas, 'dragover', (e) => { if (e.dataTransfer?.types.includes(DRAG_TYPE)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }),
+        on(canvas, 'drop', (e) => {
+          const piece = parsePayload(e.dataTransfer?.getData(DRAG_TYPE));
+          if (!piece) return;
+          e.preventDefault();
+          if (piece.kind === 'component') controller.addComponent(piece.id, point(e));
+        }),
         on(window, 'resize', draw),
         on(document, 'keydown', (e) => {
           if (/^(input|textarea|select)$/i.test(e.target?.tagName ?? '') || document.querySelector('dialog[open]')) return;

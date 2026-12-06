@@ -2,7 +2,7 @@
 // and the property changes. Every change goes through the Editor, so it is recorded; a refusal's reason goes to ui.notify.
 // The page feeds pointer positions in canvas units (page pixels divided by the scale). ui: {changed(), notify(text)}.
 import { COMPONENTS, CLICKABLE_TYPES, SIZE_PRESETS } from '/domain/screens/index.js';
-import { hitElement, hitHandle, moveDelta, resizeRect, nudgeStep, fitScale } from './geometry.js';
+import { hitElement, hitHandle, moveDelta, resizeRect, nudgeStep, fitScale, centredAt, clampTo } from './geometry.js';
 
 const THRESHOLD = 3; // page pixels a press must travel before it is a drag
 
@@ -161,6 +161,18 @@ export class ScreenController {
     const size = this.screen?.size;
     if (preset && size && (preset.w !== size.w || preset.h !== size.h)) this.#apply(this.#editor.setCanvasSize(this.screenId, preset.w, preset.h));
     this.#ui.changed();
+  }
+
+  // Adds a component centred on a canvas point (the drop), or on the screen's centre (a click); selects it.
+  addComponent(type, at = null) {
+    const size = this.screen?.size;
+    const def = COMPONENTS[type];
+    if (!size || !def) return null;
+    const pos = clampTo(size, centredAt(at ?? { x: size.w / 2, y: size.h / 2 }, def.w, def.h), def.w, def.h);
+    const res = this.#apply(this.#editor.addElement(this.screenId, type, pos));
+    if (res?.ok) this.selected = [res.id];
+    this.#ui.changed();
+    return res?.ok ? res.id : null;
   }
 
   #commit(d) {

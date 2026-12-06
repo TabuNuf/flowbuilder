@@ -1,0 +1,56 @@
+// The palette: every catalogue component in groups, to drag onto the canvas or click to add at its centre.
+// The lists and the drag payload are plain functions for tests; createPalette is the thin DOM over them.
+import { COMPONENTS } from '/domain/screens/index.js';
+
+export const DRAG_TYPE = 'application/x-flowbuilder-piece';
+
+// Palette order and grouping; a test keeps it equal to the catalogue's palette components.
+export const GROUPS = [
+  { id: 'text', name: 'Text', types: ['label', 'heading', 'paragraph'] },
+  { id: 'buttons', name: 'Buttons', types: ['button', 'positive', 'negative'] },
+  { id: 'inputs', name: 'Inputs', types: ['toggle', 'checkbox', 'radioGroup', 'dropdown', 'textField', 'slider'] },
+  { id: 'display', name: 'Display', types: ['progressBar', 'imagePlaceholder', 'icon', 'list'] },
+  { id: 'layout', name: 'Layout', types: ['divider', 'tabs', 'panel'] },
+];
+
+// The groups with each type's display name from the catalogue.
+export function paletteGroups() {
+  return GROUPS.map((g) => ({ id: g.id, name: g.name, entries: g.types.map((type) => ({ type, name: COMPONENTS[type].name })) }));
+}
+
+export const dragPayload = (kind, id) => `${kind}:${id}`;
+
+// The piece named by a drag payload, or null for anything else.
+export function parsePayload(text) {
+  const [kind, ...rest] = String(text ?? '').split(':');
+  const id = rest.join(':');
+  return (kind === 'component' || kind === 'pattern') && id ? { kind, id } : null;
+}
+
+function entry(label, payload, onClick) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'se-piece';
+  b.textContent = label;
+  b.draggable = true;
+  b.addEventListener('click', onClick);
+  b.addEventListener('dragstart', (e) => {
+    e.dataTransfer.setData(DRAG_TYPE, payload);
+    e.dataTransfer.effectAllowed = 'copy';
+  });
+  return b;
+}
+
+export function createPalette(host, { onAddComponent }) {
+  const box = document.createElement('div');
+  box.className = 'se-palette';
+  for (const group of paletteGroups()) {
+    const section = document.createElement('section');
+    const heading = document.createElement('h3');
+    heading.className = 'se-heading';
+    heading.textContent = group.name;
+    section.append(heading, ...group.entries.map((e) => entry(e.name, dragPayload('component', e.type), () => onAddComponent(e.type))));
+    box.append(section);
+  }
+  host.append(box);
+}

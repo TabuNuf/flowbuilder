@@ -1,0 +1,127 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import './helpers/web.js';
+import { Editor } from '../src/domain/history/index.js';
+import { COMPONENTS } from '../src/domain/screens/index.js';
+
+const { RENDERERS, describeElement } = await import('../web/screen-editor/render.js');
+const { GROUPS, paletteGroups, dragPayload, parsePayload } = await import('../web/screen-editor/palette.js');
+const { ScreenController } = await import('../web/screen-editor/controller.js');
+const { createSelection } = await import('../web/selection/index.js');
+const { createEvents } = await import('../web/events/index.js');
+
+const sample = (type) => ({ id: 'e1', type, label: COMPONENTS[type].label, x: 0, y: 0, w: COMPONENTS[type].w, h: COMPONENTS[type].h, ...(COMPONENTS[type].items ? { items: [...COMPONENTS[type].items] } : {}) });
+const classes = (shape) => [shape.cls, ...shape.children.flatMap(classes)].join(' ').split(' ');
+
+test('every catalogue type has a renderer, and every renderer is for a catalogue type', () => {
+  assert.deepEqual(Object.keys(RENDERERS).sort(), Object.keys(COMPONENTS).sort());
+});
+
+test('every type renders as a wireframe box carrying its own class, and the stylesheet styles it', () => {
+  const css = fs.readFileSync(new URL('../web/wireframe.css', import.meta.url), 'utf8');
+  for (const type of Object.keys(COMPONENTS)) {
+    const shape = describeElement(sample(type));
+    assert.equal(shape.cls, `wf wf-${type}`);
+    assert.ok(new RegExp(`\\.wf-${type}\\b`).test(css), `wireframe.css has no rule for wf-${type}`);
+  }
+  assert.ok(!/#[0-9a-f]{3,8}\b|rgba?\(/i.test(css), 'colours come from tokens');
+});
+
+test('the recognisable shapes: pill, box, chevron, knob, cross', () => {
+  assert.ok(classes(describeElement(sample('toggle'))).includes('wf-pill'));
+  assert.ok(classes(describeElement(sample('checkbox'))).includes('wf-box'));
+  assert.ok(classes(describeElement(sample('dropdown'))).includes('wf-chevron'));
+  assert.ok(classes(describeElement(sample('slider'))).includes('wf-knob'));
+  assert.ok(classes(describeElement(sample('imagePlaceholder'))).includes('wf-cross'));
+  assert.ok(classes(describeElement(sample('progressBar'))).includes('wf-fill'));
+});
+
+test('multi-item components draw one part per item, and follow an edited list', () => {
+  for (const type of ['radioGroup', 'list', 'tabs']) {
+    const shape = describeElement({ ...sample(type), items: ['A', 'B', 'C', 'D'] });
+    assert.deepEqual(shape.children.map((c) => c.text ?? c.children.at(-1).text), ['A', 'B', 'C', 'D'], type);
+  }
+  assert.equal(describeElement({ ...sample('dropdown'), items: ['First', 'Second'] }).children[0].text, 'First');
+  assert.equal(describeElement({ ...sample('list'), items: [] }).children.length, COMPONENTS.list.items.length, 'no items falls back to the catalogue sample');
+});
+
+test('the palette lists exactly the catalogue components marked for it, once each, in the five groups', () => {
+  assert.deepEqual(GROUPS.map((g) => g.id), ['text', 'buttons', 'inputs', 'display', 'layout']);
+  const listed = paletteGroups().flatMap((g) => g.entries.map((e) => e.type));
+  const expected = Object.keys(COMPONENTS).filter((t) => COMPONENTS[t].palette);
+  assert.deepEqual([...listed].sort(), [...expected].sort());
+  assert.equal(new Set(listed).size, listed.length);
+  assert.equal(paletteGroups()[2].entries.find((e) => e.type === 'radioGroup').name, 'Radio group');
+});
+
+test('Design.md names every palette component', () => {
+  const design = fs.readFileSync(new URL('../Docs/Design/Design.md', import.meta.url), 'utf8');
+  const line = design.split('\n').find((l) => l.startsWith('- **Components**'));
+  const names = line.match(/dragged from a palette: ([^.]+)\./)[1].split(', ').map((n) => n.replace(/^and /, '').toLowerCase());
+  const have = paletteGroups().flatMap((g) => g.entries.map((e) => e.name.toLowerCase()));
+  assert.deepEqual([...names].sort(), [...have].sort());
+});
+
+test('drag payloads round trip and refuse anything else', () => {
+  assert.deepEqual(parsePayload(dragPayload('component', 'toggle')), { kind: 'component', id: 'toggle' });
+  assert.deepEqual(parsePayload(dragPayload('pattern', 'popup')), { kind: 'pattern', id: 'popup' });
+  assert.equal(parsePayload(''), null);
+  assert.equal(parsePayload('text/plain'), null);
+  assert.equal(parsePayload('other:x'), null);
+  assert.equal(parsePayload(undefined), null);
+});
+
+function setup() {
+  const editor = new Editor();
+  const selection = createSelection({ editor, events: createEvents() });
+  const controller = new ScreenController({ editor, selection, getSize: () => ({ w: 960, h: 540 }), ui: { changed() {}, notify() {} } });
+  const screen = editor.addNode('screen', { name: 'Main', x: 0, y: 0 }).id;
+  return { editor, controller, screen, elements: () => editor.state().screens[screen].elements };
+}
+
+test('every palette component can be added by a drop, relabelled and deleted, each as one history entry', () => {
+  const { editor, controller, elements } = setup();
+  for (const type of paletteGroups().flatMap((g) => g.entries.map((e) => e.type))) {
+    const before = editor.entries().length;
+    const id = controller.addComponent(type, { x: 600, y: 400 });
+    assert.ok(id, type);
+    assert.equal(editor.entries().length, before + 1, `adding ${type} is one entry`);
+    const e = elements().find((x) => x.id === id);
+    assert.equal(e.type, type);
+    assert.deepEqual(controller.selected, [id]);
+    controller.setLabel(id, 'Renamed');
+    assert.equal(elements().find((x) => x.id === id).label, 'Renamed');
+    controller.removeSelection();
+    assert.ok(!elements().some((x) => x.id === id));
+  }
+});
+
+test('a drop centres the piece on the pointer and snaps; a click adds at the screen centre; neither leaves the canvas', () => {
+  const { controller, elements } = setup();
+  const add = (...args) => { const id = controller.addComponent(...args); return elements().find((e) => e.id === id); };
+  const dropped = add('button', { x: 500, y: 300 });
+  assert.deepEqual([dropped.x, dropped.y], [400, 280]);
+  const clicked = add('panel');
+  assert.deepEqual([clicked.x, clicked.y], [760, 392]);
+  const corner = add('panel', { x: -50, y: 5000 });
+  assert.deepEqual([corner.x, corner.y], [0, 780]);
+  assert.equal(controller.addComponent('nope'), null);
+});
+
+test('items of a multi-item component are edited as lines', () => {
+  const { controller, elements } = setup();
+  const id = controller.addComponent('radioGroup');
+  assert.equal(controller.properties().items.length, 3);
+  controller.setItems(id, 'Yes\nNo');
+  assert.deepEqual(elements().find((e) => e.id === id).items, ['Yes', 'No']);
+  assert.equal(controller.properties().items.length, 2);
+  const noItems = controller.addComponent('toggle');
+  assert.equal(controller.properties().items, null, `${noItems} has no items`);
+});
+
+test('with no screen, adding does nothing', () => {
+  const { editor, controller } = setup();
+  editor.reset();
+  assert.equal(controller.addComponent('button'), null);
+});
