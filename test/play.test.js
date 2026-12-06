@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers/web.js';
 import { Editor } from '../src/domain/history/index.js';
+import { flatten } from '../src/domain/screens/index.js';
 import { createSelection } from '../web/selection/index.js';
 import { createEvents } from '../web/events/index.js';
 
@@ -29,7 +30,7 @@ function setup() {
   ed.addLink(n.cond, n.debug, true);
   ed.addLink(n.back, n.menu);
   const session = new PlaySession({ editor: ed, selection });
-  const el = (screenId, actionId) => ed.state().screens[screenId].elements.find((e) => e.actionId === actionId).id;
+  const el = (screenId, actionId) => flatten(ed.state().screens[screenId].root).find((e) => e.actionId === actionId).id;
   return { ed, selection, n, session, el, events };
 }
 

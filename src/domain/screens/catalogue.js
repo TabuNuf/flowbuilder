@@ -6,7 +6,8 @@ const deepFreeze = (value) => {
   return Object.freeze(value);
 };
 
-const c = (name, w, h, label, extra = {}) => ({ name, w, h, label, palette: true, ...extra });
+// `style` is what a new element of the type starts with: its catalogue width and height in px.
+const c = (name, w, h, label, extra = {}) => ({ name, w, h, label, palette: true, style: { width: w, height: h }, ...extra });
 
 // Keyed by element type; `palette: false` types exist for patterns and for changing a linked element's type.
 export const COMPONENTS = deepFreeze({

@@ -1,0 +1,38 @@
+// Pure walks over a screen's element tree (plain data), shared by ScreenSet and the modules that read its copies.
+
+export const ROOT_ID = 'root';
+
+// Every element under `node`, depth first in drawing order (a parent before its children); the node itself is not included.
+export function flatten(node) {
+  const out = [];
+  for (const child of node.children ?? []) out.push(child, ...flatten(child));
+  return out;
+}
+
+// The element with `id` under `node` (or `node` itself), with its parent; null when it is not there.
+export function locate(node, id, parent = null) {
+  if (node.id === id) return { element: node, parent };
+  for (const child of node.children ?? []) {
+    const found = locate(child, id, node);
+    if (found) return found;
+  }
+  return null;
+}
+
+export const findElement = (node, id) => locate(node, id)?.element ?? null;
+
+// True when a tree is shaped as a screen root: id 'root', and every node an object with an id, a type, a style and children.
+export function isScreenTree(root) {
+  const ok = (n) => !!n && typeof n === 'object' && typeof n.id === 'string' && typeof n.type === 'string'
+    && (n.style === undefined || (typeof n.style === 'object' && n.style !== null && !Array.isArray(n.style)))
+    && (n.children === undefined || (Array.isArray(n.children) && n.children.every(ok)));
+  return ok(root) && root.id === ROOT_ID;
+}
+
+// Fills in a missing style or children on every node, so later code never checks for them.
+export function normalise(node) {
+  node.style ??= {};
+  node.children ??= [];
+  node.children.forEach(normalise);
+  return node;
+}

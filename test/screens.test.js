@@ -1,7 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { FlowGraph } from '../src/domain/flow/index.js';
-import { ScreenSet, COMPONENTS, PATTERNS, SIZE_PRESETS, CLICKABLE_TYPES } from '../src/domain/screens/index.js';
+import {
+  ScreenSet, COMPONENTS, PATTERNS, SIZE_PRESETS, CLICKABLE_TYPES,
+  STYLE, STYLE_KEYS, ROOT_STYLE_KEYS, parseLength, checkStyle, styleDefault, resolveStyle, flatten, findElement,
+} from '../src/domain/screens/index.js';
 
 function setup() {
   const flow = new FlowGraph();
@@ -17,9 +20,13 @@ function addAction(flow, screenId, name) {
   return id;
 }
 
-test('a new screen node gets a 1920 x 1080 screen; removing the node removes the screen', () => {
+const root = (screens, id) => screens.get(id).root;
+const kids = (screens, id, parentId = 'root') => findElement(root(screens, id), parentId).children;
+const el = (screens, screenId, id) => findElement(root(screens, screenId), id);
+
+test('a new screen node gets a 1920 x 1080 screen with an empty root; removing the node removes the screen', () => {
   const { flow, screens, main } = setup();
-  assert.deepEqual(screens.get(main), { size: { w: 1920, h: 1080 }, elements: [] });
+  assert.deepEqual(screens.get(main), { size: { w: 1920, h: 1080 }, root: { id: 'root', type: 'screen', style: {}, children: [] } });
   const other = flow.addNode('screen').id;
   screens.sync(flow);
   assert.deepEqual(screens.ids(), [main, other]);
@@ -28,79 +35,63 @@ test('a new screen node gets a 1920 x 1080 screen; removing the node removes the
   assert.deepEqual(screens.ids(), [main]);
 });
 
-test('a new action gets a labelled button in the first free slot of a column', () => {
+test('a new action gets a labelled button, appended as the last relative child of the root at its catalogue size', () => {
   const { flow, screens, main } = setup();
   const a = addAction(flow, main, 'Play now');
+  screens.sync(flow);
+  const panel = screens.addElement(main, 'panel').id;
   const b = addAction(flow, main, 'Settings');
   screens.sync(flow);
-  const [e1, e2] = screens.get(main).elements;
+  const [e1, p, e2] = kids(screens, main);
   assert.deepEqual([e1.type, e1.label, e1.actionId], ['button', 'Play now', a]);
+  assert.equal(p.id, panel);
   assert.deepEqual([e2.label, e2.actionId], ['Settings', b]);
-  assert.equal(e1.x, e2.x);
-  assert.ok(e2.y >= e1.y + e1.h, 'the second slot is below the first');
+  assert.deepEqual(e2.style, { width: COMPONENTS.button.w, height: COMPONENTS.button.h });
+  assert.equal('position' in e2.style, false, 'relative is the default and is not stored');
+  assert.deepEqual(e2.children, []);
 });
 
 test('an action not yet linked to a screen makes no element', () => {
-  const { flow, screens } = setup();
+  const { flow, screens, main } = setup();
   flow.addNode('action', { name: 'Floating' });
   screens.sync(flow);
   assert.equal(screens.ids().length, 1);
-  assert.equal(screens.get(screens.ids()[0]).elements.length, 0);
+  assert.deepEqual(kids(screens, main), []);
 });
 
-test('a rename relabels the element; a removal removes it; sync is idempotent', () => {
+test('a rename relabels the element wherever it sits; a removal removes it and keeps its children; sync is idempotent', () => {
   const { flow, screens, main } = setup();
   const a = addAction(flow, main, 'Play now');
   screens.sync(flow);
+  const panel = screens.addElement(main, 'panel').id;
+  const button = kids(screens, main)[0].id;
+  assert.equal(screens.placeElement(main, button, panel).ok, true);
+  const inner = screens.addElement(main, 'icon', { parentId: button }).id;
   flow.renameNode(a, 'Start');
   screens.sync(flow);
-  assert.equal(screens.get(main).elements[0].label, 'Start');
+  assert.equal(el(screens, main, button).label, 'Start');
   const before = screens.toJSON();
   screens.sync(flow);
   assert.deepEqual(screens.toJSON(), before);
   flow.removeNode(a);
   screens.sync(flow);
-  assert.deepEqual(screens.get(main).elements, []);
+  assert.equal(el(screens, main, button), null);
+  assert.deepEqual(kids(screens, main, panel).map((e) => e.id), [inner], 'the icon takes the button\'s place');
 });
 
-test('sync never moves or resizes an element, and a free slot skips what the user placed', () => {
+test('sync never moves or restyles an element the user changed', () => {
   const { flow, screens, main } = setup();
-  const a = addAction(flow, main, 'One');
+  addAction(flow, main, 'One');
   screens.sync(flow);
-  const id = screens.get(main).elements[0].id;
-  screens.moveElement(main, id, 500, 300);
+  const id = kids(screens, main)[0].id;
+  const box = screens.addElement(main, 'panel', { index: 0 }).id;
   screens.resizeElement(main, id, 321, 77);
-  const box = screens.addElement(main, 'panel', { x: 40, y: 40, w: 300, h: 100 }).id;
-  const b = addAction(flow, main, 'Two');
+  screens.placeElement(main, id, box);
+  addAction(flow, main, 'Two');
   screens.sync(flow);
-  const els = screens.get(main).elements;
-  const one = els.find((e) => e.id === id);
-  assert.deepEqual([one.x, one.y, one.w, one.h], [500, 300, 321, 77]);
-  const two = els.find((e) => e.actionId === b);
-  const panel = els.find((e) => e.id === box);
-  const hit = two.x < panel.x + panel.w && panel.x < two.x + two.w && two.y < panel.y + panel.h && panel.y < two.y + two.h;
-  assert.equal(hit, false, 'the new button avoids the panel');
-  assert.ok(a);
-});
-
-test('a full canvas puts the next button below everything, never on top of another', () => {
-  const { flow, screens, main } = setup();
-  screens.setSize(main, 390, 844);
-  for (let i = 0; i < 20; i++) addAction(flow, main, `A${i}`);
-  screens.sync(flow);
-  const els = screens.get(main).elements;
-  assert.equal(els.length, 20);
-  assert.equal(new Set(els.map((e) => `${e.x},${e.y}`)).size, 20);
-  assert.ok(els.slice(12).every((e) => e.y + e.h > 844 - 50), 'the overflow sits below the last slot');
-});
-
-test('a wide canvas fills a second column when the first is full', () => {
-  const { flow, screens, main } = setup();
-  screens.setSize(main, 1280, 720);
-  for (let i = 0; i < 12; i++) addAction(flow, main, `A${i}`);
-  screens.sync(flow);
-  const xs = new Set(screens.get(main).elements.map((e) => e.x));
-  assert.equal(xs.size, 2);
+  assert.deepEqual(el(screens, main, id).style, { width: 321, height: 77 });
+  assert.deepEqual(kids(screens, main, box).map((e) => e.id), [id]);
+  assert.equal(kids(screens, main).length, 2);
 });
 
 test('an action linked to another screen moves its button to that screen', () => {
@@ -108,91 +99,221 @@ test('an action linked to another screen moves its button to that screen', () =>
   const other = flow.addNode('screen', { name: 'Other' }).id;
   const a = addAction(flow, main, 'Go');
   screens.sync(flow);
-  const link = flow.incoming(a)[0].id;
-  flow.removeLink(link);
+  flow.removeLink(flow.incoming(a)[0].id);
   flow.addLink(other, a);
   screens.sync(flow);
-  assert.equal(screens.get(main).elements.length, 0);
-  assert.equal(screens.get(other).elements[0].actionId, a);
+  assert.equal(kids(screens, main).length, 0);
+  assert.equal(kids(screens, other)[0].actionId, a);
 });
 
 test('a linked element changes type only among the clickable ones and cannot be deleted', () => {
   const { flow, screens, main } = setup();
   addAction(flow, main, 'Go');
   screens.sync(flow);
-  const id = screens.get(main).elements[0].id;
+  const id = kids(screens, main)[0].id;
   for (const type of CLICKABLE_TYPES) assert.equal(screens.setElementType(main, id, type).ok, true, type);
-  assert.equal(screens.get(main).elements[0].type, 'card');
+  assert.equal(el(screens, main, id).type, 'card');
   assert.equal(screens.setElementType(main, id, 'label').ok, false);
-  assert.equal(screens.get(main).elements[0].type, 'card');
   assert.match(screens.removeElement(main, id).reason, /Delete the action/);
   assert.equal(screens.setElementLabel(main, id, 'x').ok, false);
-  assert.equal(screens.get(main).elements.length, 1);
+  assert.equal(kids(screens, main).length, 1);
 });
 
-test('loose components can be added, moved, resized, relabelled, retyped and deleted', () => {
+test('components can be added, relabelled, retyped and deleted; the root is not a component', () => {
   const { screens, main } = setup();
   const { id } = screens.addElement(main, 'list');
-  assert.deepEqual(screens.get(main).elements[0].items, COMPONENTS.list.items);
-  assert.equal(screens.moveElement(main, id, 5, 6).ok, true);
-  assert.equal(screens.resizeElement(main, id, 2, 50).ok, false);
+  const added = el(screens, main, id);
+  assert.deepEqual(added.items, COMPONENTS.list.items);
+  assert.deepEqual(added.style, { width: 320, height: 180 });
   assert.equal(screens.setElementLabel(main, id, 'Menu').ok, true);
   assert.equal(screens.setElementItems(main, id, ['a', 'b']).ok, true);
   assert.equal(screens.setElementType(main, id, 'label').ok, true);
-  assert.equal('items' in screens.get(main).elements[0], false);
+  assert.equal('items' in el(screens, main, id), false);
   assert.equal(screens.setElementItems(main, id, ['a']).ok, false);
   assert.equal(screens.removeElement(main, id).ok, true);
   assert.equal(screens.removeElement(main, id).ok, false);
   assert.equal(screens.addElement(main, 'blob').ok, false);
   assert.equal(screens.addElement('nope', 'label').ok, false);
+  for (const res of [screens.removeElement(main, 'root'), screens.setElementLabel(main, 'root', 'x'), screens.setElementType(main, 'root', 'panel'), screens.resizeElement(main, 'root', 100, 100), screens.placeElement(main, 'root', 'root')]) {
+    assert.equal(res.ok, false);
+  }
 });
 
-test('the catalogue has the components, patterns and sizes of the design', () => {
+test('a nested tree: addElement takes a parent and an index; flatten lists it depth first', () => {
+  const { screens, main } = setup();
+  const panel = screens.addElement(main, 'panel').id;
+  const title = screens.addElement(main, 'heading', { parentId: panel, label: 'Title' }).id;
+  const ok = screens.addElement(main, 'button', { parentId: panel, label: 'OK' }).id;
+  const icon = screens.addElement(main, 'icon', { parentId: ok }).id;
+  const first = screens.addElement(main, 'label', { parentId: panel, index: 0 }).id;
+  assert.deepEqual(kids(screens, main, panel).map((e) => e.id), [first, title, ok]);
+  assert.deepEqual(flatten(root(screens, main)).map((e) => e.id), [panel, first, title, ok, icon]);
+  assert.equal(screens.addElement(main, 'label', { parentId: 'nope' }).ok, false);
+  assert.equal(screens.addElement(main, 'label', { parentId: panel, index: 9 }).ok, false);
+  assert.equal(screens.addElement(main, 'label', { parentId: panel, index: -1 }).ok, false);
+  assert.equal(flatten(root(screens, main)).length, 5, 'a refused add adds nothing');
+});
+
+test('placeElement reorders and reparents, ending at the index among its new siblings, never inside itself', () => {
+  const { screens, main } = setup();
+  const [a, b, c] = ['label', 'heading', 'panel'].map((t) => screens.addElement(main, t).id);
+  const inner = screens.addElement(main, 'icon', { parentId: c }).id;
+  assert.equal(screens.placeElement(main, a, 'root', 2).ok, true);
+  assert.deepEqual(kids(screens, main).map((e) => e.id), [b, c, a]);
+  assert.equal(screens.placeElement(main, a, 'root', 0).ok, true);
+  assert.deepEqual(kids(screens, main).map((e) => e.id), [a, b, c]);
+  assert.equal(screens.placeElement(main, b, c, 0).ok, true);
+  assert.deepEqual(kids(screens, main, c).map((e) => e.id), [b, inner]);
+  assert.equal(screens.placeElement(main, b, c).ok, true, 'no index puts it last');
+  assert.deepEqual(kids(screens, main, c).map((e) => e.id), [inner, b]);
+  const before = screens.toJSON();
+  assert.match(screens.placeElement(main, c, inner).reason, /inside itself/);
+  assert.match(screens.placeElement(main, c, c).reason, /inside itself/);
+  assert.equal(screens.placeElement(main, a, c, 5).ok, false);
+  assert.equal(screens.placeElement(main, a, 'nope').ok, false);
+  assert.equal(screens.placeElement(main, 'nope', c).ok, false);
+  assert.deepEqual(screens.toJSON(), before, 'a refused place changes nothing');
+});
+
+test('setElementStyle stores only non-default values, clears with null, and refuses a bad value whole', () => {
+  const { screens, main } = setup();
+  const id = screens.addElement(main, 'panel').id;
+  assert.equal(screens.setElementStyle(main, id, { position: 'absolute', left: '10px', top: '25%', flexDirection: 'row', flexGrow: 2 }).ok, true);
+  assert.deepEqual(el(screens, main, id).style, { position: 'absolute', left: 10, top: '25%', width: 400, height: 300, flexDirection: 'row', flexGrow: 2 });
+  assert.equal(screens.setElementStyle(main, id, { flexDirection: 'column', left: null, width: 'auto' }).ok, true);
+  assert.deepEqual(el(screens, main, id).style, { position: 'absolute', top: '25%', height: 300, flexGrow: 2 }, 'defaults and cleared keys are not stored');
+  const before = screens.toJSON();
+  for (const bad of [{ top: 5, flexWrap: 'sideways' }, { width: 'big' }, { width: -4 }, { paddingLeft: 'auto' }, { flexShrink: -1 }, { gap: 8 }, { gap: null }, null]) {
+    assert.equal(screens.setElementStyle(main, id, bad).ok, false, JSON.stringify(bad));
+  }
+  assert.deepEqual(screens.toJSON(), before);
+  assert.equal(screens.setElementStyle(main, id, { marginLeft: -8, maxWidth: 'none', minHeight: '10%' }).ok, true);
+  assert.equal(el(screens, main, id).style.marginLeft, -8);
+  assert.equal('maxWidth' in el(screens, main, id).style, false);
+  assert.equal(screens.setElementStyle(main, 'nope', { flexGrow: 1 }).ok, false);
+});
+
+test('the screen root takes container settings and padding only', () => {
+  const { screens, main } = setup();
+  assert.equal(screens.setElementStyle(main, 'root', { justifyContent: 'center', paddingTop: 40 }).ok, true);
+  assert.deepEqual(root(screens, main).style, { justifyContent: 'center', paddingTop: 40 });
+  assert.match(screens.setElementStyle(main, 'root', { width: 100 }).reason, /root has no width/);
+  assert.equal(screens.setElementStyle(main, 'root', { position: 'absolute' }).ok, false);
+});
+
+test('resizeElement sets width and height in px', () => {
+  const { screens, main } = setup();
+  const id = screens.addElement(main, 'label').id;
+  screens.setElementStyle(main, id, { width: '50%' });
+  assert.equal(screens.resizeElement(main, id, 240, 64).ok, true);
+  assert.deepEqual(el(screens, main, id).style, { width: 240, height: 64 });
+  assert.equal(screens.resizeElement(main, id, 2, 50).ok, false);
+  assert.equal(screens.resizeElement(main, id, 50, NaN).ok, false);
+});
+
+test('removeElement removes the subtree, refused while a linked element is inside', () => {
+  const { flow, screens, main } = setup();
+  const panel = screens.addElement(main, 'panel').id;
+  const inner = screens.addElement(main, 'panel', { parentId: panel }).id;
+  screens.addElement(main, 'label', { parentId: inner });
+  addAction(flow, main, 'Go');
+  screens.sync(flow);
+  const button = kids(screens, main).at(-1).id;
+  screens.placeElement(main, button, inner);
+  const before = screens.toJSON();
+  assert.match(screens.removeElement(main, panel).reason, /"Go".*inside/);
+  assert.deepEqual(screens.toJSON(), before);
+  screens.placeElement(main, button, 'root');
+  assert.equal(screens.removeElement(main, panel).ok, true);
+  assert.deepEqual(kids(screens, main).map((e) => e.id), [button]);
+  assert.equal(flatten(root(screens, main)).length, 1);
+});
+
+test('the style table has UI Toolkit names and defaults', () => {
+  assert.deepEqual(STYLE_KEYS, ['position', 'left', 'top', 'right', 'bottom', 'width', 'height', 'minWidth', 'minHeight', 'maxWidth', 'maxHeight',
+    'flexDirection', 'flexWrap', 'justifyContent', 'alignItems', 'alignContent', 'alignSelf', 'flexGrow', 'flexShrink', 'flexBasis',
+    'marginLeft', 'marginTop', 'marginRight', 'marginBottom', 'paddingLeft', 'paddingTop', 'paddingRight', 'paddingBottom']);
+  const d = resolveStyle({});
+  assert.deepEqual([d.position, d.flexDirection, d.alignItems, d.flexGrow, d.flexShrink, d.width, d.left, d.marginTop, d.maxWidth], ['relative', 'column', 'stretch', 0, 1, 'auto', 'auto', 0, 'none']);
+  assert.equal(resolveStyle({ flexGrow: 3 }).flexGrow, 3);
+  assert.equal(styleDefault('justifyContent'), 'flex-start');
+  assert.deepEqual(STYLE.alignSelf.values, ['auto', 'flex-start', 'center', 'flex-end', 'stretch']);
+  assert.ok(ROOT_STYLE_KEYS.includes('flexDirection') && !ROOT_STYLE_KEYS.includes('width'));
+  assert.throws(() => { STYLE.width.default = 1; });
+});
+
+test('parseLength reads auto, px numbers and percentages, and says why a length is bad', () => {
+  assert.deepEqual(parseLength('auto'), { ok: true, value: 'auto' });
+  assert.deepEqual(parseLength(' AUTO '), { ok: true, value: 'auto' });
+  assert.deepEqual(parseLength(12), { ok: true, value: 12 });
+  assert.deepEqual(parseLength('12.5'), { ok: true, value: 12.5 });
+  assert.deepEqual(parseLength('40px'), { ok: true, value: 40 });
+  assert.deepEqual(parseLength('50%'), { ok: true, value: '50%' });
+  assert.deepEqual(parseLength('-3', { negative: true }), { ok: true, value: -3 });
+  for (const bad of ['', 'px', '1e3', 'abc', '5em', NaN, Infinity, null, '-3']) assert.equal(parseLength(bad).ok, false, String(bad));
+  assert.match(parseLength('wide').reason, /auto, a number of px or a percentage/);
+  assert.equal(parseLength('auto', { keywords: [] }).ok, false);
+  assert.match(checkStyle('width', 'wide').reason, /^Width: /);
+  assert.deepEqual(checkStyle('flexGrow', '2'), { ok: true, value: 2 });
+});
+
+test('the catalogue has the components, patterns and sizes of the design, each component with its starting style', () => {
   const palette = Object.entries(COMPONENTS).filter(([, c]) => c.palette).map(([t]) => t);
   assert.deepEqual(palette, ['label', 'heading', 'paragraph', 'button', 'positive', 'negative', 'toggle', 'checkbox', 'radioGroup', 'dropdown', 'textField', 'slider', 'progressBar', 'imagePlaceholder', 'icon', 'divider', 'list', 'tabs', 'panel']);
   assert.deepEqual(Object.keys(PATTERNS), ['popup', 'confirmDialog', 'headerBar', 'tabBar', 'settingsRow', 'listWithItems', 'cardGrid', 'toast']);
   assert.deepEqual(SIZE_PRESETS.map((p) => [p.w, p.h]), [[1920, 1080], [1280, 720], [390, 844]]);
-  for (const c of Object.values(COMPONENTS)) assert.ok(c.w > 0 && c.h > 0 && typeof c.label === 'string');
+  for (const c of Object.values(COMPONENTS)) {
+    assert.ok(c.w > 0 && c.h > 0 && typeof c.label === 'string');
+    assert.deepEqual(c.style, { width: c.w, height: c.h });
+  }
   for (const p of Object.values(PATTERNS)) for (const part of p.parts) assert.ok(COMPONENTS[part.type]);
   assert.throws(() => { COMPONENTS.label.w = 1; });
+  assert.throws(() => { COMPONENTS.label.style.width = 1; });
 });
 
-test('inserting a pattern adds its components at the position', () => {
+test('inserting a pattern adds its pieces into the parent at the index, each at its pattern size', () => {
   const { screens, main } = setup();
-  const res = screens.insertPattern(main, 'confirmDialog', 100, 200);
+  const first = screens.addElement(main, 'label').id;
+  const res = screens.insertPattern(main, 'confirmDialog', { index: 0 });
   assert.equal(res.ok, true);
-  const els = screens.get(main).elements;
-  assert.equal(els.length, PATTERNS.confirmDialog.parts.length);
-  assert.deepEqual([els[0].type, els[0].x, els[0].y], ['panel', 100, 200]);
-  assert.equal(new Set(els.map((e) => e.id)).size, els.length);
+  const els = kids(screens, main);
+  assert.equal(els.length, PATTERNS.confirmDialog.parts.length + 1);
+  assert.deepEqual(els.map((e) => e.id), [...res.ids, first]);
+  assert.deepEqual([els[0].type, els[0].style], ['panel', { width: 480, height: 240 }]);
+  assert.equal(els.some((e) => 'groupId' in e), false);
   assert.equal(screens.insertPattern(main, 'nope').ok, false);
   assert.equal(screens.insertPattern(main, 'tabBar').ok, true);
-  assert.deepEqual(screens.get(main).elements.at(-1).items, COMPONENTS.tabs.items);
+  assert.deepEqual(kids(screens, main).at(-1).items, COMPONENTS.tabs.items);
+  assert.equal(screens.insertPattern(main, 'toast', { parentId: 'nope' }).ok, false);
 });
 
 test('canvas size takes a preset only and leaves elements alone', () => {
   const { screens, main } = setup();
-  screens.addElement(main, 'label', { x: 1500, y: 900 });
+  screens.addElement(main, 'label');
+  const before = root(screens, main);
   assert.equal(screens.setSize(main, 1280, 720).ok, true);
   assert.deepEqual(screens.get(main).size, { w: 1280, h: 720 });
-  assert.equal(screens.get(main).elements[0].x, 1500);
+  assert.deepEqual(root(screens, main), before);
   assert.equal(screens.setSize(main, 100, 100).ok, false);
 });
 
-test('a binned layout can be put back and survives sync; JSON round trip', () => {
+test('a binned layout can be put back and survives sync; a nested tree round-trips through JSON', () => {
   const { flow, screens, main } = setup();
   addAction(flow, main, 'Go');
   const keep = flow.addNode('screen').id;
   screens.sync(flow);
-  screens.addElement(main, 'heading', { label: 'Title' });
+  const panel = screens.addElement(main, 'panel').id;
+  screens.addElement(main, 'heading', { parentId: panel, label: 'Title' });
+  screens.setElementStyle(main, panel, { position: 'absolute', right: '10%', flexDirection: 'row' });
   const { binId } = flow.removeNode(main, screens.get(main));
   screens.sync(flow);
   assert.equal(screens.get(main), null);
   const res = flow.restore(binId);
   assert.equal(screens.put(res.screenId, res.layout).ok, true);
   screens.sync(flow);
-  assert.equal(screens.get(main).elements.length, 2);
+  assert.equal(flatten(root(screens, main)).length, 3);
   assert.equal(screens.put(main, { nope: 1 }).ok, false);
+  assert.equal(screens.put(main, { size: { w: 1, h: 1 }, elements: [] }).ok, false, 'the old flat form is the next task\'s');
 
   const json = JSON.parse(JSON.stringify(screens.toJSON()));
   const back = ScreenSet.fromJSON(json);
@@ -201,4 +322,8 @@ test('a binned layout can be put back and survives sync; JSON round trip', () =>
   assert.deepEqual(back.toJSON(), screens.toJSON());
   assert.equal(back.addElement(keep, 'label').id, screens.addElement(keep, 'label').id);
   assert.throws(() => ScreenSet.fromJSON({}));
+  assert.throws(() => ScreenSet.fromJSON({ screens: { s: { size: { w: 1, h: 1 }, elements: [] } } }));
+  assert.throws(() => ScreenSet.fromJSON({ screens: { s: { size: { w: 1, h: 1 }, root: { id: 'x', type: 'screen' } } } }));
+  const filled = ScreenSet.fromJSON({ screens: { s: { size: { w: 1, h: 1 }, root: { id: 'root', type: 'screen', children: [{ id: 'e1', type: 'label', label: 'A' }] } } } });
+  assert.deepEqual(filled.get('s').root.children[0], { id: 'e1', type: 'label', label: 'A', style: {}, children: [] }, 'missing style and children are filled in');
 });

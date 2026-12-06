@@ -2,6 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Editor } from '../src/domain/history/index.js';
 import { COMMANDS } from '../src/domain/history/commands.js';
+import { flatten } from '../src/domain/screens/index.js';
+
+const elementsOf = (ed, screenId) => flatten(ed.state().screens[screenId].root);
 
 // A small flow: Main menu --Play now--> Game, plus a loose condition and a loose element.
 function build() {
@@ -13,7 +16,7 @@ function build() {
   ed.addLink(play, game);
   const cond = ed.addNode('condition', { name: 'Dev?', condition: 'Developer mode' }).id;
   const label = ed.addElement(main, 'label', { label: 'Hello' }).id;
-  const button = ed.state().screens[main].elements.find((e) => e.actionId === play).id;
+  const button = elementsOf(ed, main).find((e) => e.actionId === play).id;
   return { ed, main, game, play, cond, label, button };
 }
 
@@ -45,15 +48,16 @@ const CASES = {
   removeCondition: (c) => { c.ed.setNodeCondition(c.cond, 'Cheats'); return ['Developer mode']; },
   setCanvasSize: (c) => [c.main, 1280, 720],
   addElement: (c) => [c.main, 'panel'],
-  insertPattern: (c) => [c.main, 'popup', 10, 10],
-  moveElement: (c) => [c.main, c.label, 9, 9],
+  insertPattern: (c) => [c.main, 'popup'],
+  placeElement: (c) => [c.main, c.label, 'root', 0],
+  setElementStyle: (c) => [c.main, c.label, { flexGrow: 1, marginTop: 8 }],
   resizeElement: (c) => [c.main, c.label, 99, 33],
   moveElements: (c) => [c.main, [{ id: c.label, x: 9, y: 9 }, { id: c.button, x: 99, y: 99 }]],
   nudgeElements: (c) => [c.main, [{ id: c.label, x: 11, y: 11 }, { id: c.button, x: 101, y: 101 }]],
   setElementRect: (c) => [c.main, c.label, { x: 12, y: 14, w: 99, h: 33 }],
   removeElements: (c) => [c.main, [c.label, c.ed.addElement(c.main, 'panel').id]],
   setElementLabel: (c) => [c.main, c.label, 'Bye'],
-  setElementItems: (c) => { c.ed.addElement(c.main, 'list'); return [c.main, c.ed.state().screens[c.main].elements.at(-1).id, ['x']]; },
+  setElementItems: (c) => { c.ed.addElement(c.main, 'list'); return [c.main, elementsOf(c.ed, c.main).at(-1).id, ['x']]; },
   setElementType: (c) => [c.main, c.button, 'positive'],
   removeElement: (c) => [c.main, c.label],
 };
@@ -120,26 +124,26 @@ test('undo at the start and redo at the end do nothing', () => {
 
 test('the screens follow the flow through every undo and redo', () => {
   const { ed, main, play } = build();
-  assert.equal(ed.state().screens[main].elements.filter((e) => e.actionId === play).length, 1);
+  assert.equal(elementsOf(ed, main).filter((e) => e.actionId === play).length, 1);
   ed.renameNode(play, 'Start');
-  assert.equal(ed.state().screens[main].elements.find((e) => e.actionId === play).label, 'Start');
+  assert.equal(elementsOf(ed, main).find((e) => e.actionId === play).label, 'Start');
   ed.undo();
-  assert.equal(ed.state().screens[main].elements.find((e) => e.actionId === play).label, 'Play now');
+  assert.equal(elementsOf(ed, main).find((e) => e.actionId === play).label, 'Play now');
   ed.removeNode(play);
-  assert.equal(ed.state().screens[main].elements.some((e) => e.actionId === play), false);
+  assert.equal(elementsOf(ed, main).some((e) => e.actionId === play), false);
   ed.undo();
-  assert.equal(ed.state().screens[main].elements.some((e) => e.actionId === play), true);
+  assert.equal(elementsOf(ed, main).some((e) => e.actionId === play), true);
 });
 
 test('deleting a screen and restoring it brings back its layout, and both undo', () => {
   const { ed, main, label } = build();
-  ed.moveElement(main, label, 700, 500);
+  ed.setElementStyle(main, label, { position: 'absolute', left: 700, top: 500 });
   ed.removeNode(main);
   assert.equal(ed.state().screens[main], undefined);
   const binId = ed.state().flow.bin[0].id;
   assert.equal(ed.restoreFromBin(binId).ok, true);
-  const hello = ed.state().screens[main].elements.find((e) => e.id === label);
-  assert.deepEqual([hello.x, hello.y], [700, 500]);
+  const hello = elementsOf(ed, main).find((e) => e.id === label);
+  assert.deepEqual([hello.style.left, hello.style.top], [700, 500]);
   ed.undo();
   assert.equal(ed.state().screens[main], undefined);
   assert.equal(ed.state().flow.bin.length, 1);
@@ -178,16 +182,16 @@ test('the compound commands record one entry under the history panel words', () 
   assert.equal(last(), 'Nudge group');
   ed.setElementRect(main, label, { x: 20, y: 20, w: 50, h: 40 });
   assert.equal(last(), 'Resize "Hello"');
-  const el = ed.state().screens[main].elements.find((e) => e.id === label);
-  assert.deepEqual([el.x, el.y, el.w, el.h], [20, 20, 50, 40]);
+  const el = elementsOf(ed, main).find((e) => e.id === label);
+  assert.deepEqual(el.style, { left: 20, top: 20, width: 50, height: 40 });
   const panel = ed.addElement(main, 'panel').id;
   ed.removeElements(main, [label, panel]);
   assert.equal(last(), 'Delete group');
-  assert.equal(ed.state().screens[main].elements.some((e) => e.id === label || e.id === panel), false);
+  assert.equal(elementsOf(ed, main).some((e) => e.id === label || e.id === panel), false);
   ed.clickAction(play, { 'Developer mode': true });
   assert.equal(last(), 'Click "Play now"');
   assert.equal(ed.state().flow.conditions['Developer mode'], true);
-  ed.insertPattern(main, 'popup', 10, 10);
+  ed.insertPattern(main, 'popup');
   assert.match(last(), /^Add pattern /);
   ed.addLink(cond, game, true);
   ed.renameConditionNode(cond, 'Cheats');
@@ -296,9 +300,9 @@ test('state() is plain data: changing it changes nothing', () => {
   const { ed, main } = build();
   const s = ed.state();
   s.flow.nodes.length = 0;
-  s.screens[main].elements.length = 0;
+  s.screens[main].root.children.length = 0;
   assert.equal(ed.state().flow.nodes.length, 4);
-  assert.ok(ed.state().screens[main].elements.length > 0);
+  assert.ok(ed.state().screens[main].root.children.length > 0);
 });
 
 test('state() lists the conditions with their values', () => {

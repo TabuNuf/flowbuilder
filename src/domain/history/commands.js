@@ -1,9 +1,9 @@
 // The named changes the page can make. Each has a label for the history panel and an action on {flow, screens}.
 // The label is built before the action runs, while the names it quotes still exist.
-import { PATTERNS } from '../screens/index.js';
+import { PATTERNS, findElement } from '../screens/index.js';
 
 const nodeName = ({ flow }, id) => flow.node(id)?.name ?? id;
-const elementLabel = ({ screens }, screenId, id) => screens.get(screenId)?.elements.find((e) => e.id === id)?.label || id;
+const elementLabel = ({ screens }, screenId, id) => { const s = screens.get(screenId); return (s && findElement(s.root, id)?.label) || id; };
 const areaName = ({ flow }, id) => flow.areas().find((a) => a.id === id)?.name ?? id;
 const quote = (text) => `"${text}"`;
 
@@ -153,31 +153,37 @@ export const COMMANDS = {
     label: (m, screenId, type) => `Add ${type} to ${quote(nodeName(m, screenId))}`,
     act: ({ screens }, screenId, type, props) => screens.addElement(screenId, type, props),
   },
+  // `at` is {parentId, index}; the pieces go in as siblings until T-005.3 makes a pattern one tree.
   insertPattern: {
     label: (m, screenId, patternId) => `Add pattern ${PATTERNS[patternId]?.name ?? patternId}`,
-    act: ({ screens }, screenId, patternId, x, y) => screens.insertPattern(screenId, patternId, x, y),
+    act: ({ screens }, screenId, patternId, at) => screens.insertPattern(screenId, patternId, at),
   },
-  moveElement: {
+  placeElement: {
     label: (m, screenId, id) => `Move ${quote(elementLabel(m, screenId, id))}`,
-    act: ({ screens }, screenId, id, x, y) => screens.moveElement(screenId, id, x, y),
+    act: ({ screens }, screenId, id, parentId, index) => screens.placeElement(screenId, id, parentId, index),
+  },
+  setElementStyle: {
+    label: (m, screenId, id) => `Change layout of ${quote(elementLabel(m, screenId, id))}`,
+    act: ({ screens }, screenId, id, style) => screens.setElementStyle(screenId, id, style),
   },
   resizeElement: {
     label: (m, screenId, id) => `Resize ${quote(elementLabel(m, screenId, id))}`,
     act: ({ screens }, screenId, id, w, h) => screens.resizeElement(screenId, id, w, h),
   },
+  // Until T-005.4: moves set the left and top offsets, which apply to an absolute element.
   moveElements: {
     label: () => 'Move group',
-    act: ({ screens }, screenId, moves) => each(moves, (m) => screens.moveElement(screenId, m.id, m.x, m.y)),
+    act: ({ screens }, screenId, moves) => each(moves, (m) => screens.setElementStyle(screenId, m.id, { left: m.x, top: m.y })),
   },
   nudgeElements: {
     label: () => 'Nudge group',
-    act: ({ screens }, screenId, moves) => each(moves, (m) => screens.moveElement(screenId, m.id, m.x, m.y)),
+    act: ({ screens }, screenId, moves) => each(moves, (m) => screens.setElementStyle(screenId, m.id, { left: m.x, top: m.y })),
   },
-  // Position and size together, as a corner handle changes them.
+  // Offsets and size together, as a corner handle changes them.
   setElementRect: {
     label: (m, screenId, id) => `Resize ${quote(elementLabel(m, screenId, id))}`,
     act: ({ screens }, screenId, id, rect) => {
-      const moved = screens.moveElement(screenId, id, rect.x, rect.y);
+      const moved = screens.setElementStyle(screenId, id, { left: rect.x, top: rect.y });
       return moved.ok ? screens.resizeElement(screenId, id, rect.w, rect.h) : moved;
     },
   },
