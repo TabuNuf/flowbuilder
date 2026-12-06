@@ -201,6 +201,8 @@ body {
   box-shadow: 0 4px 12px var(--shadow);
 }
 .flow-menu button { display: block; width: 100%; border-color: transparent; text-align: left; }
+.flow-drop button { display: flex; align-items: center; gap: 6px; }
+.flow-drop-reason { max-width: 240px; padding: 4px 8px; color: var(--text-muted); font-size: 13px; }
 .flow-notice {
   position: absolute;
   left: 50%;

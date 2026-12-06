@@ -41,7 +41,7 @@ Filled by the build tasks: one line per module, its job, its public surface, wha
 | `web/conditions-panel/` | The conditions panel Flow and Play share: every condition name with a true/false switch (a change is an Editor command, saved with the flow); a name no node uses is greyed with Remove. The root creates one and gives it to each mode, so the modes never import each other. `rows.js` is the DOM-free model | `createConditionsPanel()` → `mount(container, editor)` returning an unmount function; `conditionRows(flow)` | |
 | `web/files/` | The File menu: new, open, save (Cmd-S), export, the flow's name with an unsaved dot (click it to rename in place); talks to `/api/flows` and the Editor only | `createFiles({editor, isMod})` → `mount(container)`, `unmount()`, `controller` (`rename(input)` → `{ok}` or `{ok: false, reason}`) | the editor, `isMod` |
 | `web/events/` | Event bus carrying facts between page modules | `createEvents()` → `on`, `emit` | |
-| `web/flow-editor/` | Flow mode: the SVG node canvas. Add (toolbar), drag, rename in place (a double press, counted by the controller from timestamps because each press redraws the SVG and Chromium then drops `dblclick`), delete, make start screen, resize a selected screen by its corner handle (top-left fixed; one `resizeNode` on release, at least 120 x 48), connect by dragging from an edge handle (true then false from a condition, swap from the link's menu), pan and zoom; selecting a screen calls `selection.select(id)`. A Link section for a selected link (`link-properties.js`: direction, Flip, line, weight; each one `setLinkStyle` or `flipLink`, a refusal in the notice; both ways draws `marker-start`). A properties panel for any selected node (a Name field that commits on Enter or leaving it, and for an action "Sets to true when clicked": a checklist of the condition names, stored in `sets[]`) and the shared conditions panel sit at the right. Pure parts (`geometry.js`, `viewport.js`, `links.js`, `actions.js`, the model in `properties.js`) and a DOM-free `CanvasController`; `render.js`, `chrome.js` and the properties DOM are thin DOM | `createFlowEditor({selection, conditionsPanel, isTyping})` → `{name: 'flow', mount(container, editor), unmount()}` | the selection, the conditions panel, `isTyping` |
+| `web/flow-editor/` | Flow mode: the SVG node canvas. Add (toolbar), drag, rename in place (a double press, counted by `DoublePress` from timestamps because each press redraws the SVG and Chromium then drops `dblclick`), delete, make start screen, resize a selected screen by its corner handle (top-left fixed; one `resizeNode` on release, at least 120 x 48), connect by dragging from an edge handle (true then false from a condition, swap from the link's menu; released on empty canvas it opens a popup of the allowed node types, `allowedTargets`, or the reason none is, and a pick is one `addLinkedNode` then the in-place name), pan and zoom; selecting a screen calls `selection.select(id)`. A Link section for a selected link (`link-properties.js`: direction, Flip, line, weight; each one `setLinkStyle` or `flipLink`, a refusal in the notice; both ways draws `marker-start`). A properties panel for any selected node (a Name field that commits on Enter or leaving it, and for an action "Sets to true when clicked": a checklist of the condition names, stored in `sets[]`) and the shared conditions panel sit at the right. Pure parts (`geometry.js`, `viewport.js`, `links.js`, `actions.js`, `double-press.js`, the model in `properties.js`) and a DOM-free `CanvasController` with its `NodeEdits` (`node-edits.js`: add, name, condition, checklist, link settings, add from a dropped link); `render.js`, `chrome.js` and the properties DOM are thin DOM | `createFlowEditor({selection, conditionsPanel, isTyping})` → `{name: 'flow', mount(container, editor), unmount()}` | the selection, the conditions panel, `isTyping` |
 | `web/selection/` | The screen the modes share: page state, kept off the Editor. Clears itself when the screen is deleted or gone after undo; emits `screen-selected {screenId}` | `createSelection({editor, events})` → `get()`, `select(id)` | the editor, events |
 | `web/screen-editor/` | Screens mode: a screen list, the canvas at the screen's size scaled to fit, a properties panel. Select, drag to move (8 px grid), corner handles to resize, arrow keys nudge (1, Shift 10), label, size, type (linked elements: clickable types only, link mark, no delete). The palette lists the catalogue's components in five groups (text, buttons, inputs, display, layout), dragged onto the canvas or clicked to add at its centre; a Patterns section adds a pattern's pieces as one group in one entry ("Add pattern <name>"): a click selects the group and moving it moves all, a double-click picks one piece; items of multi-item components are edited as lines. Pure parts: `geometry.js` (snap, fit, hit tests, resize, nudge), `web/wireframe/` draws the elements, `palette.js` (groups, pattern list, drag payloads, `createFoldState` for the session's folded groups, kept by the screen editor across mounts), `thumbnail.js` (the small picture on each palette entry, drawn with the wireframe renderer), `edits.js` (picks the one-element or the group command), a DOM-free `ScreenController`; `panels.js`, the palette's DOM and `index.js` are thin DOM | `createScreenEditor({selection, isTyping})` → `{name: 'screens', mount(container, editor), unmount()}` | the selection, `isTyping` |
 | `web/wireframe/` | The wireframe renderer both the screen editor and Play draw with, and `wireframe.css` (greys from the tokens only). Every element type as a shape tree (`describeElement`), `toDom`, `renderElement`; the lowest page module | `renderElement(doc, element, options)`, `describeElement`, `toDom`, `RENDERERS` | |
@@ -144,9 +144,24 @@ classDiagram
         +swapExits(linkId)
         +snapshot() object
     }
+    class NodeEdits {
+        +startAdd(type)
+        +startDrop(fromId, at)
+        +pickDrop(fromId, type, at, exit)
+        +commitRename(id, text)
+        +toggleSet(actionId, name, checked)
+    }
+    class DoublePress {
+        +note(id, p, time)
+        +second(id, p, time) bool
+        +clear()
+    }
     Mode <|.. FlowEditor
     FlowEditor --> CanvasController : creates
     CanvasController --> Editor : every change through it
+    CanvasController --> NodeEdits : names, adds, link settings
+    CanvasController --> DoublePress : counts presses
+    NodeEdits --> Editor : one command per edit
     class Selection {
         +get() screenId
         +select(id)

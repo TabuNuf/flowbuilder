@@ -88,14 +88,15 @@ function setup() {
   const notes = [];
   const edits = [];
   const menus = [];
+  const drops = [];
   let changed = 0;
   const controller = new CanvasController({
     editor,
     selection: createSelection({ editor, events: createEvents() }),
     getSize: () => ({ w: 800, h: 600 }),
-    ui: { changed: () => { changed++; }, notify: (t) => notes.push(t), edit: (s) => edits.push(s), menu: (p, items, pick) => menus.push({ p, items, pick }) },
+    ui: { changed: () => { changed++; }, notify: (t) => notes.push(t), edit: (s) => edits.push(s), menu: (p, items, pick) => menus.push({ p, items, pick }), drop: (p, spec, pick) => drops.push({ p, ...spec, pick }) },
   });
-  return { editor, controller, notes, edits, menus, changes: () => changed };
+  return { editor, controller, notes, edits, menus, drops, changes: () => changed };
 }
 
 test('the toolbar asks for a name at the view centre, then adds the node with a readable history label', () => {
@@ -380,4 +381,60 @@ test('the link settings change each setting and flip as single entries; a refuse
   assert.deepEqual([link(l3).from, link(l3).to], [lone, a]);
   editor.undo();
   assert.deepEqual([link(l3).from, link(l3).to], [a, lone]);
+});
+
+function dropFrom(controller, node, to) {
+  const from = toScreen(controller.view, node.x + 80, node.y);
+  const end = toScreen(controller.view, to.x, to.y);
+  controller.pointerDown(from);
+  controller.pointerMove(end);
+  controller.pointerUp(end);
+}
+
+test('a link dropped on empty canvas offers the allowed types; a pick adds a linked node in one undo step and opens its name', () => {
+  const { editor, controller, drops, edits } = setup();
+  const id = editor.addNode('screen', { x: 0, y: 0, name: 'Home' }).id;
+  dropFrom(controller, editor.state().flow.nodes[0], { x: 300, y: 200 });
+  assert.equal(drops.length, 1);
+  assert.deepEqual(drops[0].items.map((i) => i.id), ['action']);
+  assert.equal(drops[0].reason, '');
+  const before = editor.entries().length;
+  drops[0].pick('action');
+  const flow = editor.state().flow;
+  assert.equal(flow.nodes.length, 2);
+  assert.deepEqual(flow.links.map((l) => [l.from, l.to]), [[id, flow.nodes[1].id]]);
+  assert.deepEqual([flow.nodes[1].x, flow.nodes[1].y], [300, 200]);
+  assert.equal(editor.entries().length, before + 1);
+  assert.equal(editor.entries().at(-1), 'Add action from "Home"');
+  assert.deepEqual(controller.selection, { kind: 'node', id: flow.nodes[1].id });
+  assert.equal(edits.length, 1, 'the name opens in place');
+  edits[0].commit('Go');
+  assert.equal(editor.state().flow.nodes[1].name, 'Go');
+  editor.undo();
+  editor.undo();
+  assert.deepEqual([editor.state().flow.nodes.length, editor.state().flow.links.length], [1, 0]);
+});
+
+test('a drop from a node with no allowed type shows the reason, and a drop on a node still links', () => {
+  const { editor, controller, drops, notes } = setup();
+  const a = editor.addNode('screen', { x: 0, y: 0, name: 'A' }).id;
+  const go = editor.addNode('action', { x: 200, y: 0, name: 'Go' }).id;
+  const b = editor.addNode('screen', { x: 400, y: 0, name: 'B' }).id;
+  editor.addLink(a, go);
+  editor.addLink(go, b);
+  controller.pointerDown(toScreen(controller.view, 240, 0)); // the action's handle
+  controller.pointerMove(toScreen(controller.view, 240, 300));
+  controller.pointerUp(toScreen(controller.view, 240, 300));
+  assert.equal(drops.length, 1);
+  assert.deepEqual(drops[0].items, []);
+  assert.ok(drops[0].reason.length > 0);
+  assert.equal(editor.state().flow.nodes.length, 3);
+  assert.deepEqual(notes, []);
+  const c = editor.addNode('screen', { x: 0, y: 300, name: 'C' }).id;
+  editor.addNode('action', { x: 300, y: 300, name: 'Fresh' });
+  controller.pointerDown(toScreen(controller.view, 80, 300));
+  controller.pointerMove(toScreen(controller.view, 300, 300));
+  controller.pointerUp(toScreen(controller.view, 300, 300));
+  assert.equal(drops.length, 1, 'no popup when released on a node');
+  assert.ok(editor.state().flow.links.some((l) => l.from === c));
 });

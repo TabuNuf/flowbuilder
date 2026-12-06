@@ -1,17 +1,15 @@
-// The flow canvas's behaviour with no DOM: pointer gestures, selection, adding, renaming and deleting nodes.
-// The page feeds it pointer positions in canvas pixels; it changes the flow only through the Editor, so every change is
-// recorded, and shows a refusal's reason through ui.notify. Selecting a screen tells `selection`, the screen the modes share. ui: {changed(), notify(text), edit(spec), menu(point, items, pick)}.
-import { toWorld, toScreen, zoomAt, wheelFactor, fitView } from './viewport.js';
-import { hitNode, hitHandle, hitResize, dragSize, handlePoint, halfExtents, freeSpot } from './geometry.js';
+// The flow canvas's behaviour with no DOM: pointer gestures, selection, linking and deleting. Naming and adding live in
+// node-edits.js. The page feeds it pointer positions in canvas pixels; it changes the flow only
+// through the Editor, so every change is recorded, and shows a refusal's reason through ui.notify. Selecting a screen tells
+// `selection`, the screen the modes share. ui: {changed(), notify(text), edit(spec), menu(point, items, pick), drop(point, {items, reason}, pick)}.
+import { toWorld, zoomAt, wheelFactor, fitView } from './viewport.js';
+import { hitNode, hitHandle, hitResize, dragSize, handlePoint } from './geometry.js';
 import { hitLink, nextExit } from './links.js';
 import { contextItems } from './actions.js';
-import { nextSets } from './properties.js';
+import { DoublePress } from './double-press.js';
+import { NodeEdits } from './node-edits.js';
 
 const THRESHOLD = 3; // pixels a press must travel before it is a drag
-const DOUBLE_MS = 500; // two presses on one node this close in time are a double-click
-
-// The page cannot use the browser's dblclick: every press redraws the SVG, and Chromium drops click and dblclick
-// when the pressed element is replaced. So the controller counts presses itself, from their timestamps.
 
 export class CanvasController {
   #editor;
@@ -19,7 +17,8 @@ export class CanvasController {
   #ui;
   #getSize;
   #drag = null;
-  #lastPress = null; // { id, p, time } of the last plain press on a node, for double-click
+  #presses = new DoublePress(); // the double-click counter, shared with the areas
+  #edits;
   view;
   selection = null;
 
@@ -29,6 +28,8 @@ export class CanvasController {
     this.#ui = ui;
     this.#getSize = getSize;
     this.view = view;
+    const apply = (result) => this.#apply(result);
+    this.#edits = new NodeEdits({ editor, ui, view: () => this.view, getSize, apply, selectNode: (n) => this.#selectNode(n) });
     const shared = editor.state().flow.nodes.find((n) => n.id === selection.get());
     if (shared) this.selection = { kind: 'node', id: shared.id };
   }
@@ -68,7 +69,7 @@ export class CanvasController {
     const picked = this.selection?.kind === 'node' ? flow.nodes.find((n) => n.id === this.selection.id) : null;
     if (picked && hitResize(picked, w.x, w.y, this.view.k)) {
       this.#drag = { kind: 'resize', id: picked.id, start: p, size: null, moved: false };
-      this.#lastPress = null;
+      this.#presses.clear();
       this.#ui.changed();
       return;
     }
@@ -76,7 +77,7 @@ export class CanvasController {
     if (grip && (!top || flow.nodes.indexOf(top) <= flow.nodes.indexOf(grip))) {
       this.#selectNode(grip);
       this.#drag = { kind: 'link', from: grip.id, start: p, cursor: w, target: null, moved: false };
-    } else if (top && this.#isSecondPress(top.id, p, time)) {
+    } else if (top && this.#presses.second(top.id, p, time)) {
       this.#selectNode(top);
       this.#drag = { kind: 'rename', id: top.id };
     } else if (top) {
@@ -88,14 +89,9 @@ export class CanvasController {
       this.#drag = link ? null : { kind: 'pan', start: p, view: { ...this.view } };
     }
     const d = this.#drag;
-    this.#lastPress = d?.kind === 'node' && time !== undefined ? { id: d.id, p, time } : null;
+    if (d?.kind === 'node') this.#presses.note(d.id, p, time);
+    else this.#presses.clear();
     this.#ui.changed();
-  }
-
-  #isSecondPress(id, p, time) {
-    const last = this.#lastPress;
-    return !!last && time !== undefined && last.id === id && time - last.time <= DOUBLE_MS
-      && Math.hypot(p.x - last.p.x, p.y - last.p.y) < THRESHOLD * 2;
   }
 
   pointerMove(p) {
@@ -128,7 +124,7 @@ export class CanvasController {
     const d = this.#drag;
     this.#drag = null;
     if (d?.kind === 'node' && d.moved) {
-      this.#lastPress = null; // a drag is not the first half of a double-click
+      this.#presses.clear(); // a drag is not the first half of a double-click
       this.#apply(this.#editor.moveNode(d.id, d.pos.x, d.pos.y));
     }
     if (d?.kind === 'resize' && d.moved && d.size) this.#apply(this.#editor.resizeNode(d.id, d.size.w, d.size.h, d.size.x, d.size.y));
@@ -136,6 +132,7 @@ export class CanvasController {
       const at = p ? toWorld(this.view, p.x, p.y) : d.cursor;
       const target = hitNode(this.#editor.state().flow.nodes, at.x, at.y);
       if (target) this.#connect(d.from, target.id);
+      else if (p) this.#edits.startDrop(d.from, at);
     }
     this.#ui.changed();
     // On the release, not the press: the press's own focus change would close the box at once.
@@ -168,74 +165,15 @@ export class CanvasController {
     else if (action === 'delete') this.#remove(target);
   }
 
-  // The toolbar: ask for a name where the node will land (the view centre), then add it.
-  startAdd(type) {
-    const { w, h } = this.#getSize();
-    const c = toWorld(this.view, w / 2, h / 2);
-    const spot = freeSpot(this.#editor.state().flow.nodes, Math.round(c.x), Math.round(c.y));
-    const at = toScreen(this.view, spot.x, spot.y);
-    this.#ui.edit({
-      x: at.x, y: at.y, width: halfExtents({ type }).hw * 2 * this.view.k, initial: '',
-      placeholder: `Name this ${type}`, label: `Name of the new ${type}`,
-      commit: (text) => this.commitAdd(type, text, spot),
-    });
-  }
-
-  // An empty name keeps the domain's default name for the type.
-  commitAdd(type, text, spot) {
-    const name = text.trim();
-    const res = this.#apply(this.#editor.addNode(type, { x: spot.x, y: spot.y, ...(name ? { name } : {}) }));
-    if (res?.ok) this.#selectNode({ id: res.id, type });
-    this.#ui.changed();
-  }
-
-  startRename(id) {
-    const node = this.#editor.state().flow.nodes.find((n) => n.id === id);
-    if (!node) return;
-    this.#edit(node, node.name, 'Node name', (text) => this.commitRename(id, text));
-  }
-
-  // A condition node that tests its own name keeps doing so when renamed, in one history entry.
-  commitRename(id, text) {
-    const name = text.trim();
-    const node = this.#editor.state().flow.nodes.find((n) => n.id === id);
-    if (!node || !name || name === node.name) return;
-    if (node.type === 'condition' && node.condition === node.name) {
-      this.#apply(this.#editor.renameConditionNode(id, name));
-    } else {
-      this.#apply(this.#editor.renameNode(id, name));
-    }
-  }
-
-  startEditCondition(id) {
-    const node = this.#editor.state().flow.nodes.find((n) => n.id === id);
-    if (node?.type === 'condition') this.#edit(node, node.condition, 'Condition name', (text) => this.commitCondition(id, text));
-  }
-
-  commitCondition(id, text) {
-    const name = text.trim();
-    const node = this.#editor.state().flow.nodes.find((n) => n.id === id);
-    if (node && name && name !== node.condition) this.#apply(this.#editor.setNodeCondition(id, name));
-  }
-
-  // One box of the action's checklist: the conditions it sets to true when clicked in play.
-  toggleSet(actionId, name, checked) {
-    const node = this.#editor.state().flow.nodes.find((n) => n.id === actionId);
-    if (node?.type !== 'action') return;
-    this.#apply(this.#editor.setActionSets(actionId, nextSets(node.sets, name, checked)));
-    this.#ui.changed();
-  }
-
-  // One setting of a link, or a flip, as one history entry; a refusal shows its reason.
-  setLinkStyle(id, patch) {
-    this.#apply(this.#editor.setLinkStyle(id, patch));
-    this.#ui.changed();
-  }
-
-  flipLink(id) {
-    this.#apply(this.#editor.flipLink(id));
-    this.#ui.changed();
-  }
+  startAdd(type) { this.#edits.startAdd(type); }
+  commitAdd(type, text, spot) { this.#edits.commitAdd(type, text, spot); }
+  startRename(id) { this.#edits.startRename(id); }
+  commitRename(id, text) { this.#edits.commitRename(id, text); }
+  startEditCondition(id) { this.#edits.startEditCondition(id); }
+  commitCondition(id, text) { this.#edits.commitCondition(id, text); }
+  toggleSet(actionId, name, checked) { this.#edits.toggleSet(actionId, name, checked); }
+  setLinkStyle(id, patch) { this.#edits.setLinkStyle(id, patch); }
+  flipLink(id) { this.#edits.flipLink(id); }
 
   removeSelection() {
     if (this.selection) this.#remove(this.selection);
@@ -284,11 +222,6 @@ export class CanvasController {
   #selectNode(node) {
     this.selection = { kind: 'node', id: node.id };
     if (node.type === 'screen') this.#selection.select(node.id);
-  }
-
-  #edit(node, initial, label, commit) {
-    const at = toScreen(this.view, node.x, node.y);
-    this.#ui.edit({ x: at.x, y: at.y, width: halfExtents(node).hw * 2 * this.view.k, initial, label, commit });
   }
 
   // Shows a refusal's reason; returns the result so callers can read ok and the new id.

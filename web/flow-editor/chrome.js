@@ -107,6 +107,46 @@ export function createContextMenu(host) {
   };
 }
 
+// The popup of a link dropped on empty canvas: the allowed node types with their shape icons, or the reason none is.
+// It closes on a pick, on Escape (through hide) or on a press outside it.
+const ICONS = { screen: 'rect', action: 'circle', condition: 'diamond' };
+
+export function createDropMenu(host) {
+  let menu = null;
+  const outside = (event) => { if (menu && !menu.contains(event.target)) hide(); };
+  function hide() {
+    menu?.remove();
+    menu = null;
+    document.removeEventListener('pointerdown', outside, true);
+  }
+  return {
+    hide,
+    show(point, { items, reason }, pick) {
+      hide();
+      menu = document.createElement('ul');
+      menu.className = 'flow-menu flow-drop';
+      menu.setAttribute('role', 'menu');
+      menu.style.left = `${point.x}px`;
+      menu.style.top = `${point.y}px`;
+      if (items.length === 0) {
+        const li = document.createElement('li');
+        li.className = 'flow-drop-reason';
+        li.textContent = reason;
+        menu.append(li);
+      }
+      for (const item of items) {
+        const li = document.createElement('li');
+        const b = button(`Add ${item.label.toLowerCase()}`, () => { hide(); pick(item.id); }, shapeIcon(ICONS[item.id]));
+        b.setAttribute('role', 'menuitem');
+        li.append(b);
+        menu.append(li);
+      }
+      host.append(menu);
+      document.addEventListener('pointerdown', outside, true);
+    },
+  };
+}
+
 export function createNotice(host) {
   let timer = null;
   let node = null;

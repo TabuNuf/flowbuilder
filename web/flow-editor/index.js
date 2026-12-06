@@ -1,7 +1,7 @@
 // Flow mode: the node canvas. Wires the controller to the page: pointer events in, SVG out.
 import { CanvasController } from './controller.js';
 import { createCanvas } from './render.js';
-import { createToolbar, createEditBox, createContextMenu, createNotice } from './chrome.js';
+import { createToolbar, createEditBox, createContextMenu, createDropMenu, createNotice } from './chrome.js';
 import { nodeProperties, createNodeProperties } from './properties.js';
 import { linkProperties, createLinkProperties } from './link-properties.js';
 
@@ -24,6 +24,7 @@ export function createFlowEditor({ selection, conditionsPanel, isTyping }) {
       const canvas = createCanvas();
       const edit = createEditBox(wrap);
       const menu = createContextMenu(wrap);
+      const drop = createDropMenu(wrap);
       const notify = createNotice(wrap);
       const { svg } = canvas;
       const getSize = () => { const r = wrap.getBoundingClientRect(); return { w: r.width, h: r.height }; };
@@ -38,7 +39,7 @@ export function createFlowEditor({ selection, conditionsPanel, isTyping }) {
         selection,
         getSize,
         view: savedView ?? undefined,
-        ui: { changed: render, notify, edit: (spec) => edit.open(spec), menu: (p, items, pick) => menu.show(p, items, pick) },
+        ui: { changed: render, notify, edit: (spec) => edit.open(spec), menu: (p, items, pick) => menu.show(p, items, pick), drop: (p, spec, pick) => drop.show(p, spec, pick) },
       });
       const toolbar = createToolbar({ onAdd: (type) => controller.startAdd(type), onFit: () => controller.fit() });
       const properties = createNodeProperties(side, {
@@ -72,7 +73,7 @@ export function createFlowEditor({ selection, conditionsPanel, isTyping }) {
         on(document, 'keydown', (e) => {
           if (isTyping(e)) return;
           if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); controller.removeSelection(); }
-          else if (e.key === 'Escape') { menu.hide(); edit.close(); }
+          else if (e.key === 'Escape') { menu.hide(); drop.hide(); edit.close(); }
         }),
       ];
       const unsubscribe = editor.onChanged(({ kind }) => {
@@ -90,6 +91,7 @@ export function createFlowEditor({ selection, conditionsPanel, isTyping }) {
         unmountConditions();
         for (const off of offs) off();
         edit.close();
+        drop.hide();
         root.remove();
       };
     },
