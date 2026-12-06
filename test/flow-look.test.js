@@ -167,3 +167,22 @@ test('a too-wide word shrinks the label font one px at a time and breaks only at
   assert.ok(big.lines.length > 1);
   assert.equal(wrapLabel('Go on', 200, 2, half).size, 17);
 });
+
+test('a screen node is drawn with a header bar and a footer bar and its label inside the middle band', async () => {
+  await withDocument(async () => {
+    const { createCanvas } = await import('../web/flow-editor/render.js');
+    const { labelBox, bandHeight } = await import('../web/flow-editor/label.js');
+    const canvas = createCanvas();
+    canvas.draw(snap(null));
+    const screen = find(canvas.svg, (e) => e.attrs['data-id'] === 's1')[0];
+    assert.equal(screen.children.filter((e) => e.className === 'shape').length, 1);
+    assert.equal(screen.children.filter((e) => e.className === 'screen-band').length, 2);
+    assert.equal(screen.children.filter((e) => e.className === 'screen-rule').length, 2);
+    const action = find(canvas.svg, (e) => e.attrs['data-id'] === 'a2')[0];
+    assert.equal(find(action, (e) => /screen-/.test(e.className)).length, 0, 'action shapes are unchanged');
+    assert.ok(Math.abs(bandHeight(64) - 8.96) < 1e-9); // 14 % clamped to 8..18
+    assert.equal(bandHeight(40), 8);
+    assert.equal(bandHeight(400), 18);
+    assert.ok(labelBox('screen', 80, 60).lines < Math.floor((120 - 8) / 20), 'the bands take lines off');
+  });
+});

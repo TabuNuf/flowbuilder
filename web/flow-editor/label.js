@@ -73,5 +73,9 @@ export function wrapLabel(text, width, maxLines, measure, startSize = LABEL_SIZE
 export function labelBox(type, hw, hh) {
   if (type === 'action') return { width: hw * 1.4 - 4, lines: Math.max(1, Math.floor((hh * 1.4) / LINE_HEIGHT)) };
   if (type === 'condition') return { width: hw * 1.2, lines: Math.max(1, Math.floor((hh * 1.1) / LINE_HEIGHT)) };
+  if (type === 'screen') return { width: hw * 2 - 16, lines: Math.max(1, Math.floor((hh * 2 - 2 * bandHeight(hh * 2) - 8) / LINE_HEIGHT)) };
   return { width: hw * 2 - 16, lines: Math.max(1, Math.floor((hh * 2 - 8) / LINE_HEIGHT)) };
 }
+
+// The header and footer bar of a screen node of height h: 14 % of it, at least 8 px and at most 18.
+export const bandHeight = (h) => Math.min(18, Math.max(8, h * 0.14));

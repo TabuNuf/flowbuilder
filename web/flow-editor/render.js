@@ -2,6 +2,7 @@
 import { halfExtents, handlePoint, resizePoint, fitLabel, HANDLE_RADIUS, DOT_SPACING } from './geometry.js';
 import { TITLE_H } from './area-geometry.js';
 import { wrapLabel, labelBox, textMeasure, LINE_HEIGHT, LABEL_SIZE } from './label.js';
+import { screenBands } from './node-shapes.js';
 import { linkCurve, curvePoint, isCurved, linkLabel, polyline, polylineMid, linkEnds } from './links.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -45,7 +46,7 @@ function drawNode(node, snap) {
   const selected = isSelected(snap, 'node', node.id);
   const alone = selected && (snap.count ?? 1) === 1;
   const g = svgEl('g', { class: `node node-${node.type}${selected ? ' selected' : ''}${snap.draft?.target === node.id ? ' link-target' : ''}`, 'data-id': node.id });
-  g.append(svgEl('title', {}, node.name), shape(node));
+  g.append(svgEl('title', {}, node.name), shape(node), ...screenBands(node));
   if (selected) g.append(shape(node, 'outline', OUTLINE_GAP));
   const { hw, hh } = halfExtents(node);
   const box = labelBox(node.type, hw, hh);
