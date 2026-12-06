@@ -66,13 +66,14 @@ Related: EPIC-003 Conformance (same files: web/flow-editor/controller.js, web/st
 - [x] T-004.6 Flow data: areas (done when: Domain tests add, move (with the nodes inside), resize, rename and remove an area, with undo, and round-trip it; npm test passes)
 - [x] T-004.7 Toolbar shape icons, dotted-paper background, dashed selection outline (done when: A render test finds the shape icon on each add button, the background pattern under the world transform and a dashed outline on the selected node; npm test passes)
 - [x] T-004.8 Rename any node in place and from a Name field in the panel (done when: A controller test renames by double-click and by the Name field; the reason double-click failed in the built app is written in the task's comment; npm test passes)
-- [ ] T-004.9 Resize screen nodes from a corner handle (done when: A controller test drags the corner of a selected screen node and finds its new size, clamped to 120 × 48, in one undo step; npm test passes)
-- [ ] T-004.10 Link settings in the panel: direction, flip, line and weight (done when: A controller test changes each setting and flips a link (and gets the refusal reason); a render test finds both arrowheads and the dash pattern; npm test passes)
+- [x] T-004.9 Resize screen nodes from a corner handle (done when: A controller test drags the corner of a selected screen node and finds its new size, clamped to 120 × 48, in one undo step; npm test passes)
+- [x] T-004.10 Link settings in the panel: direction, flip, line and weight (done when: A controller test changes each setting and flips a link (and gets the refusal reason); a render test finds both arrowheads and the dash pattern; npm test passes)
 - [ ] T-004.11 Drop a link on empty canvas to add a linked node (done when: A controller test drops a link on empty canvas, picks a type and finds the new node linked in one undo step; a drop from a node with no allowed type shows the reason; npm test passes)
 - [ ] T-004.12 Areas on the flow canvas: draw, move with their nodes, resize, rename, delete (done when: Controller tests draw an area, move it with the nodes inside, resize it, rename it and delete it, each one undo step; npm test passes)
 - [ ] T-004.13 Look pass on the flow canvas (done when: The flow canvas under npm start shows soft node shadows, a hover state and token-grey links; tokens.test.js and npm test pass)
 - [ ] T-004.14 Check in play (done when: Every check is confirmed, or its failure is a task in this epic)
 - [ ] T-004.15 Screens: double-click picks one pattern piece in the built app (done when: A screen controller test picks one piece of a pattern with two presses on it, and dblclick is no longer wired in web/screen-editor; npm test passes)
+- [ ] T-004.16 Screen node resize keeps the top-left corner in place (done when: A controller test drags the corner handle and finds the node's top-left corner unchanged and its size changed, in one undo step; npm test passes)
 
 ## Test plan
 
