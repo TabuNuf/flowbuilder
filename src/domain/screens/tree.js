@@ -38,3 +38,10 @@ export function normalise(node) {
   node.children.forEach(normalise);
   return node;
 }
+
+// Drops offsets stored on a relative element: they only mean something on an absolute one.
+export function dropRelativeOffsets(node) {
+  if (node.style.position !== 'absolute') for (const k of ['left', 'top', 'right', 'bottom']) delete node.style[k];
+  node.children.forEach(dropRelativeOffsets);
+  return node;
+}

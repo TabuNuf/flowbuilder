@@ -3,13 +3,14 @@
 import { COMPONENTS, CLICKABLE_TYPES, SIZE_PRESETS, DEFAULT_SIZE, PATTERNS } from './catalogue.js';
 import { STYLE, STYLE_KEYS, ROOT_STYLE_KEYS, parseLength, checkStyle, styleDefault, resolveStyle } from './layout.js';
 import { migrateScreen, isOldScreen } from './migrate.js';
-import { ROOT_ID, flatten, locate, findElement, isScreenTree, normalise } from './tree.js';
+import { ROOT_ID, flatten, locate, findElement, isScreenTree, normalise, dropRelativeOffsets } from './tree.js';
 
 export { COMPONENTS, CLICKABLE_TYPES, SIZE_PRESETS, DEFAULT_SIZE, PATTERNS };
 export { STYLE, STYLE_KEYS, ROOT_STYLE_KEYS, parseLength, checkStyle, styleDefault, resolveStyle };
 export { ROOT_ID, flatten, findElement };
 
 const MIN_SIZE = 8;
+const OFFSETS = ['left', 'top', 'right', 'bottom'];
 
 const refuse = (reason) => ({ ok: false, reason });
 const copy = (value) => JSON.parse(JSON.stringify(value));
@@ -136,6 +137,8 @@ export class ScreenSet {
       if (res.value === styleDefault(key)) delete next[key];
       else next[key] = res.value;
     }
+    // A relative element sits in the flow, so changing to it drops any offsets.
+    if ('position' in partial && next.position !== 'absolute') for (const k of OFFSETS) delete next[k];
     e.style = Object.fromEntries(STYLE_KEYS.filter((k) => Object.hasOwn(next, k)).map((k) => [k, next[k]]));
     return { ok: true };
   }
@@ -201,7 +204,7 @@ export class ScreenSet {
         set.#seq = moved.seq;
         set.#screens[id] = moved.screen;
       } else if (s && s.size && isScreenTree(s.root)) {
-        set.#screens[id] = { size: { ...s.size }, root: normalise(copy(s.root)) };
+        set.#screens[id] = { size: { ...s.size }, root: dropRelativeOffsets(normalise(copy(s.root))) };
       } else throw new Error(`Screen ${id} is not a screen layout`);
     }
     return set;

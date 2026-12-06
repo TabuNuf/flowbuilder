@@ -57,3 +57,8 @@ test('a visual element draws its background colour inline, and no other element 
   const root = el('root', 'panel', {}, [el('v', 'visualElement', { backgroundColor: '#ffcc00', width: 10 })]);
   assert.equal(find(describeScreen(root), 'v').style.backgroundColor, '#ffcc00');
 });
+
+test('a relative element is drawn without offsets', () => {
+  const shape = describeScreen(el('root', 'panel', {}, [el('r', 'button', { left: 4, top: 6, width: 40 })]));
+  assert.deepEqual(find(shape, 'r').style, { width: '40px' });
+});

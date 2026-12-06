@@ -66,7 +66,13 @@ export function describeElement(element, options) {
 // The shape of a screen tree: nested boxes carrying each element's flex style, for the browser to lay out.
 // options: showLinkMark (a mark on linked elements), editing (visual element outlines show).
 export function describeScreen(root, options = {}) {
-  const walk = (node) => box(node, options, cssOf(node.style), (node.children ?? []).map(walk));
+  // Offsets apply to an absolute element only.
+  const styleOf = (node) => {
+    if (node.style?.position === 'absolute') return cssOf(node.style);
+    const { left, top, right, bottom, ...rest } = node.style ?? {};
+    return cssOf(rest);
+  };
+  const walk = (node) => box(node, options, styleOf(node), (node.children ?? []).map(walk));
   const shape = walk(root);
   shape.cls = `${shape.cls} wf-root`;
   return shape;

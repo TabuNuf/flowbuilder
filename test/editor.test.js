@@ -17,6 +17,9 @@ function build() {
   const cond = ed.addNode('condition', { name: 'Dev?', condition: 'Developer mode' }).id;
   const label = ed.addElement(main, 'label', { label: 'Hello' }).id;
   const button = elementsOf(ed, main).find((e) => e.actionId === play).id;
+  // Offsets only live on absolute elements, so the two that the tests move are absolute.
+  ed.setElementStyle(main, label, { position: 'absolute' });
+  ed.setElementStyle(main, button, { position: 'absolute' });
   return { ed, main, game, play, cond, label, button };
 }
 
@@ -183,7 +186,7 @@ test('the compound commands record one entry under the history panel words', () 
   ed.setElementRect(main, label, { x: 20, y: 20, w: 50, h: 40 });
   assert.equal(last(), 'Resize "Hello"');
   const el = elementsOf(ed, main).find((e) => e.id === label);
-  assert.deepEqual(el.style, { left: 20, top: 20, width: 50, height: 40 });
+  assert.deepEqual(el.style, { position: 'absolute', left: 20, top: 20, width: 50, height: 40 });
   const panel = ed.addElement(main, 'panel').id;
   ed.removeElements(main, [label, panel]);
   assert.equal(last(), 'Delete group');

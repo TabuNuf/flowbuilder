@@ -403,3 +403,19 @@ test('backgroundColor takes #rrggbb (lower-cased), is refused otherwise and clea
   assert.equal('backgroundColor' in el(screens, main, id).style, false);
   assert.equal(screens.setElementStyle(main, 'root', { backgroundColor: '#ffffff' }).ok, false, 'the screen root takes container settings only');
 });
+
+test('setting an element to relative clears its offsets; loading drops stored offsets on a relative element', () => {
+  const { screens, main } = setup();
+  const id = screens.addElement(main, 'button').id;
+  assert.equal(screens.setElementStyle(main, id, { position: 'absolute', left: 10, top: 20, right: 3, bottom: 4 }).ok, true);
+  assert.equal(el(screens, main, id).style.left, 10);
+  assert.equal(screens.setElementStyle(main, id, { position: 'relative' }).ok, true);
+  assert.deepEqual(['left', 'top', 'right', 'bottom'].filter((k) => k in el(screens, main, id).style), []);
+  screens.setElementStyle(main, id, { position: 'absolute', left: 5 });
+  screens.setElementStyle(main, id, { position: null });
+  assert.equal('left' in el(screens, main, id).style, false);
+  const data = screens.toJSON();
+  findElement(data.screens[main].root, id).style = { left: 7, top: 8 };
+  const loaded = ScreenSet.fromJSON(data);
+  assert.deepEqual(el(loaded, main, id).style, {});
+});
