@@ -215,7 +215,10 @@ body {
 
 .link .line { fill: none; stroke: var(--wire-stroke); stroke-width: 2; }
 .link.selected .line { stroke: var(--accent); stroke-width: 4; }
+.link.bold .line { stroke-width: 2.5; }
+.link.selected.bold .line { stroke-width: 5; }
 .link { cursor: pointer; }
+.link-properties .link-flip { margin: 0 0 10px; }
 .arrow { fill: var(--wire-stroke); }
 .arrow-selected { fill: var(--accent); }
 .link-label {

@@ -226,6 +226,17 @@ export class CanvasController {
     this.#ui.changed();
   }
 
+  // One setting of a link, or a flip, as one history entry; a refusal shows its reason.
+  setLinkStyle(id, patch) {
+    this.#apply(this.#editor.setLinkStyle(id, patch));
+    this.#ui.changed();
+  }
+
+  flipLink(id) {
+    this.#apply(this.#editor.flipLink(id));
+    this.#ui.changed();
+  }
+
   removeSelection() {
     if (this.selection) this.#remove(this.selection);
   }

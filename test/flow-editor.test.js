@@ -346,3 +346,32 @@ test('actions show no resize handle and geometry reads a screen size', () => {
   assert.deepEqual(handlePoint(screen), { x: 100, y: 0 });
   assert.equal(edgePoint(screen, 1000, 0).x, 100);
 });
+
+test('the link settings change each setting and flip as single entries; a refused flip says why', async () => {
+  const { linkProperties, stylePatch } = await import('../web/flow-editor/link-properties.js');
+  const { editor, controller, notes } = setup();
+  const a = editor.addNode('screen', { x: 0, y: 0, name: 'A' }).id;
+  const b = editor.addNode('screen', { x: 300, y: 0, name: 'B' }).id;
+  const act = editor.addNode('action', { x: 150, y: 0, name: 'Go' }).id;
+  const l1 = editor.addLink(a, act).id;
+  const l2 = editor.addLink(act, b).id;
+  const link = (id) => editor.state().flow.links.find((l) => l.id === id);
+  assert.deepEqual(linkProperties(editor.state().flow, { kind: 'link', id: l1 }), { id: l1, direction: 'one', line: 'solid', weight: 'normal' });
+  assert.equal(linkProperties(editor.state().flow, { kind: 'node', id: a }), null);
+  controller.setLinkStyle(l1, stylePatch('direction', 'both'));
+  controller.setLinkStyle(l1, stylePatch('line', 'dashed'));
+  controller.setLinkStyle(l1, stylePatch('weight', 'bold'));
+  assert.deepEqual(linkProperties(editor.state().flow, { kind: 'link', id: l1 }), { id: l1, direction: 'both', line: 'dashed', weight: 'bold' });
+  editor.undo();
+  assert.equal(link(l1).weight, undefined);
+  assert.equal(link(l1).line, 'dashed');
+  controller.flipLink(l2);
+  assert.deepEqual(notes, ['That action already leaves a screen']);
+  assert.deepEqual([link(l2).from, link(l2).to], [act, b], 'a refused flip leaves the link as it was');
+  const lone = editor.addNode('action', { x: 0, y: 200, name: 'Lone' }).id;
+  const l3 = editor.addLink(a, lone).id;
+  controller.flipLink(l3);
+  assert.deepEqual([link(l3).from, link(l3).to], [lone, a]);
+  editor.undo();
+  assert.deepEqual([link(l3).from, link(l3).to], [a, lone]);
+});

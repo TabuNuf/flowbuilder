@@ -101,3 +101,23 @@ test('the stylesheet dashes the outline in the accent and drops the thick select
   assert.doesNotMatch(css, /\.node\.selected \.shape/);
   assert.match(css, /\.paper-dot \{ fill: var\(--[a-z-]+\)/);
 });
+
+test('a both-ways link has an arrowhead at each end, and line and weight show as dash pattern and class', async () => {
+  await withDocument(async () => {
+    const { createCanvas } = await import('../web/flow-editor/render.js');
+    const canvas = createCanvas();
+    const nodes = [{ id: 's1', type: 'screen', name: 'A', x: 0, y: 0 }, { id: 's2', type: 'screen', name: 'B', x: 300, y: 0 }];
+    const line = (link) => {
+      canvas.draw({ ...snap(null), nodes, links: [{ id: 'l1', from: 's1', to: 's2', ...link }] });
+      const g = find(canvas.svg, (e) => e.className.startsWith('link'))[0];
+      return { g, path: find(g, (e) => e.className === 'line')[0] };
+    };
+    const plain = line({}).path.attrs;
+    assert.ok(plain['marker-end'] && !plain['marker-start'] && !plain['stroke-dasharray']);
+    const both = line({ both: true }).path.attrs;
+    assert.equal(both['marker-start'], both['marker-end']);
+    assert.equal(line({ line: 'dashed' }).path.attrs['stroke-dasharray'], '8 4');
+    assert.equal(line({ line: 'dotted' }).path.attrs['stroke-dasharray'], '2 4');
+    assert.match(line({ weight: 'bold' }).g.className, /\bbold\b/);
+  });
+});

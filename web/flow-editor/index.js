@@ -3,6 +3,7 @@ import { CanvasController } from './controller.js';
 import { createCanvas } from './render.js';
 import { createToolbar, createEditBox, createContextMenu, createNotice } from './chrome.js';
 import { nodeProperties, createNodeProperties } from './properties.js';
+import { linkProperties, createLinkProperties } from './link-properties.js';
 
 // `conditionsPanel` is the root's shared conditions panel, drawn at the right of the canvas.
 export function createFlowEditor({ selection, conditionsPanel, isTyping }) {
@@ -30,6 +31,7 @@ export function createFlowEditor({ selection, conditionsPanel, isTyping }) {
         const snap = controller.snapshot();
         canvas.draw(snap);
         properties.update(nodeProperties(editor.state().flow, snap.selection));
+        linkPanel.update(linkProperties(editor.state().flow, snap.selection));
       };
       const controller = new CanvasController({
         editor,
@@ -42,6 +44,10 @@ export function createFlowEditor({ selection, conditionsPanel, isTyping }) {
       const properties = createNodeProperties(side, {
         onRename: (id, text) => controller.commitRename(id, text),
         onToggle: (id, name, checked) => controller.toggleSet(id, name, checked),
+      });
+      const linkPanel = createLinkProperties(side, {
+        onStyle: (id, patch) => controller.setLinkStyle(id, patch),
+        onFlip: (id) => controller.flipLink(id),
       });
       const unmountConditions = conditionsPanel.mount(side, editor);
       wrap.append(svg);

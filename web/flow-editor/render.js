@@ -54,14 +54,20 @@ function drawNode(node, snap) {
 
 const curvePath = ({ p0, c, p1 }) => `M${p0.x} ${p0.y} Q${c.x} ${c.y} ${p1.x} ${p1.y}`;
 
+const DASHES = { dashed: '8 4', dotted: '2 4' };
+
 function drawLink(link, snap, byId) {
   const from = byId.get(link.from);
   const to = byId.get(link.to);
   if (!from || !to) return null;
   const selected = snap.selection?.kind === 'link' && snap.selection.id === link.id;
   const curve = linkCurve(from, to, isCurved(link, snap.links));
-  const g = svgEl('g', { class: `link${selected ? ' selected' : ''}`, 'data-id': link.id });
-  g.append(svgEl('path', { class: 'line', d: curvePath(curve), 'marker-end': `url(#${selected ? 'flow-arrow-selected' : 'flow-arrow'})` }));
+  const g = svgEl('g', { class: `link${selected ? ' selected' : ''}${link.weight === 'bold' ? ' bold' : ''}`, 'data-id': link.id });
+  const arrow = `url(#${selected ? 'flow-arrow-selected' : 'flow-arrow'})`;
+  const attrs = { class: 'line', d: curvePath(curve), 'marker-end': arrow };
+  if (link.both) attrs['marker-start'] = arrow;
+  if (DASHES[link.line]) attrs['stroke-dasharray'] = DASHES[link.line];
+  g.append(svgEl('path', attrs));
   const label = linkLabel(link);
   if (label) {
     const mid = curvePoint(curve, 0.5);
@@ -71,7 +77,7 @@ function drawLink(link, snap, byId) {
 }
 
 function arrowMarker(id, cls) {
-  const marker = svgEl('marker', { id, markerWidth: 12, markerHeight: 12, refX: 11, refY: 6, orient: 'auto', markerUnits: 'userSpaceOnUse' });
+  const marker = svgEl('marker', { id, markerWidth: 12, markerHeight: 12, refX: 11, refY: 6, orient: 'auto-start-reverse', markerUnits: 'userSpaceOnUse' });
   marker.append(svgEl('path', { class: cls, d: 'M0 0 L12 6 L0 12 Z' }));
   return marker;
 }
