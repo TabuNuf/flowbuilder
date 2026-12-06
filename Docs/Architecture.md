@@ -28,16 +28,17 @@ Filled by the build tasks: one line per module, its job, its public surface, wha
 
 | Module | Job | Public surface | Given by the root |
 |---|---|---|---|
-| `src/domain/flow/` | The flow graph (screen, action and condition nodes, links), the link rules, the bin, condition values, JSON round trip | `FlowGraph`: `addNode`, `renameNode`, `moveNode`, `addLink`, `removeLink`, `removeNode(id, layout)`, `restore(binId)`, `setStartScreen`, `setNodeCondition`, `setActionSets`, `setCondition`, queries returning copies, `toJSON()`, `FlowGraph.fromJSON(data)`; a refused change returns `{ok: false, reason}` | |
+| `src/domain/flow/` | The flow graph, and `checkFlowFileName` (the pure first check of a flow file name) (screen, action and condition nodes, links), the link rules, the bin, condition values, JSON round trip | `FlowGraph`: `addNode`, `renameNode`, `moveNode`, `addLink`, `removeLink`, `removeNode(id, layout)`, `restore(binId)`, `setStartScreen`, `setNodeCondition`, `setActionSets`, `setCondition`, queries returning copies, `toJSON()`, `FlowGraph.fromJSON(data)`; a refused change returns `{ok: false, reason}` | |
 | `src/domain/screens/` | One screen per screen node, kept in step with the flow by `sync(flow)`; the component and pattern catalogues and the canvas sizes | `ScreenSet`: `sync(flow)`, `get`, `ids`, `put`, `setSize`, `addElement`, `insertPattern`, `moveElement`, `resizeElement`, `setElementLabel`, `setElementItems`, `setElementType`, `removeElement`, `toJSON()`, `ScreenSet.fromJSON(data)`; `COMPONENTS`, `PATTERNS`, `SIZE_PRESETS`, `CLICKABLE_TYPES`; a refused change returns `{ok: false, reason}` | |
 | `src/domain/history/` | The editor facade: holds the flow and screens, applies every change as a named command, syncs the screens, records session-only undo history (200 entries) | `Editor`: commands (`addNode`, `renameNode`, `moveNode`, `addLink`, `removeLink`, `removeNode`, `restoreFromBin`, `setStartScreen`, `setNodeCondition`, `setActionSets`, `setCondition`, `setCanvasSize`, `addElement`, `insertPattern`, `moveElement`, `resizeElement`, `setElementLabel`, `setElementItems`, `setElementType`, `removeElement`), `run(label, fn)`, `undo`, `redo`, `entries()`, `jumpTo(i)`, `index`, `canUndo`, `canRedo`, `state()`, `onChanged(handler)`, `load(json)`, `reset()`, `toJSON()` | |
-| `src/server/` | Serves `web/` at `/` and the domain at `/domain/` on 127.0.0.1; refuses writes with a foreign Host or Origin | `createServer({webDir, domainDir, flowsDir})` returning `listen(port)` → `{url, close()}` | the three folders |
+| `src/store/` | Flow files in the flows folder (created on first save): list, read, write; resolves every path and refuses anything outside the folder | `FlowFolder(dir)`: `list()`, `read(name)`, `write(name, text)`; throws `FlowFileError` with `code` `bad-name`, `outside` or `not-found` | the folder |
+| `src/server/` | Serves `web/` at `/` and the domain at `/domain/` on 127.0.0.1; the flow files API `GET /api/flows`, `GET` and `PUT /api/flows/<name>`; refuses writes with a foreign Host or Origin | `createServer({webDir, domainDir, flows})` returning `listen(port)` → `{url, close()}` | web, domain, the `FlowFolder` |
 | `web/shell/` | Top bar (File menu placeholder, Flow, Screens, Play), mode switching, `isMod` shortcut helper | `createShell({container, modes, editor, events})` → `select(name)`; `keys.js` `isMod(event)`; emits `mode-changed {mode, screenId}` | container, modes, editor, events |
 | `web/events/` | Event bus carrying facts between page modules | `createEvents()` → `on`, `emit` | |
 | `web/flow/`, `web/screens/`, `web/play/` | The three modes, placeholders until built | `createFlowMode()` etc. → `{name, mount(container, editor), unmount()}` | |
 | `web/main.js` | Page composition root | | |
 | `electron/` | Desktop shell: single instance, one window on the server URL, closes the server on quit | `electron/main.js` (composition root, nothing imports it) | |
-| `src/root.js` | Server composition root | `start({port, flowsDir})` → `{url, close()}` | |
+| `src/root.js` | Server composition root | `start({port, flowsDir})` → `{url, close()}`; `FLOWBUILDER_FLOWS` overrides `flowsDir` | |
 
 ## Class diagram
 
@@ -50,6 +51,14 @@ classDiagram
         +listen(port) Running
         -writeAllowed(req) bool
     }
+    class FlowFolder {
+        +list() flows
+        +read(name) text
+        +write(name, text) flow
+        -resolve(name) path
+    }
+    Server --> FlowFolder : uses
+    Root --> FlowFolder : creates
     class Running {
         +url
         +close()

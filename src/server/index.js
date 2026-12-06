@@ -1,7 +1,8 @@
-// HTTP server on 127.0.0.1: serves web/ at / and the domain at /domain/, guards writes.
+// HTTP server on 127.0.0.1: serves web/ at / and the domain at /domain/, the flow files API at /api/flows, guards writes.
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { handleFlows } from './flows.js';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -12,7 +13,8 @@ const TYPES = {
   '.png': 'image/png',
 };
 
-export function createServer({ webDir, domainDir, flowsDir }) {
+// `flows` is the flow folder (list, read, write) the root passes in.
+export function createServer({ webDir, domainDir, flows }) {
   let port = 0;
 
   // Blocks cross-site and DNS-rebinding writes: Host and Origin must be this server.
@@ -44,16 +46,16 @@ export function createServer({ webDir, domainDir, flowsDir }) {
   }
 
   async function handle(req, res) {
-    if (req.method !== 'GET' && req.method !== 'HEAD') {
-      if (!writeAllowed(req)) return send(res, 403, 'Forbidden');
-      return send(res, 404, 'Not found');
-    }
+    const isRead = req.method === 'GET' || req.method === 'HEAD';
+    if (!isRead && !writeAllowed(req)) return send(res, 403, 'Forbidden');
     let pathname;
     try {
       pathname = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
     } catch {
       return send(res, 400, 'Bad request');
     }
+    if (await handleFlows(req, res, pathname, flows, send)) return;
+    if (!isRead) return send(res, 404, 'Not found');
     if (pathname.startsWith('/domain/')) return serveFile(res, domainDir, pathname.slice('/domain/'.length));
     return serveFile(res, webDir, pathname.slice(1));
   }
@@ -63,7 +65,6 @@ export function createServer({ webDir, domainDir, flowsDir }) {
   });
 
   return {
-    flowsDir,
     listen(wantedPort) {
       return new Promise((resolve, reject) => {
         server.once('error', reject);
