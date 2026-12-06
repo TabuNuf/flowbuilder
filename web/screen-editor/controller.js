@@ -1,10 +1,12 @@
-// The screen editor's behaviour with no DOM: which screen is open, what is selected, and the property changes.
+// The screen editor's behaviour with no DOM: which screen is open, what is selected, drag to move and resize (drag.js),
+// arrow keys, and the property changes.
 // Every change goes through the Editor, so it is recorded; a refusal's reason goes to ui.notify.
 // The page feeds pointer positions in canvas units (page pixels divided by the scale) and, after each render, every
 // element's measured box (setBoxes). ui: {changed(), notify(text)}.
 import { COMPONENTS, CLICKABLE_TYPES, SIZE_PRESETS, PATTERNS, flatten } from '/domain/screens/index.js';
-import { fitScale, centredAt, clampTo } from './geometry.js';
+import { fitScale, centredAt, clampTo, hitHandle } from './geometry.js';
 import { pickAt, stepIn } from './hits.js';
+import { startGesture, arrowCommand, previewTree } from './drag.js';
 
 const THRESHOLD = 3; // page pixels a press must travel before it is a drag
 const DOUBLE_MS = 500; // two presses on one element this close in time are a double press
@@ -18,7 +20,7 @@ export class ScreenController {
   #ui;
   #getSize;
   #boxes = {};
-  #press = null; // { start, moved } while the pointer is down
+  #press = null; // { start, moved, gesture } while the pointer is down
   #lastPress = null; // { id, p, time } of the last plain press on an element, for the double press
   selected = []; // the selected element's id, or empty; never the screen root
 
@@ -56,25 +58,29 @@ export class ScreenController {
   // The boxes the page measured after its last render: id -> {x, y, w, h} in canvas units. Draws nothing.
   setBoxes(boxes) { this.#boxes = boxes ?? {}; }
 
-  // What to draw: the open screen's tree and the selection.
+  // What to draw: the open screen's tree, with a running move or resize shown, and the selection.
   snapshot() {
     const screen = this.screen;
+    const d = this.#press;
+    const root = screen && d?.moved && d.gesture ? previewTree(screen.root, this.selectedId, d.gesture.style()) : screen?.root ?? null;
     return {
       screens: this.screenNodes().map((n) => ({ id: n.id, name: n.name })),
       screenId: this.screenId,
       size: screen?.size ?? null,
       sizes: SIZE_PRESETS,
       scale: this.scale,
-      root: screen?.root ?? null,
+      root,
       selected: [...this.selected],
       dragging: Boolean(this.#press?.moved),
       props: this.properties(),
     };
   }
 
-  // What draws over the laid-out tree, from the measured boxes: the selection's corner handles.
+  // What draws over the laid-out tree, from the measured boxes: the selection's corner handles and a relative drag's
+  // insertion line ({x, y, w, h}, w or h 0).
   overlay() {
-    return { handles: this.#boxes[this.selectedId] ?? null };
+    const d = this.#press;
+    return { handles: this.#boxes[this.selectedId] ?? null, insertion: (d?.moved && d.gesture?.insertion()) || null };
   }
 
   // The properties panel's content for the selection; null when nothing is selected.
@@ -100,11 +106,20 @@ export class ScreenController {
     this.#ui.changed();
   }
 
-  // A press selects by tree level (hits.js); a second press on the same element within DOUBLE_MS steps one level in.
+  // A press on a corner of the selection resizes it. Otherwise it selects by tree level (hits.js), a second press on the
+  // same element within DOUBLE_MS steps one level in, and dragging moves what is then selected.
   // `time` is the event's timestamp in ms; without it a press never counts toward a double press.
   pointerDown(p, time) {
     const screen = this.screen;
     if (!screen) return;
+    const box = this.#boxes[this.selectedId];
+    const handle = box ? hitHandle(box, p.x, p.y, this.scale) : null;
+    if (handle) {
+      this.#lastPress = null;
+      this.#press = { start: p, moved: false, gesture: startGesture(screen.root, this.#boxes, this.selectedId, handle) };
+      this.#ui.changed();
+      return;
+    }
     const hit = pickAt(screen.root, this.#boxes, p, this.selectedId);
     const second = !!hit && this.#isSecondPress(hit, p, time);
     if (second) {
@@ -114,7 +129,7 @@ export class ScreenController {
       this.selected = hit ? [hit] : [];
       this.#lastPress = hit && time !== undefined ? { id: hit, p, time } : null;
     }
-    this.#press = { start: p, moved: false };
+    this.#press = { start: p, moved: false, gesture: hit ? startGesture(screen.root, this.#boxes, this.selectedId) : null };
     this.#ui.changed();
   }
 
@@ -126,22 +141,33 @@ export class ScreenController {
 
   pointerMove(p) {
     const d = this.#press;
-    if (!d || d.moved) return;
-    if (Math.hypot(p.x - d.start.x, p.y - d.start.y) * this.scale < THRESHOLD) return;
+    if (!d) return;
+    const dx = p.x - d.start.x;
+    const dy = p.y - d.start.y;
+    if (!d.moved && Math.hypot(dx, dy) * this.scale < THRESHOLD) return;
     d.moved = true;
+    d.gesture?.update(p, dx, dy);
     this.#ui.changed();
   }
 
+  // Release runs the gesture's one command, if it changed anything.
   pointerUp() {
     const d = this.#press;
     this.#press = null;
-    if (d?.moved) this.#lastPress = null; // a drag is not the first half of a double press
+    if (d?.moved) {
+      this.#lastPress = null; // a drag is not the first half of a double press
+      this.#run(d.gesture?.command());
+    }
     this.#ui.changed();
   }
 
-  // Delete removes the selection. Returns true when the key was used.
-  key(key) {
+  // Arrow keys nudge an absolute selection (Shift for 10) or move a relative one among its siblings; Delete removes it.
+  // Returns true when the key was used.
+  key(key, { shift = false } = {}) {
+    const screen = this.screen;
     if (!this.#element(this.selectedId)) return false;
+    const command = arrowCommand(screen.root, this.#boxes, this.selectedId, key, shift);
+    if (command !== undefined) { this.#run(command); this.#ui.changed(); return true; }
     if (key === 'Delete' || key === 'Backspace') { this.removeSelection(); return true; }
     return false;
   }
@@ -207,6 +233,13 @@ export class ScreenController {
   #element(id) {
     const root = this.screen?.root;
     return id && root ? flatten(root).find((e) => e.id === id) ?? null : null;
+  }
+
+  // Runs a gesture's or key's [method, ...args] on the open screen; null does nothing.
+  #run(command) {
+    if (!command) return;
+    const [method, ...args] = command;
+    this.#apply(this.#editor[method](this.screenId, ...args));
   }
 
   // Shows a refusal's reason; returns the result so callers can read ok.

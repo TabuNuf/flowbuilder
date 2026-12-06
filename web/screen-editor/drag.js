@@ -1,0 +1,112 @@
+// The canvas gestures on a selected element, with no DOM: what a drag shows while it runs and the one Editor command it
+// makes on release. A gesture reads the tree and the measured boxes it was started with; commands are [method, ...args]
+// after the screen id. Relative elements move in the flow (placeElement), absolute ones by left and top (moveElements).
+import { snap, resizeBox, nudgeStep } from './geometry.js';
+import { pathTo, dropTarget } from './hits.js';
+
+const isAbsolute = (e) => e.style?.position === 'absolute';
+
+// An absolute element's left and top in px from its parent: the stored numbers, else what the boxes show.
+export function offsetOf(root, boxes, id) {
+  const path = pathTo(root, id);
+  const e = path.at(-1);
+  const b = boxes[id] ?? { x: 0, y: 0 };
+  const pb = boxes[path.at(-2)?.id] ?? { x: 0, y: 0 };
+  const left = typeof e.style?.left === 'number' ? e.style.left : Math.round(b.x - pb.x);
+  const top = typeof e.style?.top === 'number' ? e.style.top : Math.round(b.y - pb.y);
+  return { left, top };
+}
+
+// A press on the selection starts a move; a press on one of its corners starts a resize. null when `id` is not there.
+export function startGesture(root, boxes, id, handle = null) {
+  const path = id ? pathTo(root, id) : null;
+  if (!path || path.length < 2) return null;
+  const element = path.at(-1);
+  const parent = path.at(-2);
+  const absolute = isAbsolute(element);
+  const offset = absolute ? offsetOf(root, boxes, id) : null;
+  if (handle) return resizeGesture(element, boxes[id] ?? { w: 0, h: 0 }, handle, offset);
+  return absolute ? offsetGesture(element, offset) : placeGesture(root, boxes, element, parent);
+}
+
+// A relative element: the drop place follows the pointer, shown by the insertion line; release is one placeElement.
+function placeGesture(root, boxes, element, parent) {
+  const from = { parentId: parent.id, index: parent.children.indexOf(element) };
+  let target = null;
+  return {
+    kind: 'place',
+    update(p) { target = dropTarget(root, boxes, p, element.id); },
+    style: () => null,
+    insertion: () => target?.line ?? null,
+    command() {
+      if (!target || (target.parentId === from.parentId && target.index === from.index)) return null;
+      return ['placeElement', element.id, target.parentId, target.index];
+    },
+  };
+}
+
+// An absolute element: left and top on the grid, never a new parent; release is one move.
+function offsetGesture(element, origin) {
+  let to = { ...origin };
+  return {
+    kind: 'offset',
+    update(p, dx, dy) { to = { left: snap(origin.left + dx), top: snap(origin.top + dy) }; },
+    style: () => ({ left: to.left, top: to.top }),
+    insertion: () => null,
+    command() {
+      if (to.left === origin.left && to.top === origin.top) return null;
+      return ['moveElements', [{ id: element.id, x: to.left, y: to.top }]];
+    },
+  };
+}
+
+// A corner: width and height in px on the grid; an absolute element dragged by a west or north corner keeps its far edge.
+function resizeGesture(element, box, handle, offset) {
+  const origin = { w: Math.round(box.w), h: Math.round(box.h) };
+  let to = { ...origin, ...(offset ?? {}) };
+  return {
+    kind: 'resize',
+    update(p, dx, dy) {
+      const size = resizeBox(origin, handle, dx, dy);
+      to = { ...size };
+      if (offset) {
+        to.left = handle.includes('w') ? offset.left + origin.w - size.w : offset.left;
+        to.top = handle.includes('n') ? offset.top + origin.h - size.h : offset.top;
+      }
+    },
+    style: () => ({ width: to.w, height: to.h, ...(offset ? { left: to.left, top: to.top } : {}) }),
+    insertion: () => null,
+    command() {
+      const moved = offset && (to.left !== offset.left || to.top !== offset.top);
+      if (moved) return ['setElementRect', element.id, { x: to.left, y: to.top, w: to.w, h: to.h }];
+      if (to.w === origin.w && to.h === origin.h) return null;
+      return ['resizeElement', element.id, to.w, to.h];
+    },
+  };
+}
+
+// An arrow key on the selection: an absolute element nudges (1 px, Shift 10); a relative one moves a place earlier
+// (up, left) or later (down, right) among its siblings. undefined for other keys, null when there is nothing to do.
+export function arrowCommand(root, boxes, id, key, shift) {
+  const step = nudgeStep(key, shift);
+  const path = step ? pathTo(root, id) : null;
+  if (!path || path.length < 2) return undefined;
+  const element = path.at(-1);
+  if (isAbsolute(element)) {
+    const { left, top } = offsetOf(root, boxes, id);
+    return ['nudgeElements', [{ id, x: left + step.dx, y: top + step.dy }]];
+  }
+  const siblings = path.at(-2).children;
+  const from = siblings.indexOf(element);
+  const to = from + (step.dx + step.dy < 0 ? -1 : 1);
+  return to < 0 || to >= siblings.length ? null : ['placeElement', id, path.at(-2).id, to];
+}
+
+// The tree as a running gesture shows it: the element's style with the gesture's settings over it.
+export function previewTree(root, id, style) {
+  if (!style) return root;
+  const walk = (node) => (node.id === id
+    ? { ...node, style: { ...node.style, ...style } }
+    : { ...node, children: (node.children ?? []).map(walk) });
+  return walk(root);
+}

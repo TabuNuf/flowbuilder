@@ -32,22 +32,11 @@ export function hitHandle(rect, x, y, k) {
   return best;
 }
 
-// Moves so that the anchor lands on the grid; everything moved with it keeps its distance.
-export function moveDelta(anchor, dx, dy, grid = GRID) {
-  return { dx: snap(anchor.x + dx, grid) - anchor.x, dy: snap(anchor.y + dy, grid) - anchor.y };
-}
-
-// Drags one corner: the dragged edges snap to the grid, the opposite corner stays, and the size never falls below min.
-export function resizeRect(rect, handle, dx, dy, { grid = GRID, min = MIN_SIZE } = {}) {
-  let x1 = rect.x;
-  let y1 = rect.y;
-  let x2 = rect.x + rect.w;
-  let y2 = rect.y + rect.h;
-  if (handle.includes('w')) x1 = Math.min(snap(x1 + dx, grid), x2 - min);
-  else x2 = Math.max(snap(x2 + dx, grid), x1 + min);
-  if (handle.includes('n')) y1 = Math.min(snap(y1 + dy, grid), y2 - min);
-  else y2 = Math.max(snap(y2 + dy, grid), y1 + min);
-  return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+// Drags one corner: width and height follow it (the west and north corners grow the other way), on the grid, at least min.
+export function resizeBox(size, handle, dx, dy, { grid = GRID, min = MIN_SIZE } = {}) {
+  const w = size.w + (handle.includes('w') ? -dx : dx);
+  const h = size.h + (handle.includes('n') ? -dy : dy);
+  return { w: Math.max(snap(w, grid), min), h: Math.max(snap(h, grid), min) };
 }
 
 const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };

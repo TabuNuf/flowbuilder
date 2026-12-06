@@ -81,25 +81,25 @@ test.skip('a drop centres the pattern on the pointer, on the grid and inside the
   assert.equal(controller.addPattern('nope'), null);
 });
 
-// Skipped in T-005.1: the controller still reads the flat x, y model; T-005.7 restores it on the tree.
-test.skip('pressing a piece selects the group, moving it moves every piece together in one entry', () => {
-  const { editor, controller, elements } = setup();
-  const ids = controller.addPattern('confirmDialog', { x: 960, y: 540 });
-  controller.selected = [];
-  const before = elements().map((e) => [e.x, e.y]);
+test('dragging a pattern moves it with all its pieces in one entry', () => {
+  const { editor, controller, root, box } = setup();
+  const row = controller.addPattern('settingsRow');
+  const toast = controller.addPattern('toast');
+  const pieces = root().children[1].children.map((c) => c.id);
   const entries = editor.entries().length;
-  const heading = elements()[1];
-  controller.pointerDown({ x: heading.x + 10, y: heading.y + 10 });
-  assert.deepEqual(controller.selected, ids);
-  assert.deepEqual(controller.properties(), { group: ids.length });
-  controller.pointerMove({ x: heading.x + 10 + 64, y: heading.y + 10 + 32 });
-  assert.deepEqual(controller.snapshot().elements.map((e) => [e.x, e.y]), before.map(([x, y]) => [x + 64, y + 32]));
+  const t = box(toast);
+  controller.pointerDown({ x: t.x + 100, y: t.y + 28 });
+  assert.deepEqual(controller.selected, [toast]);
+  const r = box(row);
+  controller.pointerMove({ x: r.x + 100, y: r.y + 4 });
+  assert.deepEqual(controller.overlay().insertion, { x: 0, y: r.y, w: 1920, h: 0 });
   controller.pointerUp();
-  assert.deepEqual(elements().map((e) => [e.x, e.y]), before.map(([x, y]) => [x + 64, y + 32]));
+  assert.deepEqual(root().children.map((c) => c.id), [toast, row]);
+  assert.deepEqual(root().children[0].children.map((c) => c.id), pieces, 'the pieces come along');
   assert.equal(editor.entries().length, entries + 1);
-  assert.equal(editor.entries().at(-1), 'Move group');
+  assert.equal(editor.entries().at(-1), 'Move "Toast"');
   editor.undo();
-  assert.deepEqual(elements().map((e) => [e.x, e.y]), before);
+  assert.deepEqual(root().children.map((c) => c.id), [row, toast]);
 });
 
 test('a click selects the whole pattern; a double press picks one piece, which then edits and deletes alone', () => {
@@ -123,21 +123,21 @@ test('a click selects the whole pattern; a double press picks one piece, which t
   assert.equal(editor.entries().at(-1), 'Delete "Delete it?"');
 });
 
-// Skipped in T-005.1: the controller still reads the flat x, y model; T-005.7 restores it on the tree.
-test.skip('arrow keys nudge a whole group in one entry, and deleting a group is one entry', () => {
-  const { editor, controller, elements } = setup();
-  const ids = controller.addPattern('tabBar', { x: 960, y: 540 });
-  const first = elements()[0];
+test('arrow keys nudge an absolute pattern in one entry, and deleting it removes its pieces in one entry', () => {
+  const { editor, controller, elements, root } = setup();
+  const id = controller.addPattern('popup');
+  const count = elements().length;
   const entries = editor.entries().length;
   controller.key('ArrowRight', { shift: true });
-  assert.equal(elements()[0].x, first.x + 10);
-  assert.equal(elements()[1].x, first.x + 10 + 8, 'the pieces keep their distance');
+  assert.equal(root().children[0].style.left, 10);
   assert.equal(editor.entries().length, entries + 1);
+  assert.equal(editor.entries().at(-1), 'Nudge "Popup"');
   controller.removeSelection();
   assert.equal(elements().length, 0);
   assert.equal(editor.entries().length, entries + 2);
   editor.undo();
-  assert.equal(elements().length, ids.length);
+  assert.equal(elements().length, count);
+  assert.equal(root().children[0].id, id);
 });
 
 test("clicking empty canvas clears the selection, and the handles follow the selected element's box", () => {

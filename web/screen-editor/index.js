@@ -72,6 +72,15 @@ export function createScreenEditor({ selection, isTyping }) {
             canvas.append(grip);
           }
         }
+        if (over.insertion) {
+          // A line of a few page pixels whatever the scale, centred on the drop place.
+          const { x, y, w, h } = over.insertion;
+          const t = 3 / k;
+          const line = document.createElement('div');
+          line.className = 'se-insert';
+          Object.assign(line.style, { left: `${x - (w ? 0 : t / 2)}px`, top: `${y - (h ? 0 : t / 2)}px`, width: `${w || t}px`, height: `${h || t}px` });
+          canvas.append(line);
+        }
       }
 
       // Every element's laid-out box, relative to the canvas, in canvas units (the canvas is scaled by k).

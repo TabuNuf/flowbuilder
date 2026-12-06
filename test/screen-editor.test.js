@@ -24,7 +24,7 @@ test('snapping rounds to the 8 px grid and fitting never enlarges past 1', () =>
 // root > a (row: a1, a2 > a2x), b, and c absolute over a.
 const tree = {
   id: 'root', style: {}, children: [
-    { id: 'a', style: {}, children: [{ id: 'a1', style: {}, children: [] }, { id: 'a2', style: {}, children: [{ id: 'a2x', style: {}, children: [] }] }] },
+    { id: 'a', style: { flexDirection: 'row' }, children: [{ id: 'a1', style: {}, children: [] }, { id: 'a2', style: {}, children: [{ id: 'a2x', style: {}, children: [] }] }] },
     { id: 'b', style: {}, children: [] },
     { id: 'c', style: { position: 'absolute' }, children: [] },
   ],
@@ -61,13 +61,28 @@ test('a corner is grabbed within a few page pixels', () => {
   assert.equal(geo.hitHandle(r, 108, 108, 0.5), 'se', 'at half scale the reach is twice as many canvas units');
 });
 
-test('moving lands the anchor on the grid and resizing snaps the dragged corner and keeps a minimum', () => {
-  assert.deepEqual(geo.moveDelta({ x: 40, y: 40 }, 13, 3), { dx: 16, dy: 0 });
-  const r = { x: 40, y: 40, w: 200, h: 48 };
-  assert.deepEqual(geo.resizeRect(r, 'se', 30, 10), { x: 40, y: 40, w: 232, h: 56 });
-  assert.deepEqual(geo.resizeRect(r, 'nw', -24, -24), { x: 16, y: 16, w: 224, h: 72 });
-  assert.deepEqual(geo.resizeRect(r, 'ne', 0, 100), { x: 40, y: 88 - 8, w: 200, h: 8 }, 'dragging the top edge past the bottom stops at the minimum');
-  assert.deepEqual(geo.resizeRect(r, 'sw', 500, 0), { x: 232, y: 40, w: 8, h: 48 });
+test('a corner drag sets width and height on the 8 px grid and keeps a minimum', () => {
+  const size = { w: 200, h: 48 };
+  assert.deepEqual(geo.resizeBox(size, 'se', 30, 10), { w: 232, h: 56 });
+  assert.deepEqual(geo.resizeBox(size, 'nw', -24, -24), { w: 224, h: 72 }, 'west and north grow the other way');
+  assert.deepEqual(geo.resizeBox(size, 'ne', 0, 100), { w: 200, h: 8 }, 'never below the minimum');
+  assert.deepEqual(geo.resizeBox(size, 'sw', 500, 0), { w: 8, h: 48 });
+});
+
+test('a drop lands in the deepest element under the pointer, beside it near its edge, at an index along the direction', () => {
+  const at = (x, y, dragged) => hits.dropTarget(tree, treeBoxes, { x, y }, dragged);
+  assert.deepEqual(at(500, 500), { parentId: 'root', index: 3, line: { x: 0, y: 200, w: 1000, h: 0 } }, 'below the flow: last, after b');
+  assert.equal(at(220, 50).parentId, 'a2', 'the middle of a2 drops into it');
+  assert.deepEqual(at(100, 105), { parentId: 'root', index: 1, line: { x: 0, y: 100, w: 1000, h: 0 } }, 'the top edge of b drops before it');
+  assert.deepEqual(at(100, 195), { parentId: 'root', index: 3, line: { x: 0, y: 200, w: 1000, h: 0 } }, 'the bottom edge, after it (past the flow: last of all)');
+  assert.equal(at(100, 50).parentId, 'a1', 'the middle of a1, across its row parent, drops into it');
+  assert.equal(at(100, 150, 'b').parentId, 'root', 'the dragged element is never the target');
+  assert.equal(at(230, 30, 'a2').parentId, 'a', 'nor anything inside it');
+  assert.equal(at(5000, 5000), null, 'off the canvas');
+  const row = { id: 'root', style: { flexDirection: 'row' }, children: [{ id: 'p', style: {}, children: [] }, { id: 'q', style: {}, children: [] }] };
+  const rowBoxes = { root: { x: 0, y: 0, w: 1000, h: 100 }, p: { x: 0, y: 0, w: 100, h: 100 }, q: { x: 100, y: 0, w: 100, h: 100 } };
+  assert.deepEqual(hits.dropTarget(row, rowBoxes, { x: 190, y: 50 }, 'p'), { parentId: 'root', index: 1, line: { x: 200, y: 0, w: 0, h: 100 } }, 'a row compares x; the index counts without the dragged one');
+  assert.deepEqual(hits.dropTarget(row, rowBoxes, { x: 400, y: 50 }), { parentId: 'root', index: 2, line: { x: 200, y: 0, w: 0, h: 100 } });
 });
 
 test('arrow keys step by 1, or 10 with Shift', () => {
@@ -161,7 +176,7 @@ test('a click selects a child of the current level and a double press steps in; 
   const group = editor.addElement(screen, 'group').id;
   const inner = editor.addElement(screen, 'button', { parentId: group }).id;
   controller.onModelChanged();
-  const at = { x: box(inner).x + 5, y: box(inner).y + 5 };
+  const at = { x: box(inner).x + 40, y: box(inner).y + 20 }; // away from the corners, which grab the handles
   controller.pointerDown(at, 1000); controller.pointerUp();
   assert.deepEqual(controller.selected, [group], 'the outermost element under the pointer');
   controller.pointerDown(at, 1300); controller.pointerUp();
@@ -177,68 +192,131 @@ test('a click selects a child of the current level and a double press steps in; 
   assert.deepEqual(controller.selected, []);
 });
 
-// Skipped in T-005.1: the controller still reads the flat x, y model; T-005.7 restores it on the tree.
-test.skip('dragging an element shows it moving, then records one snapped move', () => {
-  const { editor, controller, play, elements } = setup();
-  const b = play();
+// A free absolute label at left 40, top 40, laid out from the redraw.
+function absoluteLabel(t) {
+  const id = t.editor.addElement(t.screen, 'label').id;
+  t.editor.setElementStyle(t.screen, id, { position: 'absolute', left: 40, top: 40 });
+  t.controller.onModelChanged();
+  return id;
+}
+
+const rootIds = (t) => t.editor.state().screens[t.screen].root.children.map((c) => c.id);
+
+test('dragging a relative element shows the insertion line, then moves it into another container in one entry', () => {
+  const t = setup();
+  const { editor, controller, screen, play, box, elements } = t;
+  const group = editor.addElement(screen, 'group').id;
+  controller.onModelChanged();
+  const b = box(play().id);
   const before = editor.entries().length;
-  controller.pointerDown({ x: b.x + 10, y: b.y + 10 });
-  controller.pointerMove({ x: b.x + 11, y: b.y + 10 });
-  assert.equal(controller.snapshot().elements.find((e) => e.id === b.id).x, b.x, 'under the threshold it has not moved');
-  controller.pointerMove({ x: b.x + 10 + 53, y: b.y + 10 + 21 });
-  const shown = controller.snapshot().elements.find((e) => e.id === b.id);
-  assert.deepEqual([shown.x, shown.y], [96, 64]);
+  controller.pointerDown({ x: b.x + 40, y: b.y + 20 });
+  controller.pointerMove({ x: b.x + 41, y: b.y + 20 });
+  assert.equal(controller.overlay().insertion, null, 'under the threshold nothing shows');
+  const g = box(group);
+  controller.pointerMove({ x: g.x + g.w / 2, y: g.y + g.h / 2 });
   assert.equal(controller.snapshot().dragging, true);
-  assert.equal(elements().find((e) => e.id === b.id).x, b.x, 'the model changes on release');
+  assert.deepEqual(controller.overlay().insertion, { x: g.x, y: g.y, w: g.w, h: 0 });
+  assert.deepEqual(rootIds(t), [play().id, group], 'the model changes on release');
   controller.pointerUp();
-  assert.deepEqual([play().x, play().y], [96, 64]);
+  assert.equal(controller.overlay().insertion, null);
+  assert.deepEqual(rootIds(t), [group]);
+  assert.deepEqual(elements().find((e) => e.id === group).children.map((c) => c.id), [play().id]);
   assert.equal(editor.entries().length, before + 1);
   assert.match(editor.entries().at(-1), /^Move "Play"/);
   editor.undo();
-  assert.equal(play().x, b.x);
+  assert.deepEqual(rootIds(t), [play().id, group]);
+  const p = box(play().id);
+  controller.pointerDown({ x: p.x + 40, y: p.y + 20 });
+  controller.pointerMove({ x: 40, y: box(group).y + box(group).h - 5 });
+  controller.pointerUp();
+  assert.deepEqual(rootIds(t), [group, play().id], 'near the bottom edge of the group: after it');
 });
 
-// Skipped in T-005.1: the controller still reads the flat x, y model; T-005.7 restores it on the tree.
-test.skip('a press without movement records nothing', () => {
-  const { editor, controller, play } = setup();
+test('a press without movement, or a drag back to the same place, records nothing', () => {
+  const { editor, controller, play, box } = setup();
   const before = editor.entries().length;
-  click(controller, { x: play().x + 5, y: play().y + 5 });
+  const b = box(play().id);
+  click(controller, { x: b.x + 40, y: b.y + 20 });
+  controller.pointerDown({ x: b.x + 40, y: b.y + 20 });
+  controller.pointerMove({ x: b.x + 40, y: b.y + 40 });
+  controller.pointerUp();
   assert.equal(editor.entries().length, before);
 });
 
-// Skipped in T-005.1: the controller still reads the flat x, y model; T-005.7 restores it on the tree.
-test.skip('corner handles resize in one history entry, and the top-left corner moves the element too', () => {
-  const { editor, controller, play } = setup();
-  const b = play();
-  click(controller, { x: b.x + 5, y: b.y + 5 });
+test('dragging an absolute element changes left and top on the grid in one entry, and never reparents', () => {
+  const t = setup();
+  const { editor, controller, elements } = t;
+  const id = absoluteLabel(t);
+  const before = editor.entries().length;
+  controller.pointerDown({ x: 80, y: 50 });
+  assert.deepEqual(controller.selected, [id]);
+  controller.pointerMove({ x: 80 + 53, y: 50 + 21 });
+  const shown = controller.snapshot().root.children.find((c) => c.id === id);
+  assert.deepEqual([shown.style.left, shown.style.top], [96, 64]);
+  assert.equal(controller.overlay().insertion, null);
+  assert.equal(elements().find((e) => e.id === id).style.left, 40);
+  controller.pointerUp();
+  assert.deepEqual(rootIds(t).at(-1), id);
+  const moved = elements().find((e) => e.id === id);
+  assert.deepEqual([moved.style.left, moved.style.top], [96, 64]);
+  assert.equal(editor.entries().length, before + 1);
+  assert.match(editor.entries().at(-1), /^Move "Label"/);
+  editor.undo();
+  assert.equal(elements().find((e) => e.id === id).style.left, 40);
+});
+
+test("corner handles set width and height in px in one entry; a west corner keeps an absolute element's right edge", () => {
+  const t = setup();
+  const { editor, controller, play, box, elements } = t;
+  const b = box(play().id);
+  click(controller, { x: b.x + 40, y: b.y + 20 });
   const before = editor.entries().length;
   controller.pointerDown({ x: b.x + b.w, y: b.y + b.h });
   controller.pointerMove({ x: b.x + b.w + 40, y: b.y + b.h + 16 });
-  assert.equal(controller.snapshot().elements.find((e) => e.id === b.id).w, b.w + 40);
+  assert.equal(controller.snapshot().root.children[0].style.width, b.w + 40);
   controller.pointerUp();
-  assert.deepEqual([play().w, play().h], [b.w + 40, b.h + 16]);
+  assert.deepEqual([play().style.width, play().style.height], [b.w + 40, b.h + 16]);
   assert.equal(editor.entries().length, before + 1);
   assert.match(editor.entries().at(-1), /^Resize "Play"/);
-  const r = play();
-  controller.pointerDown({ x: r.x, y: r.y });
-  controller.pointerMove({ x: r.x - 16, y: r.y - 16 });
+  controller.pointerDown({ x: 0, y: 0 });
+  controller.pointerMove({ x: 500, y: 500 });
   controller.pointerUp();
-  assert.deepEqual([play().x, play().y, play().w, play().h], [r.x - 16, r.y - 16, r.w + 16, r.h + 16]);
-  assert.equal(editor.entries().length, before + 2);
+  assert.deepEqual([play().style.width, play().style.height], [8, 8], 'at least 8');
+  const id = absoluteLabel(t);
+  controller.select(id);
+  controller.pointerDown({ x: 40, y: 40 });
+  controller.pointerMove({ x: 24, y: 24 });
+  controller.pointerUp();
+  const e = elements().find((x) => x.id === id);
+  assert.deepEqual([e.style.left, e.style.top, e.style.width, e.style.height], [24, 20, 176, 48]);
+  assert.equal(editor.entries().length, before + 5, 'two resizes, the label added and made absolute, its resize');
 });
 
-// Skipped in T-005.1: the controller still reads the flat x, y model; T-005.7 restores it on the tree.
-test.skip('arrow keys nudge by 1 or 10, Delete on a linked element is refused with the reason', () => {
-  const { controller, play, notes } = setup();
-  const b = play();
+test('arrow keys nudge an absolute element by 1 or 10 and move a relative one among its siblings; Delete on a linked one is refused', () => {
+  const t = setup();
+  const { editor, controller, play, notes, screen, box, elements } = t;
+  const group = editor.addElement(screen, 'group').id;
+  controller.onModelChanged();
   assert.equal(controller.key('ArrowRight'), false, 'nothing selected');
-  click(controller, { x: b.x + 5, y: b.y + 5 });
-  assert.equal(controller.key('ArrowRight'), true);
-  controller.key('ArrowDown', { shift: true });
-  assert.deepEqual([play().x, play().y], [b.x + 1, b.y + 10]);
+  const b = box(play().id);
+  click(controller, { x: b.x + 40, y: b.y + 20 });
+  const before = editor.entries().length;
+  assert.equal(controller.key('ArrowDown'), true);
+  assert.deepEqual(rootIds(t), [group, play().id]);
+  assert.equal(controller.key('ArrowRight'), true, 'already last: used, nothing recorded');
+  assert.equal(controller.key('ArrowLeft'), true);
+  assert.deepEqual(rootIds(t), [play().id, group]);
+  assert.equal(editor.entries().length, before + 2);
   assert.equal(controller.key('Delete'), true);
   assert.deepEqual(notes, ['Delete the action to remove this element']);
   assert.equal(controller.selected.length, 1);
+  const id = absoluteLabel(t);
+  controller.select(id);
+  controller.key('ArrowRight');
+  controller.key('ArrowDown', { shift: true });
+  const e = elements().find((x) => x.id === id);
+  assert.deepEqual([e.style.left, e.style.top], [41, 50]);
+  assert.match(editor.entries().at(-1), /^Nudge "Label"/);
 });
 
 test('type changes follow the domain: linked stays clickable, a free element can become anything', () => {
