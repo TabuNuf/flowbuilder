@@ -24,11 +24,43 @@ export function shapeIcon(kind) {
   return svg;
 }
 
-export function createToolbar({ onAdd, onArea, onFit }) {
+// Where a panel of `size` may sit inside `bounds`: the position pulled back so the whole panel stays in view.
+export function clampPlace(pos, size, bounds) {
+  return {
+    x: Math.max(0, Math.min(pos.x, bounds.w - size.w)),
+    y: Math.max(0, Math.min(pos.y, bounds.h - size.h)),
+  };
+}
+
+// The floating toolbar: a grip at its left moves it, kept inside the canvas. `place` is where it was (the editor keeps it for
+// the session); `onPlace(pos)` hears every move; `getBounds()` is the canvas size. Add it to the canvas, then call `bar.settle()`.
+export function createToolbar({ onAdd, onArea, onFit, place = { x: 12, y: 12 }, onPlace = () => {}, getBounds }) {
   const bar = document.createElement('div');
   bar.className = 'flow-toolbar';
   bar.setAttribute('role', 'toolbar');
+  const grip = document.createElement('span');
+  grip.className = 'flow-toolbar-grip';
+  grip.title = 'Move the toolbar';
+  let at = place;
+  const put = (pos) => {
+    at = clampPlace(pos, { w: bar.offsetWidth, h: bar.offsetHeight }, getBounds());
+    bar.style.left = `${at.x}px`;
+    bar.style.top = `${at.y}px`;
+    onPlace(at);
+  };
+  let held = null;
+  grip.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    grip.setPointerCapture(e.pointerId);
+    held = { x: e.clientX - at.x, y: e.clientY - at.y };
+  });
+  grip.addEventListener('pointermove', (e) => { if (held) put({ x: e.clientX - held.x, y: e.clientY - held.y }); });
+  const drop = () => { held = null; };
+  grip.addEventListener('pointerup', drop);
+  grip.addEventListener('pointercancel', drop);
+  bar.settle = () => put(at);
   bar.append(
+    grip,
     button('+ Screen', () => onAdd('screen'), shapeIcon('rect')),
     button('+ Action', () => onAdd('action'), shapeIcon('circle')),
     button('+ Condition', () => onAdd('condition'), shapeIcon('diamond')),

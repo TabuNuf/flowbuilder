@@ -10,6 +10,7 @@ import { zoomKey } from './viewport.js';
 export function createFlowEditor({ selection, conditionsPanel, isTyping, isMod, isZoomWheel, isFree = () => false, notify }) {
   let savedView = null; // the view survives a trip to another mode
   let teardown = null;
+  let toolbarPlace; // where the floating toolbar was left, kept across mode switches (not saved in the file)
 
   return {
     name: 'flow',
@@ -42,7 +43,7 @@ export function createFlowEditor({ selection, conditionsPanel, isTyping, isMod, 
         view: savedView ?? undefined,
         ui: { changed: render, notify, edit: (spec) => edit.open(spec), menu: (p, items, pick) => menu.show(p, items, pick), drop: (p, spec, pick) => drop.show(p, spec, pick) },
       });
-      const toolbar = createToolbar({ onAdd: (type) => controller.startAdd(type), onArea: () => controller.startArea(), onFit: () => controller.fit() });
+      const toolbar = createToolbar({ onAdd: (type) => controller.startAdd(type), onArea: () => controller.startArea(), onFit: () => controller.fit(), place: toolbarPlace, onPlace: (pos) => { toolbarPlace = pos; }, getBounds: getSize });
       const properties = createNodeProperties(side, {
         onRename: (id, text) => controller.commitRename(id, text),
         onToggle: (id, name, checked) => controller.toggleSet(id, name, checked),
@@ -53,10 +54,11 @@ export function createFlowEditor({ selection, conditionsPanel, isTyping, isMod, 
         onFlip: (id) => controller.flipLink(id),
       });
       const unmountConditions = conditionsPanel.mount(side, editor);
-      wrap.append(svg);
+      wrap.append(svg, toolbar);
       body.append(wrap, side);
-      root.append(toolbar, body);
+      root.append(body);
       container.append(root);
+      toolbar.settle();
 
       const point = (e) => { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
       const on = (target, type, fn, options) => { target.addEventListener(type, fn, options); return () => target.removeEventListener(type, fn, options); };

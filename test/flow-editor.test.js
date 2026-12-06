@@ -685,3 +685,13 @@ test('a dragged node lands on the grid by its top-left corner; Alt leaves it fre
   free.controller.pointerUp();
   assert.deepEqual([free.editor.state().flow.nodes[0].x, free.editor.state().flow.nodes[0].y], [233, 171]);
 });
+
+test('the floating toolbar stays inside the canvas', async () => {
+  const { clampPlace } = await import('../web/flow-editor/chrome.js');
+  const size = { w: 300, h: 40 };
+  const bounds = { w: 800, h: 600 };
+  assert.deepEqual(clampPlace({ x: 12, y: 12 }, size, bounds), { x: 12, y: 12 });
+  assert.deepEqual(clampPlace({ x: -50, y: -5 }, size, bounds), { x: 0, y: 0 });
+  assert.deepEqual(clampPlace({ x: 900, y: 700 }, size, bounds), { x: 500, y: 560 });
+  assert.deepEqual(clampPlace({ x: 10, y: 10 }, size, { w: 200, h: 20 }), { x: 0, y: 0 });
+});
