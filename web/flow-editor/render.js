@@ -1,5 +1,6 @@
 // Draws the flow as SVG from a controller snapshot. Names go in as text content, never as markup.
 import { halfExtents, handlePoint, resizePoint, fitLabel, HANDLE_RADIUS } from './geometry.js';
+import { TITLE_H } from './area-geometry.js';
 import { linkCurve, curvePoint, isCurved, linkLabel } from './links.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -52,6 +53,20 @@ function drawNode(node, snap) {
   return g;
 }
 
+// An area: a tinted rounded rectangle with its name in a title bar; selected, the dashed outline and a corner handle.
+function drawArea(area, snap) {
+  const selected = snap.selection?.kind === 'area' && snap.selection.id === area.id;
+  const g = svgEl('g', { class: `area${selected ? ' selected' : ''}`, 'data-id': area.id });
+  g.append(svgEl('rect', { class: 'area-body', x: area.x, y: area.y, width: area.w, height: area.h, rx: 10 }));
+  g.append(svgEl('rect', { class: 'area-title', x: area.x, y: area.y, width: area.w, height: TITLE_H, rx: 10 }));
+  g.append(svgEl('text', { class: 'area-name', x: area.x + 12, y: area.y + TITLE_H / 2 }, fitLabel(area.name, Math.max(4, Math.floor(area.w / 8)))));
+  if (selected) {
+    g.append(svgEl('rect', { class: 'outline', x: area.x - OUTLINE_GAP, y: area.y - OUTLINE_GAP, width: area.w + OUTLINE_GAP * 2, height: area.h + OUTLINE_GAP * 2, rx: 12 }));
+    g.append(svgEl('rect', { class: 'resize-handle', x: area.x + area.w - 5, y: area.y + area.h - 5, width: 10, height: 10 }));
+  }
+  return g;
+}
+
 const curvePath = ({ p0, c, p1 }) => `M${p0.x} ${p0.y} Q${c.x} ${c.y} ${p1.x} ${p1.y}`;
 
 const DASHES = { dashed: '8 4', dotted: '2 4' };
@@ -92,7 +107,7 @@ function dotPattern() {
   return pattern;
 }
 
-// Builds the SVG once: a layer that pans and zooms, holding the links (under) and the nodes.
+// Builds the SVG once: a layer that pans and zooms, holding the areas (lowest), the links and the nodes.
 export function createCanvas() {
   const svg = svgEl('svg', { class: 'flow-canvas', role: 'img', 'aria-label': 'Flow diagram' });
   const defs = svgEl('defs');
@@ -106,10 +121,12 @@ export function createCanvas() {
     svg,
     draw(snap) {
       const { x, y, k } = snap.view;
+      svg.setAttribute('class', snap.drawing ? 'flow-canvas drawing-area' : 'flow-canvas');
       world.setAttribute('transform', `translate(${x} ${y}) scale(${k})`);
       const byId = new Map(snap.nodes.map((n) => [n.id, n]));
       const layers = [
         paper,
+        ...(snap.areas ?? []).map((a) => drawArea(a, snap)),
         ...snap.links.map((l) => drawLink(l, snap, byId)).filter(Boolean),
         ...snap.nodes.map((n) => drawNode(n, snap)),
       ];

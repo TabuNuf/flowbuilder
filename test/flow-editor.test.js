@@ -438,3 +438,98 @@ test('a drop from a node with no allowed type shows the reason, and a drop on a 
   assert.equal(drops.length, 1, 'no popup when released on a node');
   assert.ok(editor.state().flow.links.some((l) => l.from === c));
 });
+
+const areaOf = (editor) => editor.state().flow.areas ?? [];
+
+test('+ Area then a drag draws an area, a plain click draws the default size; each is one undo step', () => {
+  const { editor, controller } = setup();
+  controller.startArea();
+  assert.equal(controller.snapshot().drawing, true);
+  controller.pointerDown({ x: 100, y: 100 });
+  controller.pointerMove({ x: 600, y: 400 });
+  assert.equal(controller.snapshot().areas.length, 1, 'the draw shows while dragging');
+  controller.pointerUp({ x: 600, y: 400 });
+  const [area] = areaOf(editor);
+  assert.deepEqual([area.x, area.y, area.w, area.h], [100, 100, 500, 300]);
+  assert.equal(editor.entries().at(-1), 'Add area');
+  assert.deepEqual(controller.selection, { kind: 'area', id: area.id });
+  assert.equal(controller.snapshot().drawing, false);
+  controller.startArea();
+  controller.pointerDown({ x: 50, y: 60 });
+  controller.pointerUp({ x: 50, y: 60 });
+  const second = areaOf(editor)[1];
+  assert.deepEqual([second.x, second.y, second.w, second.h], [50, 60, 400, 260]);
+  editor.undo();
+  assert.equal(areaOf(editor).length, 1);
+});
+
+test('dragging an area title moves it with the nodes inside in one undo step; the inside still pans', () => {
+  const { editor, controller } = setup();
+  const inside = editor.addNode('screen', { x: 150, y: 120, name: 'In' }).id;
+  const outside = editor.addNode('screen', { x: 700, y: 120, name: 'Out' }).id;
+  const id = editor.addArea({ x: 0, y: 0, w: 400, h: 260 }).id;
+  const before = editor.entries().length;
+  controller.pointerDown({ x: 300, y: 10 });
+  controller.pointerMove({ x: 350, y: 40 });
+  assert.equal(controller.snapshot().nodes.find((n) => n.id === inside).x, 200, 'the preview moves the nodes too');
+  controller.pointerUp({ x: 350, y: 40 });
+  const node = (nid) => editor.state().flow.nodes.find((n) => n.id === nid);
+  assert.deepEqual([areaOf(editor)[0].x, areaOf(editor)[0].y], [50, 30]);
+  assert.deepEqual([node(inside).x, node(inside).y], [200, 150]);
+  assert.equal(node(outside).x, 700);
+  assert.equal(editor.entries().length, before + 1);
+  editor.undo();
+  assert.deepEqual([areaOf(editor)[0].x, node(inside).x], [0, 150]);
+  controller.pointerDown({ x: 300, y: 200 }); // inside the area, below the title: pans
+  controller.pointerMove({ x: 320, y: 210 });
+  controller.pointerUp({ x: 320, y: 210 });
+  assert.deepEqual([controller.view.x, controller.view.y], [20, 10]);
+  assert.equal(areaOf(editor)[0].id, id);
+});
+
+test('the corner handle resizes a selected area and moves no node; Delete removes only the area', () => {
+  const { editor, controller } = setup();
+  editor.addNode('screen', { x: 150, y: 120, name: 'In' });
+  const id = editor.addArea({ x: 0, y: 0, w: 400, h: 260 }).id;
+  controller.pointerDown({ x: 300, y: 10 });
+  controller.pointerUp({ x: 300, y: 10 });
+  const before = editor.entries().length;
+  controller.pointerDown({ x: 400, y: 260 });
+  controller.pointerMove({ x: 500, y: 300 });
+  controller.pointerUp({ x: 500, y: 300 });
+  assert.deepEqual([areaOf(editor)[0].w, areaOf(editor)[0].h], [500, 300]);
+  assert.equal(editor.state().flow.nodes[0].x, 150);
+  assert.equal(editor.entries().length, before + 1);
+  controller.pointerDown({ x: 500, y: 300 });
+  controller.pointerMove({ x: 10, y: 10 });
+  controller.pointerUp({ x: 10, y: 10 });
+  assert.deepEqual([areaOf(editor)[0].w, areaOf(editor)[0].h], [160, 100], 'never below the minimum');
+  controller.removeSelection();
+  assert.equal(areaOf(editor).length, 0);
+  assert.equal(editor.state().flow.nodes.length, 1);
+  assert.equal(controller.selection, null);
+  editor.undo();
+  assert.equal(areaOf(editor)[0].id, id);
+});
+
+test('two presses on an area title rename it, as does the context menu; one undo step each', () => {
+  const { editor, controller, edits, menus } = setup();
+  editor.addArea({ x: 0, y: 0, w: 400, h: 260 });
+  controller.pointerDown({ x: 300, y: 10 }, 1000);
+  controller.pointerUp({ x: 300, y: 10 });
+  assert.equal(edits.length, 0);
+  controller.pointerDown({ x: 300, y: 10 }, 1300);
+  controller.pointerUp({ x: 300, y: 10 });
+  assert.equal(edits.length, 1);
+  assert.equal(edits[0].initial, 'Area');
+  const before = editor.entries().length;
+  edits[0].commit('Login');
+  assert.equal(areaOf(editor)[0].name, 'Login');
+  assert.equal(editor.entries().length, before + 1);
+  controller.contextMenu({ x: 300, y: 10 });
+  assert.deepEqual(menus.at(-1).items.map((i) => i.id), ['rename', 'delete']);
+  menus.at(-1).pick('rename');
+  assert.equal(edits.length, 2);
+  menus.at(-1).pick('delete');
+  assert.equal(areaOf(editor).length, 0);
+});

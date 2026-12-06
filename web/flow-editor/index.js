@@ -41,7 +41,7 @@ export function createFlowEditor({ selection, conditionsPanel, isTyping }) {
         view: savedView ?? undefined,
         ui: { changed: render, notify, edit: (spec) => edit.open(spec), menu: (p, items, pick) => menu.show(p, items, pick), drop: (p, spec, pick) => drop.show(p, spec, pick) },
       });
-      const toolbar = createToolbar({ onAdd: (type) => controller.startAdd(type), onFit: () => controller.fit() });
+      const toolbar = createToolbar({ onAdd: (type) => controller.startAdd(type), onArea: () => controller.startArea(), onFit: () => controller.fit() });
       const properties = createNodeProperties(side, {
         onRename: (id, text) => controller.commitRename(id, text),
         onToggle: (id, name, checked) => controller.toggleSet(id, name, checked),

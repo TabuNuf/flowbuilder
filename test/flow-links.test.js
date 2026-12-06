@@ -19,7 +19,7 @@ function setup() {
     editor,
     selection,
     getSize: () => ({ w: 800, h: 600 }),
-    ui: { changed() {}, notify: (t) => notes.push(t), edit() {}, menu: (p, items, pick) => menus.push({ items, pick }) },
+    ui: { changed() {}, notify: (t) => notes.push(t), edit() {}, menu: (p, items, pick) => menus.push({ items, pick }), drop() {} },
   });
   const add = (type, name, x, y) => editor.addNode(type, { name, x, y }).id;
   const flow = () => editor.state().flow;

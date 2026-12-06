@@ -42,7 +42,7 @@ const snap = (selectionId) => ({
 test('each add button carries a 14 px icon of its shape before its name', async () => {
   await withDocument(async () => {
     const { createToolbar } = await import('../web/flow-editor/chrome.js');
-    const bar = createToolbar({ onAdd() {}, onFit() {} });
+    const bar = createToolbar({ onAdd() {}, onArea() {}, onFit() {} });
     const buttons = bar.children.slice(0, 3);
     const shapes = buttons.map((b) => {
       assert.equal(b.children[0].className, 'shape-icon', 'the icon comes first');
@@ -52,7 +52,8 @@ test('each add button carries a 14 px icon of its shape before its name', async 
     });
     assert.deepEqual(shapes, ['rect', 'circle', 'diamond']);
     assert.deepEqual(buttons.map((b) => b.children[1].textContent), ['+ Screen', '+ Action', '+ Condition']);
-    assert.equal(bar.children[3].textContent, 'Fit view');
+    assert.equal(bar.children[3].textContent, '+ Area');
+    assert.equal(bar.children[4].textContent, 'Fit view');
   });
 });
 

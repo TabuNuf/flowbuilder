@@ -24,7 +24,7 @@ export function shapeIcon(kind) {
   return svg;
 }
 
-export function createToolbar({ onAdd, onFit }) {
+export function createToolbar({ onAdd, onArea, onFit }) {
   const bar = document.createElement('div');
   bar.className = 'flow-toolbar';
   bar.setAttribute('role', 'toolbar');
@@ -32,6 +32,7 @@ export function createToolbar({ onAdd, onFit }) {
     button('+ Screen', () => onAdd('screen'), shapeIcon('rect')),
     button('+ Action', () => onAdd('action'), shapeIcon('circle')),
     button('+ Condition', () => onAdd('condition'), shapeIcon('diamond')),
+    button('+ Area', onArea),
     button('Fit view', onFit),
   );
   return bar;

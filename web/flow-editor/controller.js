@@ -1,5 +1,5 @@
 // The flow canvas's behaviour with no DOM: pointer gestures, selection, linking and deleting. Naming and adding live in
-// node-edits.js. The page feeds it pointer positions in canvas pixels; it changes the flow only
+// node-edits.js, areas in area-gestures.js. The page feeds it pointer positions in canvas pixels; it changes the flow only
 // through the Editor, so every change is recorded, and shows a refusal's reason through ui.notify. Selecting a screen tells
 // `selection`, the screen the modes share. ui: {changed(), notify(text), edit(spec), menu(point, items, pick), drop(point, {items, reason}, pick)}.
 import { toWorld, zoomAt, wheelFactor, fitView } from './viewport.js';
@@ -8,6 +8,7 @@ import { hitLink, nextExit } from './links.js';
 import { contextItems } from './actions.js';
 import { DoublePress } from './double-press.js';
 import { NodeEdits } from './node-edits.js';
+import { AreaGestures } from './area-gestures.js';
 
 const THRESHOLD = 3; // pixels a press must travel before it is a drag
 
@@ -19,6 +20,7 @@ export class CanvasController {
   #drag = null;
   #presses = new DoublePress(); // the double-click counter, shared with the areas
   #edits;
+  #areas;
   view;
   selection = null;
 
@@ -30,6 +32,7 @@ export class CanvasController {
     this.view = view;
     const apply = (result) => this.#apply(result);
     this.#edits = new NodeEdits({ editor, ui, view: () => this.view, getSize, apply, selectNode: (n) => this.#selectNode(n) });
+    this.#areas = new AreaGestures({ editor, ui, view: () => this.view, select: (sel) => { this.selection = sel; }, apply, presses: this.#presses });
     const shared = editor.state().flow.nodes.find((n) => n.id === selection.get());
     if (shared) this.selection = { kind: 'node', id: shared.id };
   }
@@ -38,13 +41,14 @@ export class CanvasController {
   snapshot() {
     const flow = this.#editor.state().flow;
     const d = this.#drag;
-    const nodes = flow.nodes.map((n) => {
+    const moved = flow.nodes.map((n) => {
       if (d?.kind === 'node' && d.moved && d.id === n.id) return { ...n, ...d.pos };
       if (d?.kind === 'resize' && d.moved && d.id === n.id) return { ...n, ...d.size };
       return n;
     });
+    const { areas, nodes } = this.#areas.preview(flow.areas ?? [], moved);
     const draft = d?.kind === 'link' && d.moved ? { from: handlePoint(nodes.find((n) => n.id === d.from)), to: d.cursor, target: d.target } : null;
-    return { nodes, links: flow.links, startScreenId: flow.startScreenId, selection: this.selection, view: this.view, draft };
+    return { nodes, areas, links: flow.links, startScreenId: flow.startScreenId, selection: this.selection, view: this.view, draft, drawing: this.#areas.armed };
   }
 
   fit() {
@@ -56,7 +60,7 @@ export class CanvasController {
   // Drops a selection whose node is gone (undo, a new flow).
   onModelChanged() {
     const flow = this.#editor.state().flow;
-    const has = (id) => flow.nodes.some((n) => n.id === id) || flow.links.some((l) => l.id === id);
+    const has = (id) => flow.nodes.some((n) => n.id === id) || flow.links.some((l) => l.id === id) || (flow.areas ?? []).some((a) => a.id === id);
     if (this.selection && !has(this.selection.id)) this.selection = null;
   }
 
@@ -64,6 +68,10 @@ export class CanvasController {
   pointerDown(p, time) {
     const w = toWorld(this.view, p.x, p.y);
     const flow = this.#editor.state().flow;
+    if (this.#areas.pressEarly(p, w, this.selection?.kind === 'area' ? this.selection.id : null)) {
+      this.#ui.changed();
+      return;
+    }
     const top = hitNode(flow.nodes, w.x, w.y);
     const grip = hitHandle(flow.nodes, w.x, w.y, this.view.k);
     const picked = this.selection?.kind === 'node' ? flow.nodes.find((n) => n.id === this.selection.id) : null;
@@ -85,6 +93,10 @@ export class CanvasController {
       this.#drag = { kind: 'node', id: top.id, start: p, origin: { x: top.x, y: top.y }, pos: { x: top.x, y: top.y }, moved: false };
     } else {
       const link = hitLink(flow.nodes, flow.links, w.x, w.y, this.view.k);
+      if (!link && this.#areas.pressTitle(p, w, time)) {
+        this.#ui.changed();
+        return;
+      }
       this.selection = link ? { kind: 'link', id: link.id } : null;
       this.#drag = link ? null : { kind: 'pan', start: p, view: { ...this.view } };
     }
@@ -95,6 +107,7 @@ export class CanvasController {
   }
 
   pointerMove(p) {
+    if (this.#areas.move(p)) return;
     const d = this.#drag;
     if (!d) return;
     const dx = p.x - d.start.x;
@@ -121,6 +134,7 @@ export class CanvasController {
   }
 
   pointerUp(p) {
+    if (this.#areas.release()) return;
     const d = this.#drag;
     this.#drag = null;
     if (d?.kind === 'node' && d.moved) {
@@ -149,8 +163,9 @@ export class CanvasController {
     const flow = this.#editor.state().flow;
     const node = hitNode(flow.nodes, w.x, w.y);
     const link = node ? null : hitLink(flow.nodes, flow.links, w.x, w.y, this.view.k);
-    if (!node && !link) return;
-    const target = node ? { kind: 'node', id: node.id } : { kind: 'link', id: link.id };
+    const area = node || link ? null : this.#areas.titleAt(w);
+    if (!node && !link && !area) return;
+    const target = node ? { kind: 'node', id: node.id } : link ? { kind: 'link', id: link.id } : { kind: 'area', id: area.id };
     if (node) this.#selectNode(node);
     else this.selection = target;
     this.#ui.changed();
@@ -159,12 +174,13 @@ export class CanvasController {
 
   runAction(action, target) {
     if (action === 'start') this.#apply(this.#editor.setStartScreen(target.id));
-    else if (action === 'rename') this.startRename(target.id);
+    else if (action === 'rename') target.kind === 'area' ? this.#areas.startRename(target.id) : this.startRename(target.id);
     else if (action === 'condition') this.startEditCondition(target.id);
     else if (action === 'swap') this.swapExits(target.id);
     else if (action === 'delete') this.#remove(target);
   }
 
+  startArea() { this.#areas.arm(); }
   startAdd(type) { this.#edits.startAdd(type); }
   commitAdd(type, text, spot) { this.#edits.commitAdd(type, text, spot); }
   startRename(id) { this.#edits.startRename(id); }
@@ -180,7 +196,10 @@ export class CanvasController {
   }
 
   #remove(target) {
-    if (target.kind === 'link') {
+    if (target.kind === 'area') {
+      if (this.#areas.remove(target.id)?.ok) this.selection = null;
+      this.#ui.changed();
+    } else if (target.kind === 'link') {
       if (this.#apply(this.#editor.removeLink(target.id))?.ok) this.selection = null;
       this.#ui.changed();
     } else {
