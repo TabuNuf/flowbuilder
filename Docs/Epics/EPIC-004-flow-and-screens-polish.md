@@ -58,33 +58,36 @@ Related: EPIC-003 Conformance (same files: web/flow-editor/controller.js, web/st
 
 ## Tasks
 
-- [ ] T-004.1 File menu opens in front of every view and panel (done when: A page test or a check in the browser under npm start shows the File menu's list above the flow canvas and the panel dock; npm test passes)
-- [ ] T-004.2 Rename the flow by clicking its name in the top bar (done when: A store test renames a flow file and refuses a used or bad name; a controller test renames a saved and an unsaved flow; npm test passes)
-- [ ] T-004.3 Palette shows a small picture of each component and pattern (done when: A palette test finds a picture for every catalogue component and pattern; npm test passes)
-- [ ] T-004.4 Palette groups fold open and closed from their heading (done when: A palette test folds and unfolds a group and keeps the state across a remount in the session; npm test passes)
-- [ ] T-004.5 Flow data: screen size, link direction and style, flip, add a linked node (done when: Domain tests cover each new command, its refusals and undo, and an old flow file round-trips unchanged; npm test passes)
-- [ ] T-004.6 Flow data: areas (done when: Domain tests add, move (with the nodes inside), resize, rename and remove an area, with undo, and round-trip it; npm test passes)
-- [ ] T-004.7 Toolbar shape icons, dotted-paper background, dashed selection outline (done when: A render test finds the shape icon on each add button, the background pattern under the world transform and a dashed outline on the selected node; npm test passes)
-- [ ] T-004.8 Rename any node in place and from a Name field in the panel (done when: A controller test renames by double-click and by the Name field; the reason double-click failed in the built app is written in the task's comment; npm test passes)
+- [x] T-004.1 File menu opens in front of every view and panel (done when: A page test or a check in the browser under npm start shows the File menu's list above the flow canvas and the panel dock; npm test passes)
+- [x] T-004.2 Rename the flow by clicking its name in the top bar (done when: A store test renames a flow file and refuses a used or bad name; a controller test renames a saved and an unsaved flow; npm test passes)
+- [x] T-004.3 Palette shows a small picture of each component and pattern (done when: A palette test finds a picture for every catalogue component and pattern; npm test passes)
+- [x] T-004.4 Palette groups fold open and closed from their heading (done when: A palette test folds and unfolds a group and keeps the state across a remount in the session; npm test passes)
+- [x] T-004.5 Flow data: screen size, link direction and style, flip, add a linked node (done when: Domain tests cover each new command, its refusals and undo, and an old flow file round-trips unchanged; npm test passes)
+- [x] T-004.6 Flow data: areas (done when: Domain tests add, move (with the nodes inside), resize, rename and remove an area, with undo, and round-trip it; npm test passes)
+- [x] T-004.7 Toolbar shape icons, dotted-paper background, dashed selection outline (done when: A render test finds the shape icon on each add button, the background pattern under the world transform and a dashed outline on the selected node; npm test passes)
+- [x] T-004.8 Rename any node in place and from a Name field in the panel (done when: A controller test renames by double-click and by the Name field; the reason double-click failed in the built app is written in the task's comment; npm test passes)
 - [ ] T-004.9 Resize screen nodes from a corner handle (done when: A controller test drags the corner of a selected screen node and finds its new size, clamped to 120 × 48, in one undo step; npm test passes)
 - [ ] T-004.10 Link settings in the panel: direction, flip, line and weight (done when: A controller test changes each setting and flips a link (and gets the refusal reason); a render test finds both arrowheads and the dash pattern; npm test passes)
 - [ ] T-004.11 Drop a link on empty canvas to add a linked node (done when: A controller test drops a link on empty canvas, picks a type and finds the new node linked in one undo step; a drop from a node with no allowed type shows the reason; npm test passes)
 - [ ] T-004.12 Areas on the flow canvas: draw, move with their nodes, resize, rename, delete (done when: Controller tests draw an area, move it with the nodes inside, resize it, rename it and delete it, each one undo step; npm test passes)
 - [ ] T-004.13 Look pass on the flow canvas (done when: The flow canvas under npm start shows soft node shadows, a hover state and token-grey links; tokens.test.js and npm test pass)
 - [ ] T-004.14 Check in play (done when: Every check is confirmed, or its failure is a task in this epic)
+- [ ] T-004.15 Screens: double-click picks one pattern piece in the built app (done when: A screen controller test picks one piece of a pattern with two presses on it, and dblclick is no longer wired in web/screen-editor; npm test passes)
 
 ## Test plan
 
 - Batch A: T-004.1 to .4 (files, server, store, screen-editor palette): development
 - Batch B: T-004.5 to .7 (domain flow, history, flow-editor render): development
 - Batch C: T-004.8 to .10 (flow-editor controller, properties, render): development
-- Batch D: T-004.11 to .13 (flow-editor, styles): development
+- Batch D: T-004.11 to .13 and .15 (flow-editor, styles, screen-editor controller): development
 - Performance: none
 - Check in play: T-004.14
 
 ## Notes
 
 Decisions and deviations, newest first.
+
+- 2026-12-06: T-004.8 found why double-click failed in the built app: every press redraws the SVG, so Electron sends no click or dblclick on the replaced element. The flow controller now detects two presses itself. Screens wires dblclick the same way, so T-004.15 was added; T-004.12 uses the controller's detection. Rule for ProjectStandards.md at the close.
 
 - 2026-12-06: the flow file gains optional fields (a screen's `w` and `h`, a link's `both`, `line` and `weight`, a top-level `areas` list). A file without them loads as before; T-004.5 and .6 hold that with a test.
 - 2026-12-06: web/flow-editor/controller.js (254 lines) and web/styles.css (315) will grow here. A task that takes a file past 300 lines splits it in the same commit, so EPIC-003's splits start from what this epic leaves.
