@@ -1,5 +1,5 @@
 // Electron composition root: starts the server, shows its page in one window, stops it on quit.
-import { app, BrowserWindow, shell } from 'electron';
+import { app, BrowserWindow, session, shell } from 'electron';
 import path from 'node:path';
 import { start } from '../src/root.js';
 
@@ -15,7 +15,16 @@ function openWindow(url) {
   const origin = new URL(url).origin;
   // The page never leaves the server; other links open in the system browser.
   win.webContents.on('will-navigate', (event, target) => {
-    if (new URL(target).origin !== origin) event.preventDefault();
+    let parsed;
+    try {
+      parsed = new URL(target);
+    } catch {
+      event.preventDefault();
+      return;
+    }
+    if (parsed.origin === origin) return;
+    event.preventDefault();
+    if (/^https?:$/.test(parsed.protocol)) shell.openExternal(parsed.href);
   });
   win.webContents.setWindowOpenHandler(({ url: target }) => {
     if (/^https?:/.test(target)) shell.openExternal(target);
@@ -47,6 +56,8 @@ if (!app.requestSingleInstanceLock()) {
     if (running) running.close();
   });
   app.whenReady().then(async () => {
+    // The page asks for nothing (camera, location, notifications...): every request is denied.
+    session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => callback(false));
     running = await start({ port: 0, flowsDir: path.join(app.getPath('documents'), 'Flow Builder') });
     openWindow(running.url);
   });

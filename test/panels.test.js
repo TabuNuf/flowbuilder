@@ -100,3 +100,22 @@ test('the history keys undo and redo on the editor, and leave a text field alone
   assert.notEqual(typing.prevented, true);
   assert.equal(ed.state().flow.nodes.length, 1);
 });
+
+test('the shell exports isMod and isTyping, and the modes take isTyping instead of their own check', async () => {
+  const shell = await import('../web/shell/index.js');
+  assert.deepEqual(Object.keys(shell).sort(), ['createShell', 'isMod', 'isTyping']);
+  const { readFileSync } = await import('node:fs');
+  for (const file of ['../web/flow-editor/index.js', '../web/screen-editor/index.js']) {
+    const source = readFileSync(new URL(file, import.meta.url), 'utf8');
+    assert.match(source, /isTyping\(e\)/);
+    assert.doesNotMatch(source, /dialog\[open\]/, `${file} keeps no typing check of its own`);
+  }
+});
+
+test('the Electron shell denies permissions, guards the navigation URL and opens outside links in the browser', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../electron/main.js', import.meta.url), 'utf8');
+  assert.match(source, /session\.defaultSession\.setPermissionRequestHandler\(.*callback\(false\)/);
+  assert.match(source, /try \{\s*parsed = new URL\(target\)/);
+  assert.match(source, /will-navigate[\s\S]*shell\.openExternal/);
+});

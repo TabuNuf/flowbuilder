@@ -6,7 +6,7 @@ import { renderElement } from '../wireframe/index.js';
 import { handlePoints } from './geometry.js';
 import { createPalette, DRAG_TYPE, parsePayload } from './palette.js';
 
-export function createScreenEditor({ selection }) {
+export function createScreenEditor({ selection, isTyping }) {
   let teardown = null;
 
   return {
@@ -100,7 +100,7 @@ export function createScreenEditor({ selection }) {
         }),
         on(window, 'resize', draw),
         on(document, 'keydown', (e) => {
-          if (/^(input|textarea|select)$/i.test(e.target?.tagName ?? '') || document.querySelector('dialog[open]')) return;
+          if (isTyping(e)) return;
           if (controller.key(e.key, { shift: e.shiftKey })) e.preventDefault();
         }),
       ];

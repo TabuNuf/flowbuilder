@@ -5,7 +5,7 @@ import { createToolbar, createEditBox, createContextMenu, createNotice } from '.
 import { actionProperties, createActionProperties } from './properties.js';
 
 // `conditionsPanel` is the root's shared conditions panel, drawn at the right of the canvas.
-export function createFlowEditor({ selection, conditionsPanel }) {
+export function createFlowEditor({ selection, conditionsPanel, isTyping }) {
   let savedView = null; // the view survives a trip to another mode
   let teardown = null;
 
@@ -62,7 +62,7 @@ export function createFlowEditor({ selection, conditionsPanel }) {
         on(svg, 'contextmenu', (e) => { e.preventDefault(); controller.contextMenu(point(e)); }),
         on(svg, 'wheel', (e) => { e.preventDefault(); controller.wheel(point(e), e.deltaY); }, { passive: false }),
         on(document, 'keydown', (e) => {
-          if (/^(input|textarea)$/i.test(e.target?.tagName ?? '') || document.querySelector('dialog[open]')) return;
+          if (isTyping(e)) return;
           if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); controller.removeSelection(); }
           else if (e.key === 'Escape') { menu.hide(); edit.close(); }
         }),
