@@ -54,8 +54,8 @@ export function createPlayMode({ selection, conditionsPanel }) {
           return;
         }
         title.textContent = snap.screen.name;
-        const r = wrap.getBoundingClientRect();
-        const k = fitScale(snap.screen.size, { w: Math.max(r.width - 32, 1), h: Math.max(r.height - 32, 1) });
+        // Inside the pane's border, less its 16px padding each side, so a fitting screen needs no scrollbar.
+        const k = fitScale(snap.screen.size, { w: Math.max(wrap.clientWidth - 32, 1), h: Math.max(wrap.clientHeight - 32, 1) });
         sizer.style.width = `${snap.screen.size.w * k}px`;
         sizer.style.height = `${snap.screen.size.h * k}px`;
         canvas.style.width = `${snap.screen.size.w}px`;

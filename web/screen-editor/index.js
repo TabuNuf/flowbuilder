@@ -34,7 +34,7 @@ export function createScreenEditor({ selection, isTyping, notify }) {
       root.append(side, stage, aside);
       container.append(root);
 
-      const getSize = () => { const r = wrap.getBoundingClientRect(); return { w: Math.max(r.width - 32, 1), h: Math.max(r.height - 32, 1) }; };
+      const getSize = () => ({ w: Math.max(wrap.clientWidth - 32, 1), h: Math.max(wrap.clientHeight - 32, 1) }); // inside the border, less the padding
       const controller = new ScreenController({ editor, selection, getSize, ui: { changed: () => draw(), notify } });
       const list = createScreenList(side, { onPick: (id) => controller.selectScreen(id) });
       const layers = createLayers(side, { onSelect: (id) => controller.select(id), onMove: (id, parentId, index) => controller.moveElement(id, parentId, index) });
