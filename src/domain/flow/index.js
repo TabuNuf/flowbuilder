@@ -1,7 +1,7 @@
 // The flow model: screens, actions and conditions joined by links, notes linked to anything, with the link rules in one place.
 // Every method that can be refused returns {ok: false, reason}; success returns {ok: true, ...}.
 export { checkFlowFileName } from './filename.js';
-export { next, startScreenId } from './navigate.js';
+export { next, startScreenId, screenArrows } from './navigate.js';
 export { conditionEntries } from './conditions.js';
 export { LINE_STYLES, WEIGHTS, MIN_SCREEN, MIN_ACTION, MIN_CONDITION, MIN_NOTE, linkText } from './linkrules.js';
 export { MIN_AREA } from './areas.js';

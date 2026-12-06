@@ -84,7 +84,7 @@ function drawNode(node, snap) {
     g.append(svgEl('text', { class: 'sub start-label', x: x - 26, y: node.y, 'text-anchor': 'end' }, 'Start'));
   }
   const h = handlePoint(node);
-  g.append(svgEl('circle', { class: 'handle', cx: h.x, cy: h.y, r: HANDLE_RADIUS }));
+  if (!snap.hideActions) g.append(svgEl('circle', { class: 'handle', cx: h.x, cy: h.y, r: HANDLE_RADIUS }));
   if (alone) {
     const c = resizePoint(node);
     g.append(svgEl('rect', { class: 'resize-handle', x: c.x - 5, y: c.y - 5, width: 10, height: 10 }));

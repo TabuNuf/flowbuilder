@@ -134,3 +134,25 @@ test('Play never follows a note link', () => {
   assert.ok(next(flow(), n.dead, {}).deadEnd);
   assert.equal(next(flow(), n.options, {}).screenId, n.settings);
 });
+
+test('screenArrows gives one arrow per action and reached screen, through both exits of a condition, and stops on a loop', async () => {
+  const { screenArrows } = await import('../src/domain/flow/index.js');
+  const { n, flow } = build();
+  const arrows = screenArrows(flow());
+  const pick = (name) => arrows.filter((a) => a.label === name).map((a) => [a.from, a.to]).sort();
+  assert.deepEqual(pick('Play'), [[n.menu, n.game]]);
+  assert.deepEqual(pick('Options'), [[n.menu, n.debug], [n.menu, n.settings]].sort());
+  assert.deepEqual(pick('Unlock'), [[n.menu, n.menu]]);
+  assert.deepEqual(pick('Nowhere'), []);
+  assert.ok(arrows.every((a) => a.actionId && a.label));
+  const ed = new Editor();
+  const s = ed.addNode('screen', { name: 'A' }).id;
+  const a = ed.addNode('action', { name: 'Go' }).id;
+  const c = ed.addNode('condition', { name: 'C', condition: 'K' }).id;
+  const b = ed.addNode('action', { name: 'Again' }).id;
+  ed.addLink(s, a);
+  ed.addLink(a, c);
+  ed.addLink(c, b, false);
+  ed.addLink(b, c);
+  assert.deepEqual(screenArrows(ed.state().flow), [], 'a loop with no screen ends');
+});

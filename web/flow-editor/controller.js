@@ -15,6 +15,7 @@ import { LinkGestures } from './link-gestures.js';
 import { buildSnapshot } from './snapshot.js';
 import { Removals } from './removal.js';
 import { NodeGestures } from './node-gestures.js';
+import { shownFlow } from './hide-actions.js';
 
 export class CanvasController {
   #editor;
@@ -61,12 +62,21 @@ export class CanvasController {
   // Flips a toolbar switch (Hide actions, Animate links); it lasts for the session and only changes how the canvas draws.
   toggleSwitch(name) {
     this.switches = { ...this.switches, [name]: !this.switches[name] };
+    // What Hide actions hides can no longer be selected.
+    if (name === 'hideActions' && this.switches.hideActions) {
+      const flow = this.#shown();
+      const has = (id) => flow.nodes.some((n) => n.id === id) || flow.links.some((l) => l.id === id) || (flow.areas ?? []).some((a) => a.id === id);
+      this.#sel.prune((i) => has(i.id));
+    }
     this.#ui.changed();
   }
 
+  // The flow as drawn and hit: without actions and conditions while Hide actions is on.
+  #shown() { return shownFlow(this.#editor.state().flow, this.switches.hideActions); }
+
   fit() {
     const { w, h } = this.#getSize();
-    this.view = fitView(this.#editor.state().flow.nodes, w, h);
+    this.view = fitView(this.#shown().nodes, w, h);
     this.#ui.changed();
   }
 
@@ -80,7 +90,7 @@ export class CanvasController {
   // `time` is the event's timestamp in ms; without it a press never counts toward a double-click.
   pointerDown(p, time, mods = {}) {
     const w = toWorld(this.view, p.x, p.y);
-    const flow = this.#editor.state().flow;
+    const flow = this.#shown();
     if (mods.pan) return this.#begin({ kind: 'pan', start: p, view: { ...this.view } });
     // The area and link handles of the selection come before the nodes.
     const sel = this.selection;
@@ -89,7 +99,7 @@ export class CanvasController {
       return;
     }
     const top = hitNode(flow.nodes, w.x, w.y);
-    const grip = hitHandle(flow.nodes, w.x, w.y, this.view.k);
+    const grip = this.switches.hideActions ? null : hitHandle(flow.nodes, w.x, w.y, this.view.k); // no link starts on the map of screens
     const picked = this.selection?.kind === 'node' ? flow.nodes.find((n) => n.id === this.selection.id) : null;
     if (picked && hitResize(picked, w.x, w.y, this.view.k)) return this.#begin({ kind: 'resize', id: picked.id, start: p, size: null, moved: false });
     // A handle wins unless another node is drawn over it.
@@ -161,7 +171,7 @@ export class CanvasController {
   }
 
   selectAll() {
-    this.#sel.set(this.#editor.state().flow.nodes.map((n) => ({ kind: 'node', id: n.id })));
+    this.#sel.set(this.#shown().nodes.map((n) => ({ kind: 'node', id: n.id })));
     this.#syncShared();
     this.#ui.changed();
   }
@@ -181,7 +191,7 @@ export class CanvasController {
 
   contextMenu(p) {
     const w = toWorld(this.view, p.x, p.y);
-    const flow = this.#editor.state().flow;
+    const flow = this.#shown();
     const node = hitNode(flow.nodes, w.x, w.y);
     const link = node ? null : hitLink(flow.nodes, flow.links, w.x, w.y, this.view.k);
     const area = node || link ? null : this.#areas.titleAt(w);

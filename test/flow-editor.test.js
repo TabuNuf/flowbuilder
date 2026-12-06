@@ -946,3 +946,38 @@ test('Cmd-D duplicates the selected nodes and areas in one step and selects the 
   assert.equal(controller.selection.kind, 'area');
   assert.notEqual(controller.selection.id, area);
 });
+
+test('Hide actions: the snapshot leaves out actions, conditions and their links and adds arrows; linking and selecting them are refused', () => {
+  const { editor, controller } = setup();
+  const a = editor.addNode('screen', { x: 0, y: 0, name: 'A' });
+  const b = editor.addNode('screen', { x: 400, y: 0, name: 'B' });
+  const go = editor.addNode('action', { x: 200, y: 0, name: 'Go' });
+  const note = editor.addNode('note', { x: 0, y: 200, name: 'Hint' });
+  editor.addLink(a.id, go.id);
+  editor.addLink(go.id, b.id);
+  const noteToAction = editor.addLink(note.id, go.id).id;
+  const noteToScreen = editor.addLink(note.id, a.id).id;
+  assert.equal(controller.snapshot().nodes.length, 4);
+  controller.selection = { kind: 'node', id: go.id };
+  controller.toggleSwitch('hideActions');
+  assert.equal(controller.selection, null, 'a hidden selection is dropped');
+  const snap = controller.snapshot();
+  assert.deepEqual(snap.nodes.map((n) => n.id).sort(), [a.id, b.id, note.id].sort());
+  assert.deepEqual(snap.links.map((l) => l.id).sort(), [noteToScreen, `arrow:${go.id}:${b.id}`].sort());
+  const arrow = snap.links.find((l) => l.arrow);
+  assert.deepEqual([arrow.from, arrow.to, arrow.label], [a.id, b.id, 'Go']);
+  assert.ok(!snap.links.some((l) => l.id === noteToAction));
+  // Pressing a screen's edge handle starts no link; a press where the action sat selects nothing.
+  const handle = toScreen(controller.view, a.x + 80, a.y);
+  const target = toScreen(controller.view, b.x, b.y);
+  controller.pointerDown(handle);
+  controller.pointerMove(target);
+  controller.pointerUp(target);
+  assert.equal(editor.state().flow.links.length, 4);
+  const press = toScreen(controller.view, go.x, go.y);
+  controller.pointerDown(press);
+  controller.pointerUp(press);
+  assert.notEqual(controller.selection?.id, go.id);
+  controller.toggleSwitch('hideActions');
+  assert.equal(controller.snapshot().nodes.length, 4);
+});

@@ -1,6 +1,8 @@
 // Play's navigation rules, pure: where a click on an action leads, through conditions, and what the conditions are afterwards.
 // `flow` is the flow's JSON (nodes, links); `conditions` maps a name to true or false, and a missing name is false.
 
+import { actionScreenOf } from './linkrules.js';
+
 const dead = (deadEnd, conditions) => ({ deadEnd, conditions });
 
 // The screen Play starts on: the selected screen if it still is one, else the flow's start screen, else the first screen, else null.
@@ -42,4 +44,29 @@ export function next(flow, actionId, conditions = {}) {
     seen.add(target.id);
     at = target;
   }
+}
+
+// One arrow per action and screen it can reach, for the map of screens: from the action's own screen to every screen found
+// through its link, following both exits of a condition and passing through further actions; a loop stops. An action not on a
+// screen gives none. Each {from, to, actionId, label: the action's name}, in the flow's action order.
+export function screenArrows(flow) {
+  const byId = new Map(flow.nodes.map((n) => [n.id, n]));
+  const arrows = [];
+  for (const action of flow.nodes.filter((n) => n.type === 'action')) {
+    const from = actionScreenOf(flow.nodes, flow.links, action.id);
+    if (!from) continue;
+    const seen = new Set([action.id]);
+    const reached = new Set();
+    const walk = (id) => {
+      for (const link of flow.links.filter((l) => l.from === id && !l.note)) {
+        const target = byId.get(link.to);
+        if (!target) continue;
+        if (target.type === 'screen') reached.add(target.id);
+        else if (!seen.has(target.id)) { seen.add(target.id); walk(target.id); }
+      }
+    };
+    walk(action.id);
+    for (const to of reached) arrows.push({ from, to, actionId: action.id, label: action.name });
+  }
+  return arrows;
 }
