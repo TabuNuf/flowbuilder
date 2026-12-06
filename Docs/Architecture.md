@@ -53,6 +53,17 @@ Filled by the build tasks: one line per module, its job, its public surface, wha
 | `electron/` | Desktop shell: single instance, one window on the server URL, the save dialog for an exported flow (`will-download`), closes the server on quit | `electron/main.js` (composition root, nothing imports it) | |
 | `src/root.js` | Server composition root | `start({port, flowsDir})` → `{url, close()}`; `defaultFlowsDir(documentsDir?)` (the one place that names the `Flow Builder` folder, used by `bin/server.js` and `electron/main.js`); `FLOWBUILDER_FLOWS` overrides `flowsDir` | |
 
+## Known hubs
+
+Files at the 300-line line, each held by its own entry in `test/size.test.js` (a file that grows past its entry fails). The split named is the one the next change to that file makes first.
+
+| File | Lines | Next split |
+|---|---|---|
+| `web/screen-editor/controller.js` | 300 | Clipboard and component or pattern drops into a drop module |
+| `src/domain/flow/index.js` | 300 | The link commands into a links module, as areas went to `areas.js` |
+| `web/flow-editor/controller.js` | 299 | Pointer handling (`pointerDown`, `pointerMove`, `pointerUp`) into a pointer module |
+| `src/domain/screens/index.js` | 283 | The element style, type and label commands into their own module |
+
 ## Class diagram
 
 ```mermaid
