@@ -3,7 +3,7 @@
 In short: the drift the EPIC-001 and EPIC-007 close audits found, fixed before the next release.
 Why it exists: both audits, 2026-12-06, found helpers written twice and four files at the 300-line limit; none breaks a rule yet.
 
-Status: Planned
+Status: Active
 Design: none (Architecture.md, Docs/Standard/Core/03-Design.md)
 
 ## Findings
