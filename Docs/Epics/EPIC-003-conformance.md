@@ -31,6 +31,7 @@ Related: EPIC-002 Flow and screen editor
 - [ ] T-003.1 Size guard test and the splits it needs (done when: A guard test fails on a source file over 300 lines; condition values live outside FlowGraph; styles are split per page module; npm test passes)
 - [ ] T-003.2 One fitScale and one notice (done when: fitScale exists once in web/wireframe; one notice module is passed in by web/main.js; npm test passes)
 - [ ] T-003.3 Unheard events, flows folder default, module name, frozen tables (done when: No event is emitted without a listener or a reason in Architecture.md; bin/server.js and electron/main.js get the flows folder from one root function; the Editor module is src/domain/editor/; GROUPS and RENDERERS are frozen; npm test passes)
+- [ ] T-003.4 Remove the grey tokens nothing reads since the paper look (done when: No token in web/tokens.css is unread by web/; npm test passes)
 
 Added with `doit add`, never by hand (`01-Tasks.md`, The board): a short title, the spec in the description, a Claude task's agent, model and effort in its fields (Tasks, A task for Claude). The last one is "Check in play" for Tabu, when there is anything to check; the last build task blocks it.
 

@@ -26,6 +26,11 @@ Why: a standard changed from inside each project slides, because every project s
 - At an epic's close, before the Check in play task goes to Tabu, the coordinator starts the server with a scratch flows folder (`FLOWBUILDER_FLOWS=<scratch> node bin/server.js`), opens the page in a browser and walks the main path once: add and link nodes, Screens, Play, Cmd-Z.
   Why: in EPIC-002 every canvas had zero height while 222 DOM-free tests passed; one look found it.
 
+## Page input
+
+- A canvas that redraws on a press never relies on `click` or `dblclick`: the controller detects a click and a double-click (two presses on the same item within 500 ms, no drag between) from pointer events itself.
+  Why: in EPIC-004 the press replaced the element under the pointer, so Electron sent neither event and double-click rename never worked in the built app while every test passed.
+
 ## Install
 
 - After `npm install`, when `node_modules/electron/dist` is missing, run `node node_modules/electron/install.js` once.
@@ -36,3 +41,4 @@ Why: a standard changed from inside each project slides, because every project s
 - 2026-12-06: file created.
 - 2026-12-06: Dependencies and Desktop app, from the Electron decision in EPIC-002.
 - 2026-12-06: Checking the page and Install, from EPIC-002.
+- 2026-12-06: Page input, from EPIC-004.

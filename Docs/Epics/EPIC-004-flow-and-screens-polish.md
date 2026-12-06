@@ -73,18 +73,19 @@ Related: EPIC-003 Conformance (same files: web/flow-editor/controller.js, web/st
 - [x] T-004.10 Link settings in the panel: direction, flip, line and weight (done when: A controller test changes each setting and flips a link (and gets the refusal reason); a render test finds both arrowheads and the dash pattern; npm test passes)
 - [x] T-004.11 Drop a link on empty canvas to add a linked node (done when: A controller test drops a link on empty canvas, picks a type and finds the new node linked in one undo step; a drop from a node with no allowed type shows the reason; npm test passes)
 - [x] T-004.12 Areas on the flow canvas: draw, move with their nodes, resize, rename, delete (done when: Controller tests draw an area, move it with the nodes inside, resize it, rename it and delete it, each one undo step; npm test passes)
-- [ ] T-004.13 Marker-on-paper look on the flow canvas, with the bundled handwriting font (done when: Under npm start the flow canvas shows flat marker strokes, a darker hover stroke and handwritten labels in light and dark; the font is served as font/ttf; tokens.test.js and npm test pass)
+- [x] T-004.13 Marker-on-paper look on the flow canvas, with the bundled handwriting font (done when: Under npm start the flow canvas shows flat marker strokes, a darker hover stroke and handwritten labels in light and dark; the font is served as font/ttf; tokens.test.js and npm test pass)
 - [ ] T-004.14 Check in play (done when: Every check is confirmed, or its failure is a task in this epic)
 - [x] T-004.15 Screens: double-click picks one pattern piece in the built app (done when: A screen controller test picks one piece of a pattern with two presses on it, and dblclick is no longer wired in web/screen-editor; npm test passes)
 - [x] T-004.16 Screen node resize keeps the top-left corner in place (done when: A controller test drags the corner handle and finds the node's top-left corner unchanged and its size changed, in one undo step; npm test passes)
-- [ ] T-004.17 Marker-on-paper look in the wireframes and the chrome (done when: Under npm start, Screens and Play show the components in marker on paper with handwritten text, and the top bar and panels in paper tones, in light and dark; tokens.test.js and npm test pass)
+- [x] T-004.17 Marker-on-paper look in the wireframes and the chrome (done when: Under npm start, Screens and Play show the components in marker on paper with handwritten text, and the top bar and panels in paper tones, in light and dark; tokens.test.js and npm test pass)
 
 ## Test plan
 
 - Batch A: T-004.1 to .4 (files, server, store, screen-editor palette): development
 - Batch B: T-004.5 to .7 (domain flow, history, flow-editor render): development
 - Batch C: T-004.8 to .10 (flow-editor controller, properties, render): development
-- Batch D: T-004.11 to .13 and .15 (flow-editor, styles, screen-editor controller): development
+- Batch D: T-004.11, .12, .15, .16 (flow-editor, screen-editor controller, domain flow): development
+- Batch E: T-004.13 (flow canvas look, font, server): development
 - Batch E: T-004.17 (wireframe, styles, tokens): development
 - Performance: none
 - Check in play: T-004.14
@@ -93,6 +94,7 @@ Related: EPIC-003 Conformance (same files: web/flow-editor/controller.js, web/st
 
 Decisions and deviations, newest first.
 
+- 2026-12-06: build done, development 284 of 284; no Audit tests exist yet. T-004.16 added for the resize growing around the centre. The look was seen in Electron, light and dark, by the T-004.13/.17 agent.
 - 2026-12-06: look direction 3, marker on paper, chosen from ten mockups. Finding 7 changes from soft shadows to paper; T-004.13 is rewritten for it and bundles the font; T-004.17 (finding 15) carries the look to the wireframes and the chrome.
 - 2026-12-06: T-004.8 found why double-click failed in the built app: every press redraws the SVG, so Electron sends no click or dblclick on the replaced element. The flow controller now detects two presses itself. Screens wires dblclick the same way, so T-004.15 was added; T-004.12 uses the controller's detection. Rule for ProjectStandards.md at the close.
 
@@ -102,4 +104,10 @@ Decisions and deviations, newest first.
 
 ## Close audit
 
+- web/styles.css (358 lines) and src/domain/flow/index.js (301): over the 300-line limit; fix before release, in EPIC-003 T-003.1 (comment added).
+- web/tokens.css: grey tokens nobody reads since T-004.17; fix before release, EPIC-003 T-003.4.
+- Boundaries and tokens tests pass; no other finding.
+
 ## For the standard
+
+- ProjectStandards.md, Page input: no click or dblclick on an element a press redraws; the controller detects presses itself. Named to Tabu as a candidate for the App layer.
