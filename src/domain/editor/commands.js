@@ -1,6 +1,6 @@
 // The named changes the page can make. Each has a label for the history panel and an action on {flow, screens}.
 // The label is built before the action runs, while the names it quotes still exist.
-import { PATTERNS, findElement } from '../screens/index.js';
+import { COMPONENTS, PATTERNS, findElement } from '../screens/index.js';
 
 const nodeName = ({ flow }, id) => flow.node(id)?.name ?? id;
 const elementLabel = ({ screens }, screenId, id) => { const s = screens.get(screenId); return (s && findElement(s.root, id)?.label) || id; };
@@ -195,6 +195,14 @@ export const COMMANDS = {
       const moved = screens.setElementStyle(screenId, id, { left: rect.x, top: rect.y });
       return moved.ok ? screens.resizeElement(screenId, id, rect.w, rect.h) : moved;
     },
+  },
+  setTypeDefault: {
+    label: (m, type) => `Use as default for ${COMPONENTS[type]?.name ?? type}`,
+    act: ({ screens }, type, style) => screens.setTypeDefault(type, style),
+  },
+  clearTypeDefault: {
+    label: (m, type) => `Reset default for ${COMPONENTS[type]?.name ?? type}`,
+    act: ({ screens }, type) => screens.clearTypeDefault(type),
   },
   removeElements: {
     label: (m, screenId, ids) => (ids.length === 1 ? `Delete ${quote(elementLabel(m, screenId, ids[0]))}` : 'Delete group'),

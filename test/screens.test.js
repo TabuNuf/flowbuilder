@@ -464,3 +464,28 @@ test('duplicateElements copies each element with its children as its next siblin
   assert.equal(screens.duplicateElements(main, ['root']).ok, false);
   assert.equal(screens.duplicateElements(main, ['nope']).ok, false);
 });
+
+test('a type default is used by a new element and a generated button; placed ones and pattern pieces stay; reset clears; it round-trips', () => {
+  const { flow, screens, main } = setup();
+  const placed = screens.addElement(main, 'button').id;
+  assert.equal(screens.setTypeDefault('button', { margin: 12, paddingLeft: 7, position: 'absolute', left: 5, width: 222 }).ok, true);
+  const defaults = screens.defaults().button;
+  assert.equal(defaults.position, undefined);
+  assert.equal(defaults.left, undefined);
+  assert.equal(defaults.width, 222);
+  const fresh = screens.addElement(main, 'button').id;
+  assert.equal(el(screens, main, fresh).style.width, 222);
+  assert.equal(el(screens, main, fresh).style.margin, defaults.margin);
+  assert.notEqual(el(screens, main, placed).style.width, 222, 'a placed element stays');
+  addAction(flow, main, 'Go');
+  screens.sync(flow);
+  assert.equal(kids(screens, main).at(-1).style.width, 222, 'a generated button starts with it');
+  const loaded = ScreenSet.fromJSON(JSON.parse(JSON.stringify(screens.toJSON())));
+  assert.deepEqual(loaded.defaults(), screens.defaults());
+  assert.equal(screens.setTypeDefault('nonsense', {}).ok, false);
+  assert.equal(screens.setTypeDefault('button', { width: 'wide' }).ok, false);
+  assert.equal(screens.clearTypeDefault('button').ok, true);
+  assert.equal(screens.clearTypeDefault('button').ok, false);
+  assert.equal('defaults' in screens.toJSON(), false);
+  assert.equal(el(screens, main, screens.addElement(main, 'button').id).style.width, COMPONENTS.button.style.width);
+});

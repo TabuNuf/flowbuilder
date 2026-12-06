@@ -65,6 +65,8 @@ const CASES = {
   setElementItems: (c) => { c.ed.addElement(c.main, 'list'); return [c.main, elementsOf(c.ed, c.main).at(-1).id, ['x']]; },
   setElementType: (c) => [c.main, c.button, 'positive'],
   removeElement: (c) => [c.main, c.label],
+  setTypeDefault: (c) => ['button', { width: 321 }],
+  clearTypeDefault: (c) => { c.ed.setTypeDefault('button', { width: 321 }); return ['button']; },
 };
 
 test('every command has a test case', () => {
@@ -379,4 +381,30 @@ test('removeElements takes whole subtrees in one step; a generated element insid
   assert.equal(ed.removeElements(main, [label, panel]).ok, false, 'the panel holds the generated button now');
   assert.equal(JSON.stringify(ed.state()), mid, 'the label is back too');
   assert.equal(ed.entries().length, n, 'nothing recorded');
+});
+
+test('setTypeDefault and clearTypeDefault are one undo step each and are saved with the file', () => {
+  const ed = new Editor();
+  const main = ed.addNode('screen', { name: 'Main' }).id;
+  const btn = ed.addElement(main, 'button').id;
+  ed.setElementStyle(main, btn, { width: 222 });
+  const before = ed.entries().length;
+  assert.equal(ed.setTypeDefault('button', ed.state().screens[main].root.children[0].style).ok, true);
+  assert.equal(ed.entries().length, before + 1);
+  assert.equal(ed.toJSON().screens.defaults.button.width, 222);
+  assert.equal(ed.state().screens[main].root.children.length, 1);
+  const next = ed.addElement(main, 'button').id;
+  assert.equal(ed.state().screens[main].root.children[1].style.width, 222);
+  ed.undo();
+  ed.undo();
+  assert.equal(ed.state().defaults.button, undefined);
+  ed.redo();
+  ed.redo();
+  assert.equal(ed.clearTypeDefault('button').ok, true);
+  assert.equal('defaults' in ed.toJSON().screens, false);
+  const round = new Editor();
+  ed.setTypeDefault('button', { width: 222 });
+  round.load(ed.toJSON());
+  assert.equal(round.state().defaults.button.width, 222);
+  assert.ok(next);
 });

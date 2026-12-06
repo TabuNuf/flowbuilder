@@ -420,3 +420,11 @@ test('the element menu lists Copy, Paste, Duplicate and Delete, with Paste grey 
   assert.deepEqual(state(elementMenuItems({ canPaste: true })), ['copy:true', 'paste:true', 'duplicate:true', 'delete:true']);
   assert.deepEqual(state(elementMenuItems({ canPaste: true, linked: true })), ['copy:true', 'paste:true', 'duplicate:true', 'delete:false']);
 });
+
+test('the element menu offers "Use as default for <type>", and Reset only when one is stored', async () => {
+  const { elementMenuItems } = await import('../web/screen-editor/element-menu.js');
+  const ids = (o) => elementMenuItems(o).map((i) => i.id);
+  assert.deepEqual(ids({ typeName: 'Button' }), ['copy', 'paste', 'duplicate', 'useDefault', 'delete']);
+  assert.deepEqual(ids({ typeName: 'Button', hasDefault: true }), ['copy', 'paste', 'duplicate', 'useDefault', 'resetDefault', 'delete']);
+  assert.equal(elementMenuItems({ typeName: 'Button' }).find((i) => i.id === 'useDefault').label, 'Use as default for Button');
+});

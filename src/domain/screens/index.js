@@ -3,6 +3,7 @@
 import { COMPONENTS, CLICKABLE_TYPES, SIZE_PRESETS, DEFAULT_SIZE, PATTERNS } from './catalogue.js';
 import { STYLE, STYLE_KEYS, ROOT_STYLE_KEYS, parseLength, checkStyle, styleDefault, resolveStyle } from './layout.js';
 import { migrateScreen, isOldScreen } from './migrate.js';
+import { TypeDefaults } from './defaults.js';
 import { ROOT_ID, flatten, locate, findElement, isScreenTree, normalise, dropRelativeOffsets } from './tree.js';
 
 export { COMPONENTS, CLICKABLE_TYPES, SIZE_PRESETS, DEFAULT_SIZE, PATTERNS };
@@ -28,6 +29,7 @@ function insertAt(children, element, index) {
 export class ScreenSet {
   #seq = 0;
   #screens = {};
+  #defaults = new TypeDefaults();
 
   ids() { return Object.keys(this.#screens); }
   get(screenId) { return this.#screens[screenId] ? copy(this.#screens[screenId]) : null; }
@@ -51,7 +53,7 @@ export class ScreenSet {
       for (const action of actions) {
         const found = elements.find((e) => e.actionId === action.id);
         if (found) { found.label = action.name; continue; }
-        screen.root.children.push({ ...this.#make('button', action.name), actionId: action.id });
+        screen.root.children.push({ ...this.#make('button', action.name, undefined, true), actionId: action.id });
       }
     }
   }
@@ -83,7 +85,7 @@ export class ScreenSet {
     if (!def) return refuse(`Unknown component type: ${type}`);
     const parent = this.#container(screenId, parentId);
     if (!parent.ok) return parent;
-    const element = this.#make(type, label ?? def.label);
+    const element = this.#make(type, label ?? def.label, undefined, true);
     const placed = insertAt(parent.element.children, element, index);
     return placed.ok ? { ok: true, id: element.id } : placed;
   }
@@ -213,6 +215,16 @@ export class ScreenSet {
     return { ok: true };
   }
 
+  // The layout settings new elements of each type start with: type to style.
+  defaults() { return this.#defaults.list(); }
+
+  // Stores `style` (all but position and offsets) as the default for `type`.
+  setTypeDefault(type, style) {
+    return COMPONENTS[type] ? this.#defaults.set(type, style) : refuse(`Unknown component type: ${type}`);
+  }
+
+  clearTypeDefault(type) { return this.#defaults.clear(type); }
+
   // Removes the element with its children; refused while a generated element is among them.
   removeElement(screenId, elementId) {
     const screen = this.#screens[screenId];
@@ -225,13 +237,14 @@ export class ScreenSet {
     return { ok: true };
   }
 
-  toJSON() { return copy({ seq: this.#seq, screens: this.#screens }); }
+  toJSON() { return copy({ seq: this.#seq, screens: this.#screens, ...this.#defaults.toJSON() }); }
 
   // A screen in the old flat form is reflowed into the tree; one that is neither form is refused.
   static fromJSON(data) {
     const set = new ScreenSet();
     if (!data || typeof data.screens !== 'object' || data.screens === null) throw new Error('The file has no screens');
     set.#seq = Number(data.seq) || 0;
+    set.#defaults = TypeDefaults.fromJSON(data.defaults, COMPONENTS);
     for (const [id, s] of Object.entries(data.screens)) {
       if (s && s.size && isOldScreen(s)) {
         const moved = migrateScreen(copy(s), set.#seq);
@@ -244,8 +257,10 @@ export class ScreenSet {
     return set;
   }
 
-  #make(type, label, items = COMPONENTS[type].items) {
-    return { id: `e${++this.#seq}`, type, label, ...(items ? { items: [...items] } : {}), style: { ...COMPONENTS[type].style }, children: [] };
+  // `withDefault`: a new element of its own, not a pattern piece or a copy, so it starts with the type's default.
+  #make(type, label, items = COMPONENTS[type].items, withDefault = false) {
+    const style = { ...COMPONENTS[type].style, ...(withDefault ? this.#defaults.get(type) : {}) };
+    return { id: `e${++this.#seq}`, type, label, ...(items ? { items: [...items] } : {}), style, children: [] };
   }
 
   // A copy of a tree with new ids, a type that is plain (no action link) and nothing else of the original's identity.

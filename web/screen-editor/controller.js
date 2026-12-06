@@ -1,5 +1,4 @@
-// The screen editor's behaviour with no DOM: which screen is open, what is selected, drag to move and resize (drag.js),
-// arrow keys, and the property changes.
+// The screen editor's behaviour with no DOM: the open screen, the selection, drag to move and resize (drag.js), keys, property changes.
 // Every change goes through the Editor, so it is recorded; a refusal's reason goes to ui.notify.
 // The page feeds pointer positions in canvas units (page pixels divided by the scale) and, after each render, every
 // element's measured box (setBoxes). ui: {changed(), notify(text)}.
@@ -8,6 +7,7 @@ import { hitHandle } from './geometry.js';
 import { fitScale } from '../wireframe/index.js';
 import { pickAt, stepIn, dropTarget } from './hits.js';
 import { elementProps } from './props-model.js';
+import { isDefaultCommand, defaultCommand } from './type-defaults.js';
 import { createClipboard, copyOf, pasteTarget } from './clipboard.js';
 import { startGesture, arrowCommand, previewTree } from './drag.js';
 
@@ -203,7 +203,8 @@ export class ScreenController {
     if (name === 'copy' && id) this.#clipboard.set([copyOf(root, id)]);
     else if (name === 'paste' && this.#clipboard.filled) res = this.#apply(this.#editor.pasteElements(this.screenId, this.#clipboard.get(), pasteTarget(root, id)));
     else if (name === 'duplicate' && id) res = this.#apply(this.#editor.duplicateElements(this.screenId, [id]));
-    if (res?.ok) this.selected = [res.ids[0]];
+    else if (isDefaultCommand(name) && this.#element(id)) res = this.#apply(defaultCommand(this.#editor, this.#element(id), name));
+    if (res?.ids) this.selected = [res.ids[0]];
     this.#ui.changed();
   }
 

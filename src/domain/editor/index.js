@@ -33,6 +33,7 @@ export class Editor {
     return {
       flow: this.#flow.toJSON(),
       screens: this.#screens.toJSON().screens,
+      defaults: this.#screens.defaults(),
       conditions: this.#flow.conditionList(),
     };
   }
