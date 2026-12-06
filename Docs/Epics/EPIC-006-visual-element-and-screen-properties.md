@@ -38,9 +38,15 @@ Added with `doit add`, never by hand (`01-Tasks.md`, The board). The last one is
 
 Decisions and deviations, newest first.
 
+- 2026-12-06: build done, development 318 of 318. Close walk under npm start: a visual element added from the palette, coloured with the picker and cleared with None, the panel showing only the element when it is selected, and Screen with the canvas size after a click on empty canvas, with the Screen row marked. No console errors. Deviation: the Colour field sits after the layout section; the root refuses backgroundColor.
+
 - 2026-12-06: the Design.md palette list names "visual element" before the code does, so the Design.md change is committed with T-006.1 (ProjectStandards.md, Design doc).
 - 2026-12-06: started while EPIC-005 waits only on its Check in play task, so it needed no yes (Core/04-Epics.md, Check in play).
 
 ## Close audit
 
+- Nothing new. web/screen-editor/controller.js is unchanged at 285 lines; web/styles.css stays over the limit, queued in EPIC-003 T-003.1.
+
 ## For the standard
+
+- nothing
