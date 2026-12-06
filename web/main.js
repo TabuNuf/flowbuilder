@@ -10,7 +10,10 @@ import { createPlayMode } from './play/index.js';
 import { createConditionsPanel } from './conditions-panel/index.js';
 import { createHistoryPanel } from './history-panel/index.js';
 import { createBinPanel } from './bin-panel/index.js';
+import { createSettings } from './settings/index.js';
 
+const settings = createSettings();
+await settings.apply(); // the stored theme, before the first render
 const events = createEvents();
 const editor = new Editor();
 const conditionsPanel = createConditionsPanel(); // Flow and Play show the same panel
@@ -23,5 +26,5 @@ const shell = createShell({
   events,
   selection,
 });
-createFiles({ editor, isMod }).mount(shell.fileSlot);
+createFiles({ editor, isMod, extraItems: [{ label: 'Settings', run: settings.open }] }).mount(shell.fileSlot);
 shell.select('flow');

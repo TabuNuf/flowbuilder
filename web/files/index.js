@@ -11,8 +11,8 @@ const ITEMS = [
   ['Export', 'exportFlow'],
 ];
 
-// `isMod` is the shell's shortcut helper, passed in by the root.
-export function createFiles({ editor, isMod }) {
+// `isMod` is the shell's shortcut helper; `extraItems` ({label, run}) are menu items the root adds after Export.
+export function createFiles({ editor, isMod, extraItems = [] }) {
   const dialogs = createDialogs();
   const controller = createFileController({
     editor,
@@ -50,6 +50,16 @@ export function createFiles({ editor, isMod }) {
         b.setAttribute('role', 'menuitem');
         b.textContent = label;
         b.addEventListener('click', () => { root.dataset.open = 'false'; controller[action](); });
+        item.append(b);
+        list.append(item);
+      }
+      for (const { label: text, run } of extraItems) {
+        const item = document.createElement('li');
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.setAttribute('role', 'menuitem');
+        b.textContent = text;
+        b.addEventListener('click', () => { root.dataset.open = 'false'; run(); });
         item.append(b);
         list.append(item);
       }

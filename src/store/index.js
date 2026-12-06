@@ -2,6 +2,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { checkFlowFileName } from '../domain/flow/index.js';
+import { SETTINGS_FILE } from './settings.js';
 
 // code: 'bad-name' (refused by the name check), 'outside' (resolves outside the folder), 'not-found', 'exists' (a rename onto a used name).
 export class FlowFileError extends Error {
@@ -15,6 +16,8 @@ const isInside = (dir, target) => {
   const rel = path.relative(dir, target);
   return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
 };
+
+export { SettingsStore, SETTINGS_FILE } from './settings.js';
 
 export class FlowFolder {
   #dir;
@@ -36,7 +39,7 @@ export class FlowFolder {
     }
     const flows = [];
     for (const e of entries) {
-      if (!e.isFile() || !checkFlowFileName(e.name).ok) continue;
+      if (!e.isFile() || e.name === SETTINGS_FILE || !checkFlowFileName(e.name).ok) continue;
       const stat = await fs.stat(path.join(this.#dir, e.name));
       flows.push({ name: e.name, modified: stat.mtime.toISOString() });
     }
