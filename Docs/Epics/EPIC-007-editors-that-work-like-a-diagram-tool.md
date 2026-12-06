@@ -82,7 +82,7 @@ Numbers in brackets are the triage points of the session.
 - [x] T-007.6 Leads to: link a clickable element to a screen from Screens (done when: tests show picking a screen on a plain button adds one action and no second button, picking another moves the link, none removes the action, all one undo step each; npm test passes)
 - [x] T-007.7 Deleting a generated element in Screens deletes its action (done when: tests show deleting a generated element, or a parent of one, removes the actions too and one undo brings all back; npm test passes)
 - [x] T-007.8 Zoom and pan the Screens canvas (done when: viewport tests cover zoom limits, zoom around a point and fit; hits stay right after a zoom in a controller test; npm test passes)
-- [ ] T-007.9 Dotted paper on the screen in Screens (done when: the screen shows dots in Screens and none in Play, seen in the browser at 100 % and zoomed; npm test passes)
+- [x] T-007.9 Dotted paper on the screen in Screens (done when: the screen shows dots in Screens and none in Play, seen in the browser at 100 % and zoomed; npm test passes)
 - [x] T-007.10 Thinner strokes on the flow canvas (done when: web/styles.css holds the new widths; npm test passes)
 - [ ] T-007.11 Apply the picked font to flow canvas labels (done when: flow labels draw in the font named on T-007.1, bundled and offline; npm test passes)
 - [ ] T-007.12 Resize actions and conditions, with wrapping labels (done when: domain tests cover the minimums and that an action stays round; a label wrap test passes; npm test passes)

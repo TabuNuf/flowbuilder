@@ -37,8 +37,12 @@ function drawLines(g, lines, node, subFrom) {
   });
 }
 
+// Selected as one of several, or alone.
+const isSelected = (snap, kind, id) => (snap.selectedIds ? snap.selectedIds.has(id) : snap.selection?.kind === kind && snap.selection.id === id);
+
 function drawNode(node, snap) {
-  const selected = snap.selection?.kind === 'node' && snap.selection.id === node.id;
+  const selected = isSelected(snap, 'node', node.id);
+  const alone = selected && (snap.count ?? 1) === 1;
   const g = svgEl('g', { class: `node node-${node.type}${selected ? ' selected' : ''}${snap.draft?.target === node.id ? ' link-target' : ''}`, 'data-id': node.id });
   g.append(svgEl('title', {}, node.name), shape(node));
   if (selected) g.append(shape(node, 'outline', OUTLINE_GAP));
@@ -60,7 +64,7 @@ function drawNode(node, snap) {
   }
   const h = handlePoint(node);
   g.append(svgEl('circle', { class: 'handle', cx: h.x, cy: h.y, r: HANDLE_RADIUS }));
-  if (selected) {
+  if (alone) {
     const c = resizePoint(node);
     g.append(svgEl('rect', { class: 'resize-handle', x: c.x - 5, y: c.y - 5, width: 10, height: 10 }));
   }
@@ -69,14 +73,15 @@ function drawNode(node, snap) {
 
 // An area: a tinted rounded rectangle with its name in a title bar; selected, the dashed outline and a corner handle.
 function drawArea(area, snap) {
-  const selected = snap.selection?.kind === 'area' && snap.selection.id === area.id;
+  const selected = isSelected(snap, 'area', area.id);
+  const alone = selected && (snap.count ?? 1) === 1;
   const g = svgEl('g', { class: `area${selected ? ' selected' : ''}`, 'data-id': area.id });
   g.append(svgEl('rect', { class: 'area-body', x: area.x, y: area.y, width: area.w, height: area.h, rx: 10 }));
   g.append(svgEl('rect', { class: 'area-title', x: area.x, y: area.y, width: area.w, height: TITLE_H, rx: 10 }));
   g.append(svgEl('text', { class: 'area-name', x: area.x + 12, y: area.y + TITLE_H / 2 }, fitLabel(area.name, Math.max(4, Math.floor(area.w / 8)))));
   if (selected) {
     g.append(svgEl('rect', { class: 'outline', x: area.x - OUTLINE_GAP, y: area.y - OUTLINE_GAP, width: area.w + OUTLINE_GAP * 2, height: area.h + OUTLINE_GAP * 2, rx: 12 }));
-    g.append(svgEl('rect', { class: 'resize-handle', x: area.x + area.w - 5, y: area.y + area.h - 5, width: 10, height: 10 }));
+    if (alone) g.append(svgEl('rect', { class: 'resize-handle', x: area.x + area.w - 5, y: area.y + area.h - 5, width: 10, height: 10 }));
   }
   return g;
 }
@@ -147,6 +152,7 @@ export function createCanvas() {
       if (snap.draft) {
         layers.push(svgEl('line', { class: 'draft', x1: snap.draft.from.x, y1: snap.draft.from.y, x2: snap.draft.to.x, y2: snap.draft.to.y }));
       }
+      if (snap.box) layers.push(svgEl('rect', { class: 'select-box', x: snap.box.x, y: snap.box.y, width: snap.box.w, height: snap.box.h }));
       world.replaceChildren(...layers);
     },
   };

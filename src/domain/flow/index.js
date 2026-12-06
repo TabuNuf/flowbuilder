@@ -183,6 +183,9 @@ export class FlowGraph {
   // Moves an area and every node whose centre is inside it before the move.
   moveArea(id, dx, dy) { return this.#areas.move(id, dx, dy, this.#nodes); }
 
+  // Moves an area alone: its nodes are moved by the caller (a selection that holds both).
+  shiftArea(id, dx, dy) { return this.#areas.move(id, dx, dy, []); }
+
   removeLink(id) {
     const at = this.#links.findIndex((l) => l.id === id);
     if (at < 0) return refuse('No such link');

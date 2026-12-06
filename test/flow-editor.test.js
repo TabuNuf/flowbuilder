@@ -170,21 +170,27 @@ test('a drag at another zoom moves by world distance', () => {
   assert.equal(editor.state().flow.nodes[0].x, 220);
 });
 
-test('dragging empty space pans and wheel zooms around the pointer', () => {
+test('Space-drag and middle-drag pan; the wheel pans; Cmd-wheel zooms around the pointer', () => {
   const { controller, editor } = withNode();
   const before = editor.entries().length;
-  controller.pointerDown({ x: 600, y: 500 });
+  controller.pointerDown({ x: 600, y: 500 }, 0, { pan: true });
   controller.pointerMove({ x: 650, y: 480 });
   controller.pointerUp();
   assert.deepEqual(controller.view, { x: 50, y: -20, k: 1 });
   assert.equal(controller.selection, null);
   assert.equal(editor.entries().length, before, 'panning is not a change');
+  controller.wheel({ x: 300, y: 300 }, 30, { deltaX: 10 });
+  assert.deepEqual(controller.view, { x: 40, y: -50, k: 1 });
   const w = toWorld(controller.view, 300, 300);
-  controller.wheel({ x: 300, y: 300 }, -200);
+  controller.wheel({ x: 300, y: 300 }, -200, { zoom: true });
   assert.ok(controller.view.k > 1);
   const after = toWorld(controller.view, 300, 300);
   near(after.x, w.x);
   near(after.y, w.y);
+  controller.zoomStep(1.25);
+  assert.ok(controller.view.k > 1.25);
+  controller.zoomStep('fit');
+  assert.equal(controller.view.k, 1);
 });
 
 // Two presses with timestamps, as the page sends them; each press redraws, so the browser's dblclick never comes.
@@ -481,10 +487,9 @@ test('dragging an area title moves it with the nodes inside in one undo step; th
   assert.equal(editor.entries().length, before + 1);
   editor.undo();
   assert.deepEqual([areaOf(editor)[0].x, node(inside).x], [0, 150]);
-  controller.pointerDown({ x: 300, y: 200 }); // inside the area, below the title: pans
-  controller.pointerMove({ x: 320, y: 210 });
-  controller.pointerUp({ x: 320, y: 210 });
-  assert.deepEqual([controller.view.x, controller.view.y], [20, 10]);
+  controller.pointerDown({ x: 300, y: 200 }); // inside the area, below the title: a click on empty canvas
+  controller.pointerUp({ x: 300, y: 200 });
+  assert.equal(controller.selection, null);
   assert.equal(areaOf(editor)[0].id, id);
 });
 
@@ -573,4 +578,96 @@ test('dragging the corner of an action is one undo step and keeps it a circle', 
   const node = editor.state().flow.nodes.find((n) => n.id === id);
   assert.deepEqual([node.w, node.h], [110, 110]);
   assert.equal(editor.entries().length, before + 1);
+});
+
+function three() {
+  const s = setup();
+  const ids = [
+    s.editor.addNode('screen', { name: 'A', x: 100, y: 100 }).id,
+    s.editor.addNode('action', { name: 'B', x: 300, y: 100 }).id,
+    s.editor.addNode('screen', { name: 'C', x: 500, y: 400 }).id,
+  ];
+  return { ...s, ids };
+}
+const click = (c, p, mods) => { c.pointerDown(p, 0, mods); c.pointerUp(p); };
+const selectedIds = (c) => [...c.snapshot().selectedIds].sort();
+
+test('Shift-click adds a node to the selection and takes it out again; several show a count and no single selection', () => {
+  const { controller, ids } = three();
+  click(controller, { x: 100, y: 100 });
+  click(controller, { x: 300, y: 100 }, { shift: true });
+  assert.deepEqual(selectedIds(controller), [ids[0], ids[1]].sort());
+  assert.equal(controller.snapshot().count, 2);
+  assert.equal(controller.selection, null);
+  click(controller, { x: 300, y: 100 }, { shift: true });
+  assert.deepEqual(controller.selection, { kind: 'node', id: ids[0] });
+});
+
+test('a box drawn on empty canvas selects the nodes it touches; Shift keeps the old selection', () => {
+  const { controller, ids, editor } = three();
+  const before = editor.entries().length;
+  controller.pointerDown({ x: 20, y: 20 });
+  controller.pointerMove({ x: 340, y: 140 });
+  assert.ok(controller.snapshot().box, 'the box shows while dragging');
+  controller.pointerUp({ x: 340, y: 140 });
+  assert.deepEqual(selectedIds(controller), [ids[0], ids[1]].sort());
+  assert.equal(controller.snapshot().box, null);
+  controller.pointerDown({ x: 450, y: 350 }, 0, { shift: true });
+  controller.pointerMove({ x: 560, y: 450 }, 0);
+  controller.pointerUp({ x: 560, y: 450 });
+  assert.equal(controller.snapshot().count, 3);
+  assert.equal(editor.entries().length, before, 'selecting is not a change');
+  click(controller, { x: 700, y: 560 });
+  assert.equal(controller.snapshot().count, 0);
+});
+
+test('Cmd-A selects every node', () => {
+  const { controller, ids } = three();
+  controller.selectAll();
+  assert.deepEqual(selectedIds(controller), [...ids].sort());
+});
+
+test('dragging one selected node moves the whole selection as one undo step', () => {
+  const { controller, editor, ids } = three();
+  controller.selectAll();
+  const before = editor.entries().length;
+  controller.pointerDown({ x: 100, y: 100 });
+  controller.pointerMove({ x: 130, y: 120 });
+  assert.equal(controller.snapshot().nodes[2].x, 530, 'the preview moves them all');
+  controller.pointerUp({ x: 130, y: 120 });
+  const nodes = editor.state().flow.nodes;
+  assert.deepEqual(nodes.map((n) => [n.x, n.y]), [[130, 120], [330, 120], [530, 420]]);
+  assert.equal(editor.entries().length, before + 1);
+  assert.equal(controller.snapshot().count, 3, 'the selection stays');
+  editor.undo();
+  assert.deepEqual(editor.state().flow.nodes.map((n) => n.x), [100, 300, 500]);
+  assert.equal(ids.length, 3);
+});
+
+test('moving a selection that holds an area moves the area and its nodes once', () => {
+  const { controller, editor } = setup();
+  const n = editor.addNode('screen', { name: 'In', x: 150, y: 120 }).id;
+  const a = editor.addArea({ x: 0, y: 0, w: 400, h: 260 }).id;
+  controller.selection = { kind: 'area', id: a };
+  click(controller, { x: 150, y: 120 }, { shift: true });
+  assert.equal(controller.snapshot().count, 2);
+  controller.pointerDown({ x: 150, y: 120 });
+  controller.pointerMove({ x: 170, y: 120 });
+  controller.pointerUp({ x: 170, y: 120 });
+  assert.equal(editor.state().flow.nodes.find((x) => x.id === n).x, 170);
+  assert.equal(editor.state().flow.areas[0].x, 20);
+  assert.equal(editor.state().flow.areas[0].id, a);
+});
+
+test('Delete removes the whole selection as one undo step; screens go to the bin', () => {
+  const { controller, editor, notes } = three();
+  controller.selectAll();
+  const before = editor.entries().length;
+  controller.removeSelection();
+  assert.equal(editor.state().flow.nodes.length, 0);
+  assert.equal(editor.entries().length, before + 1);
+  assert.equal(controller.snapshot().count, 0);
+  assert.ok(notes.some((t) => t.includes('2 screens')));
+  editor.undo();
+  assert.equal(editor.state().flow.nodes.length, 3);
 });

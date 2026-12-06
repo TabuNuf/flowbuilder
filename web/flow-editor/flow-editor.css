@@ -95,3 +95,5 @@
 .link.selected .link-label { fill: var(--marker); }
 .draft { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
 .node.link-target .shape { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 6 3; }
+.select-box { fill: var(--accent); fill-opacity: 0.08; stroke: var(--accent); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
+.flow-selection-count { margin: 0 0 12px; color: var(--text-muted); }

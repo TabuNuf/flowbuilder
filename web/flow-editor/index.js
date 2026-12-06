@@ -2,11 +2,12 @@
 import { CanvasController } from './controller.js';
 import { createCanvas } from './render.js';
 import { createToolbar, createEditBox, createContextMenu, createDropMenu } from './chrome.js';
-import { nodeProperties, createNodeProperties } from './properties.js';
+import { nodeProperties, createNodeProperties, createSelectionCount } from './properties.js';
 import { linkProperties, createLinkProperties } from './link-properties.js';
+import { zoomKey } from './viewport.js';
 
 // `conditionsPanel` is the root's shared conditions panel, drawn at the right of the canvas.
-export function createFlowEditor({ selection, conditionsPanel, isTyping, notify }) {
+export function createFlowEditor({ selection, conditionsPanel, isTyping, isMod, isZoomWheel, notify }) {
   let savedView = null; // the view survives a trip to another mode
   let teardown = null;
 
@@ -32,6 +33,7 @@ export function createFlowEditor({ selection, conditionsPanel, isTyping, notify 
         canvas.draw(snap);
         properties.update(nodeProperties(editor.state().flow, snap.selection));
         linkPanel.update(linkProperties(editor.state().flow, snap.selection));
+        count.update(snap.count);
       };
       const controller = new CanvasController({
         editor,
@@ -45,6 +47,7 @@ export function createFlowEditor({ selection, conditionsPanel, isTyping, notify 
         onRename: (id, text) => controller.commitRename(id, text),
         onToggle: (id, name, checked) => controller.toggleSet(id, name, checked),
       });
+      const count = createSelectionCount(side);
       const linkPanel = createLinkProperties(side, {
         onStyle: (id, patch) => controller.setLinkStyle(id, patch),
         onFlip: (id) => controller.flipLink(id),
@@ -57,23 +60,30 @@ export function createFlowEditor({ selection, conditionsPanel, isTyping, notify 
 
       const point = (e) => { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
       const on = (target, type, fn, options) => { target.addEventListener(type, fn, options); return () => target.removeEventListener(type, fn, options); };
+      let space = false; // Space held: a drag pans
       const offs = [
         on(svg, 'pointerdown', (e) => {
-          if (e.button !== 0) return;
+          if (e.button !== 0 && e.button !== 1) return;
+          e.preventDefault();
           menu.hide();
           svg.setPointerCapture(e.pointerId);
-          controller.pointerDown(point(e), e.timeStamp);
+          controller.pointerDown(point(e), e.timeStamp, { pan: space || e.button === 1, shift: e.shiftKey });
         }),
         on(svg, 'pointermove', (e) => controller.pointerMove(point(e))),
         on(svg, 'pointerup', (e) => controller.pointerUp(point(e))),
         on(svg, 'pointercancel', () => controller.pointerUp()),
         on(svg, 'contextmenu', (e) => { e.preventDefault(); controller.contextMenu(point(e)); }),
-        on(svg, 'wheel', (e) => { e.preventDefault(); controller.wheel(point(e), e.deltaY); }, { passive: false }),
+        on(svg, 'wheel', (e) => { e.preventDefault(); controller.wheel(point(e), e.deltaY, { zoom: isZoomWheel(e), deltaX: e.deltaX }); }, { passive: false }),
         on(document, 'keydown', (e) => {
           if (isTyping(e)) return;
-          if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); controller.removeSelection(); }
+          const zoom = isMod(e) && !e.altKey ? zoomKey(e.key) : null;
+          if (e.key === ' ') { e.preventDefault(); space = true; }
+          else if (zoom) { e.preventDefault(); controller.zoomStep(zoom); }
+          else if (isMod(e) && !e.altKey && e.key.toLowerCase() === 'a') { e.preventDefault(); controller.selectAll(); }
+          else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); controller.removeSelection(); }
           else if (e.key === 'Escape') { menu.hide(); drop.hide(); edit.close(); }
         }),
+        on(document, 'keyup', (e) => { if (e.key === ' ') space = false; }),
       ];
       const unsubscribe = editor.onChanged(({ kind }) => {
         controller.onModelChanged();

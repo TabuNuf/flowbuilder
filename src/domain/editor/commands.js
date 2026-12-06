@@ -36,6 +36,22 @@ export const COMMANDS = {
     label: (m, id) => `Move ${quote(nodeName(m, id))}`,
     act: ({ flow }, id, x, y) => flow.moveNode(id, x, y),
   },
+  // A selection moved as one entry: `moves` is [{id, x, y}] for nodes, `areaMoves` [{id, dx, dy}] for areas moved without their nodes.
+  moveNodes: {
+    label: (m, moves, areaMoves = []) => (moves.length === 1 && !areaMoves.length ? `Move ${quote(nodeName(m, moves[0].id))}` : 'Move selection'),
+    act: ({ flow }, moves, areaMoves = []) => {
+      const done = each(areaMoves, (a) => flow.shiftArea(a.id, a.dx, a.dy));
+      return done.ok ? each(moves, (n) => flow.moveNode(n.id, n.x, n.y)) : done;
+    },
+  },
+  // A selection deleted as one entry; a node already gone with a screen's actions is skipped. Screens go to the bin.
+  removeNodes: {
+    label: (m, ids, areaIds = []) => (ids.length === 1 && !areaIds.length ? `Delete ${quote(nodeName(m, ids[0]))}` : 'Delete selection'),
+    act: ({ flow, screens }, ids, areaIds = []) => {
+      const done = each(ids.filter((id) => flow.node(id)), (id) => flow.removeNode(id, screens.get(id)));
+      return done.ok ? each(areaIds, (id) => flow.removeArea(id)) : done;
+    },
+  },
   // A screen's size, as a corner handle sets it; x and y, when given, are its new centre.
   resizeNode: {
     label: (m, id) => `Resize ${quote(nodeName(m, id))}`,

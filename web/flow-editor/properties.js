@@ -16,6 +16,15 @@ export function nodeProperties(flow, selection) {
   return { id: node.id, type: node.type, name: node.name, options: [...names].map((name) => ({ name, checked: sets.includes(name) })) };
 }
 
+// "3 selected" while several nodes and areas are selected; hidden otherwise.
+export function createSelectionCount(host) {
+  const note = document.createElement('p');
+  note.className = 'flow-selection-count';
+  note.hidden = true;
+  host.append(note);
+  return { update(count) { note.hidden = !(count > 1); note.textContent = `${count} selected`; } };
+}
+
 // The new sets[] after one checkbox is switched.
 export function nextSets(sets, name, checked) {
   const rest = (sets ?? []).filter((n) => n !== name);
