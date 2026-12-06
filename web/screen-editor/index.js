@@ -4,10 +4,11 @@ import { ScreenController } from './controller.js';
 import { createScreenList, createProperties, createNotice } from './panels.js';
 import { renderElement } from '../wireframe/index.js';
 import { handlePoints } from './geometry.js';
-import { createPalette, DRAG_TYPE, parsePayload } from './palette.js';
+import { createPalette, createFoldState, DRAG_TYPE, parsePayload } from './palette.js';
 
 export function createScreenEditor({ selection, isTyping }) {
   let teardown = null;
+  const fold = createFoldState(); // palette folds last for the session, across mounts
 
   return {
     name: 'screens',
@@ -36,7 +37,7 @@ export function createScreenEditor({ selection, isTyping }) {
       const getSize = () => { const r = wrap.getBoundingClientRect(); return { w: Math.max(r.width - 32, 1), h: Math.max(r.height - 32, 1) }; };
       const controller = new ScreenController({ editor, selection, getSize, ui: { changed: () => draw(), notify } });
       const list = createScreenList(side, { onPick: (id) => controller.selectScreen(id) });
-      createPalette(side, { onAddComponent: (type) => controller.addComponent(type), onAddPattern: (id) => controller.addPattern(id) });
+      createPalette(side, { onAddComponent: (type) => controller.addComponent(type), onAddPattern: (id) => controller.addPattern(id), fold });
       const props = createProperties(aside, {
         onSize: (v) => controller.setSize(v),
         onLabel: (id, text) => controller.setLabel(id, text),

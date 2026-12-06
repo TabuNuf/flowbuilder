@@ -142,3 +142,47 @@ test('the palette has a thumbnail plan for every component and pattern, fitted i
   assert.equal(thumbnailPlan('pattern', 'popup').elements.length, 5);
   assert.equal(thumbnailPlan('component', 'nope'), null);
 });
+
+// A bare-bones document: enough for the palette to build, click and read back.
+function fakeDocument() {
+  const make = (tag) => {
+    const el = { tag, children: [], style: {}, dataset: {}, attrs: {}, listeners: {}, hidden: false, className: '', textContent: '' };
+    el.append = (...kids) => { el.children.push(...kids); };
+    el.setAttribute = (k, v) => { el.attrs[k] = v; };
+    el.addEventListener = (type, fn) => { el.listeners[type] = fn; };
+    return el;
+  };
+  return { createElement: make };
+}
+const walk = (el, fn) => { fn(el); el.children.forEach((c) => walk(c, fn)); };
+
+test('a palette group folds and unfolds from its heading, and a remount keeps the state', async () => {
+  const { createPalette, createFoldState } = await import('../web/screen-editor/palette.js');
+  const realDocument = globalThis.document;
+  globalThis.document = fakeDocument();
+  try {
+    const fold = createFoldState();
+    const mount = () => {
+      const host = fakeDocument().createElement('div');
+      createPalette(host, { onAddComponent() {}, onAddPattern() {}, fold });
+      const sections = host.children[0].children;
+      const body = (i) => sections[i].children[1];
+      const toggle = (i) => { let found; walk(sections[i].children[0], (e) => { if (e.className === 'se-fold') found = e; }); return found; };
+      return { sections, body, toggle };
+    };
+    const first = mount();
+    assert.equal(first.sections.length, 6, 'five groups and Patterns');
+    assert.ok(first.sections.every((_, i) => first.body(i).hidden === false), 'all start open');
+    first.toggle(1).listeners.click();
+    assert.equal(first.body(1).hidden, true);
+    assert.equal(first.toggle(1).attrs['aria-expanded'], 'false');
+    assert.equal(first.body(0).hidden, false);
+    const second = mount();
+    assert.equal(second.body(1).hidden, true, 'still folded after a remount');
+    second.toggle(1).listeners.click();
+    assert.equal(second.body(1).hidden, false);
+    assert.equal(mount().body(1).hidden, false);
+  } finally {
+    globalThis.document = realDocument;
+  }
+});

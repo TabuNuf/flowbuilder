@@ -284,6 +284,10 @@ body {
   border-radius: 6px;
 }
 .se-palette section { margin-bottom: 8px; }
+.se-fold { display: flex; align-items: center; gap: 6px; width: 100%; padding: 2px 0; color: inherit; background: transparent; border: 0; font: inherit; text-align: left; cursor: pointer; }
+.se-chevron { flex: none; width: 6px; height: 6px; border-right: 2px solid var(--text-muted); border-bottom: 2px solid var(--text-muted); transform: rotate(45deg); }
+.se-palette section[data-open="false"] .se-chevron { transform: rotate(-45deg); }
+.se-group-body[hidden] { display: none; }
 .se-piece {
   display: flex;
   align-items: center;
