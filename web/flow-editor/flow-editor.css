@@ -69,6 +69,7 @@
 .node text { fill: var(--marker); font: 17px var(--flow-font); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .node text.sub { fill: var(--marker-soft); font-size: 13px; }
 .node .start-marker { fill: var(--accent); }
+.node text.start-label { text-anchor: end; }
 .node .handle { fill: var(--accent); opacity: 0; cursor: crosshair; }
 .node:hover .handle, .node.selected .handle { opacity: 1; }
 .node .resize-handle { fill: var(--paper); stroke: var(--accent); stroke-width: 2; cursor: nwse-resize; }

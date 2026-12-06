@@ -141,6 +141,22 @@ test('a both-ways link has an arrowhead at each end, and line and weight show as
   });
 });
 
+test('"Start" is drawn left of the start triangle on the node middle line, outside the node, anchored at its end', async () => {
+  await withDocument(async () => {
+    const { createCanvas } = await import('../web/flow-editor/render.js');
+    const canvas = createCanvas();
+    canvas.draw(snap(null));
+    const label = find(canvas.svg, (e) => e.textContent === 'Start')[0];
+    const marker = find(canvas.svg, (e) => e.className === 'node-start-marker' || /start-marker/.test(e.className))[0];
+    assert.equal(label.attrs['text-anchor'], 'end');
+    assert.equal(label.attrs.y, '0', 'the node middle line');
+    const tipX = Number(/M(-?\d+) /.exec(marker.attrs.d)[1]);
+    assert.ok(Number(label.attrs.x) < tipX, 'left of the triangle');
+    const node = find(canvas.svg, (e) => e.attrs['data-id'] === 's1')[0];
+    assert.ok(node);
+  });
+});
+
 test('a too-wide word shrinks the label font one px at a time and breaks only at 12 px', async () => {
   const { wrapLabel } = await import('../web/flow-editor/label.js');
   const half = (t, size = 17) => t.length * size * 0.5;

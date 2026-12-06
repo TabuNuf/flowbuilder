@@ -62,7 +62,7 @@ function drawNode(node, snap) {
   if (node.type === 'screen' && snap.startScreenId === node.id) {
     const x = node.x - hw;
     g.append(svgEl('path', { class: 'start-marker', d: `M${x - 22} ${node.y - 9} L${x - 6} ${node.y} L${x - 22} ${node.y + 9} Z` }));
-    g.append(svgEl('text', { class: 'sub', x: x - 14, y: node.y - hh + 4 }, 'Start'));
+    g.append(svgEl('text', { class: 'sub start-label', x: x - 26, y: node.y, 'text-anchor': 'end' }, 'Start'));
   }
   const h = handlePoint(node);
   g.append(svgEl('circle', { class: 'handle', cx: h.x, cy: h.y, r: HANDLE_RADIUS }));
