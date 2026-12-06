@@ -296,3 +296,30 @@ test('the drawing uses node, area and link colours as custom properties and give
     assert.equal(find(canvas.svg, (e) => e.attrs.id === 'flow-arrow-cc3300').length, 1, 'one marker per colour');
   });
 });
+
+test('one-way links animate while Animate is on; both-ways, note, switched-off links and the off switch stay still', async () => {
+  await withDocument(async () => {
+    const { createCanvas } = await import('../web/flow-editor/render.js');
+    const canvas = createCanvas();
+    const nodes = [{ id: 's1', type: 'screen', name: 'A', x: 0, y: 0 }, { id: 'n1', type: 'note', name: 'Hint', x: 0, y: 200 }, { id: 's2', type: 'screen', name: 'B', x: 300, y: 0 }];
+    const draw = (link, animate = true) => {
+      canvas.draw({ ...snap(null), nodes, animate, links: [{ id: 'l1', from: link.note ? 'n1' : 's1', to: 's2', ...link }] });
+      const g = find(canvas.svg, (e) => e.className.startsWith('link'))[0];
+      return { moves: /flow-link--animated/.test(g.className), over: find(g, (e) => e.className === 'line-flow').length };
+    };
+    assert.deepEqual(draw({}), { moves: true, over: 1 }, 'a solid line gets a lighter dash over it');
+    assert.deepEqual(draw({ line: 'dashed' }), { moves: true, over: 0 }, 'a dashed line moves its own dashes');
+    assert.equal(draw({ both: true }).moves, false);
+    assert.equal(draw({ note: true }).moves, false);
+    assert.equal(draw({ animate: false }).moves, false);
+    assert.equal(draw({}, false).moves, false);
+    assert.equal(draw({}, false).over, 0);
+  });
+});
+
+test('the stylesheet moves the dashes towards the end and stops for reduced motion', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const css = await readFile(new URL('../web/flow-editor/flow-editor.css', import.meta.url), 'utf8');
+  assert.match(css, /@keyframes flow-dash \{ to \{ stroke-dashoffset: calc\(-1 \* var\(--dash-len\)\)/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{[^}]*animation: none/);
+});

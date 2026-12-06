@@ -1,4 +1,4 @@
-// The settings of the selected link: label, direction, Flip, line and weight. The model is pure; the DOM below is thin.
+// The settings of the selected link: label, direction, Flip, line, weight and Animate. The model is pure; the DOM below is thin.
 import { linkText } from '/domain/flow/index.js';
 
 export const DIRECTIONS = [['one', 'One way'], ['both', 'Both ways']];
@@ -10,7 +10,7 @@ export function linkProperties(flow, selection) {
   if (selection?.kind !== 'link') return null;
   const link = flow.links.find((l) => l.id === selection.id);
   if (!link) return null;
-  return { id: link.id, label: link.label ?? '', placeholder: linkText({ exit: link.exit }), direction: link.both ? 'both' : 'one', line: link.line ?? 'solid', weight: link.weight ?? 'normal' };
+  return { id: link.id, label: link.label ?? '', placeholder: linkText({ exit: link.exit }), direction: link.both ? 'both' : 'one', line: link.line ?? 'solid', weight: link.weight ?? 'normal', animate: link.animate !== false };
 }
 
 // The style patch one control sends.
@@ -67,7 +67,16 @@ export function createLinkProperties(host, { onStyle, onFlip }) {
   flip.addEventListener('click', () => onFlip(current.id));
   const line = select('Line', 'line', LINES, (c, v) => onStyle(current.id, stylePatch(c, v)));
   const weight = select('Weight', 'weight', WEIGHTS, (c, v) => onStyle(current.id, stylePatch(c, v)));
-  root.append(heading, label, direction.field, flip, line.field, weight.field);
+  const animateField = document.createElement('label');
+  animateField.className = 'se-field link-animate';
+  const animate = document.createElement('input');
+  animate.type = 'checkbox';
+  animate.setAttribute('aria-label', 'Animate');
+  animate.addEventListener('change', () => onStyle(current.id, stylePatch('animate', animate.checked)));
+  const animateText = document.createElement('span');
+  animateText.textContent = 'Animate';
+  animateField.append(animate, animateText);
+  root.append(heading, label, direction.field, flip, line.field, weight.field, animateField);
   host.append(root);
   let current = null;
   return {
@@ -80,6 +89,7 @@ export function createLinkProperties(host, { onStyle, onFlip }) {
       direction.box.value = model.direction;
       line.box.value = model.line;
       weight.box.value = model.weight;
+      animate.checked = model.animate;
     },
   };
 }

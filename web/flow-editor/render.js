@@ -121,7 +121,9 @@ function drawLink(link, snap, byId) {
   if (!from || !to) return null;
   const selected = snap.selection?.kind === 'link' && snap.selection.id === link.id;
   const curve = linkCurve(from, to, isCurved(link, snap.links), link);
-  const g = svgEl('g', { class: `link${link.note ? ' note-link' : ''}${selected ? ' selected' : ''}${link.weight === 'bold' ? ' bold' : ''}${link.color ? ' coloured' : ''}`, 'data-id': link.id });
+  // Only a one-way link that has Animate on moves, and only while the toolbar switch is on; notes and both-ways links stay still.
+  const animated = !link.note && !link.both && link.animate !== false && snap.animate !== false;
+  const g = svgEl('g', { class: `link${link.note ? ' note-link' : ''}${selected ? ' selected' : ''}${link.weight === 'bold' ? ' bold' : ''}${link.color ? ' coloured' : ''}${animated ? ' flow-link--animated' : ''}`, 'data-id': link.id });
   const arrow = link.note ? null : `url(#${selected ? 'flow-arrow-selected' : link.color ? markerId(link.color) : 'flow-arrow'})`;
   if (link.color) g.setAttribute('style', `--link-line: ${link.color}`);
   const bent = link.points?.length ? polyline(from, to, link.points, link) : null;
@@ -132,6 +134,8 @@ function drawLink(link, snap, byId) {
   const dash = link.note ? DASHES.dotted : DASHES[link.line];
   if (dash) attrs['stroke-dasharray'] = dash;
   g.append(svgEl('path', attrs));
+  // A solid line shows its direction with a lighter dash drawn over it, moving the same way.
+  if (animated && !dash) g.append(svgEl('path', { class: 'line-flow', d: attrs.d }));
   if (selected) {
     const { start, end } = linkEnds(from, to, link, snap.links);
     for (const pt of [start, end]) g.append(svgEl('circle', { class: 'end-handle', cx: pt.x, cy: pt.y, r: HANDLE_RADIUS - 1 }));

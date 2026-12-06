@@ -370,12 +370,16 @@ test('the link settings change each setting and flip as single entries; a refuse
   const l1 = editor.addLink(a, act).id;
   const l2 = editor.addLink(act, b).id;
   const link = (id) => editor.state().flow.links.find((l) => l.id === id);
-  assert.deepEqual(linkProperties(editor.state().flow, { kind: 'link', id: l1 }), { id: l1, label: '', placeholder: '', direction: 'one', line: 'solid', weight: 'normal' });
+  assert.deepEqual(linkProperties(editor.state().flow, { kind: 'link', id: l1 }), { id: l1, label: '', placeholder: '', direction: 'one', line: 'solid', weight: 'normal', animate: true });
   assert.equal(linkProperties(editor.state().flow, { kind: 'node', id: a }), null);
   controller.setLinkStyle(l1, stylePatch('direction', 'both'));
   controller.setLinkStyle(l1, stylePatch('line', 'dashed'));
   controller.setLinkStyle(l1, stylePatch('weight', 'bold'));
-  assert.deepEqual(linkProperties(editor.state().flow, { kind: 'link', id: l1 }), { id: l1, label: '', placeholder: '', direction: 'both', line: 'dashed', weight: 'bold' });
+  assert.deepEqual(linkProperties(editor.state().flow, { kind: 'link', id: l1 }), { id: l1, label: '', placeholder: '', direction: 'both', line: 'dashed', weight: 'bold', animate: true });
+  controller.setLinkStyle(l1, stylePatch('animate', false));
+  assert.equal(linkProperties(editor.state().flow, { kind: 'link', id: l1 }).animate, false);
+  editor.undo();
+  assert.equal(linkProperties(editor.state().flow, { kind: 'link', id: l1 }).animate, true, 'the Animate checkbox is one command');
   editor.undo();
   assert.equal(link(l1).weight, undefined);
   assert.equal(link(l1).line, 'dashed');
@@ -885,7 +889,7 @@ test('the Label field in Link settings commits one style change on a change and 
     const field = section.children[1];
     assert.equal(field.children[0].textContent, 'Label', 'Label is the first field under the heading');
     const input = field.children[1];
-    panel.update({ id: 'l1', label: 'old', placeholder: 'true', direction: 'one', line: 'solid', weight: 'normal' });
+    panel.update({ id: 'l1', label: 'old', placeholder: 'true', direction: 'one', line: 'solid', weight: 'normal', animate: true });
     assert.deepEqual([input.value, input.placeholder], ['old', 'true']);
     input.value = ' new ';
     input.listeners.change();

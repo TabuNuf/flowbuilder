@@ -135,3 +135,17 @@
 .flow-edit-note { text-align: left; resize: none; line-height: 20px; }
 .anchor-dot { fill: var(--paper); stroke: var(--accent); stroke-width: 1.5; pointer-events: none; }
 .anchor-dot.active { fill: var(--accent); }
+
+.link-animate { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+/* Animated direction: dashes travel from the start to the end, about a second per pattern length. */
+.link .line-flow { fill: none; stroke: var(--paper); stroke-opacity: 0.6; stroke-width: 1.5; stroke-dasharray: 6 6; stroke-linecap: butt; pointer-events: none; --dash-len: 12px; }
+.link.bold .line-flow { stroke-width: 2.5; }
+.link.selected .line-flow { stroke-width: 3; }
+.link.selected.bold .line-flow { stroke-width: 3.5; }
+.link .line[stroke-dasharray="8 4"] { --dash-len: 12px; }
+.link .line[stroke-dasharray="2 4"] { --dash-len: 6px; }
+@keyframes flow-dash { to { stroke-dashoffset: calc(-1 * var(--dash-len)); } }
+.flow-link--animated .line-flow, .flow-link--animated .line[stroke-dasharray] { animation: flow-dash 1s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .flow-link--animated .line-flow, .flow-link--animated .line[stroke-dasharray] { animation: none; }
+}
