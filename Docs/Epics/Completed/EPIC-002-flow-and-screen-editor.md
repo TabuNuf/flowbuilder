@@ -3,7 +3,8 @@
 In short: Tabu can build a full user flow, open its generated screens, add wireframe components, and click through the flow, switching between flow and screens at will.
 Why it exists: Asked for by Tabu on 2026-12-06 in the interview that scoped the tool; it replaces drawing flows and wireframes separately. The UI Toolkit export is a later epic.
 
-Status: Active
+Status: Done
+Closed: 2026-12-06
 Design: Design.md, all sections
 Source: interview brief, 2026-12-06
 
@@ -52,7 +53,7 @@ Source: interview brief, 2026-12-06
 - [x] T-002.14 History and bin panels with keyboard undo (done when: Cmd-Z and Shift-Cmd-Z (Ctrl on Windows) undo and redo in every mode, the history panel lists changes and returns to one on click, and the bin restores a deleted screen with its layout; npm test passes)
 - [x] T-002.15 Conditions: list, values and actions that set them (done when: The flow lists every condition name used, an action's properties can set conditions to true, and condition values are saved in the file; npm test passes)
 - [x] T-002.16 Play mode: click through the flow (done when: Play starts at the start or selected screen, linked elements follow their action through conditions to the next screen, back works, a dead end shows a note, and switching to Flow highlights the current screen; npm test passes)
-- [ ] T-002.17 Check in play (done when: Every check is confirmed, or its failure is a task in this epic)
+- [x] T-002.17 Check in play (done when: Every check is confirmed, or its failure is a task in this epic)
 - [x] T-002.18 Build the Windows installer (done when: npm run dist:win writes a Windows installer (or the zip fallback) to dist/; npm test passes)
 - [x] T-002.19 Named editor commands replace run() in page modules (done when: No module in web/ calls editor.run; every former call is a named Editor command with unit tests; run is off the Editor's public surface in Architecture.md and the class diagram; npm test passes)
 - [x] T-002.20 Shell surface, typing check and Electron hardening (done when: web/shell/index.js exports what Architecture.md lists; flow and screen editors use the shell's isTyping; Electron denies permission requests, guards the navigation URL parse and opens outside links in the system browser; npm test passes)
