@@ -4,6 +4,7 @@ import { PATTERNS } from '../screens/index.js';
 
 const nodeName = ({ flow }, id) => flow.node(id)?.name ?? id;
 const elementLabel = ({ screens }, screenId, id) => screens.get(screenId)?.elements.find((e) => e.id === id)?.label || id;
+const areaName = ({ flow }, id) => flow.areas().find((a) => a.id === id)?.name ?? id;
 const quote = (text) => `"${text}"`;
 
 // Several elements in one entry: the first refusal stops the command, and the Editor rolls the rest back.
@@ -48,6 +49,27 @@ export const COMMANDS = {
       return link ? `Flip link ${quote(nodeName(m, link.from))} to ${quote(nodeName(m, link.to))}` : 'Flip link';
     },
     act: ({ flow }, id) => flow.flipLink(id),
+  },
+  addArea: {
+    label: () => 'Add area',
+    act: ({ flow }, props) => flow.addArea(props),
+  },
+  renameArea: {
+    label: (m, id, name) => `Rename area ${quote(areaName(m, id))} to ${quote(name)}`,
+    act: ({ flow }, id, name) => flow.renameArea(id, name),
+  },
+  resizeArea: {
+    label: (m, id) => `Resize area ${quote(areaName(m, id))}`,
+    act: ({ flow }, id, w, h) => flow.resizeArea(id, w, h),
+  },
+  removeArea: {
+    label: (m, id) => `Delete area ${quote(areaName(m, id))}`,
+    act: ({ flow }, id) => flow.removeArea(id),
+  },
+  // The area and the nodes inside it move together, as one entry.
+  moveArea: {
+    label: (m, id) => `Move area ${quote(areaName(m, id))}`,
+    act: ({ flow }, id, dx, dy) => flow.moveArea(id, dx, dy),
   },
   addLink: {
     label: (m, from, to) => `Link ${quote(nodeName(m, from))} to ${quote(nodeName(m, to))}`,

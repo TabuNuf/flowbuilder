@@ -4,8 +4,10 @@ export { checkFlowFileName } from './filename.js';
 export { next, startScreenId } from './navigate.js';
 export { conditionEntries } from './conditions.js';
 export { LINE_STYLES, WEIGHTS, MIN_SCREEN } from './linkrules.js';
+export { MIN_AREA } from './areas.js';
 import { cleanNames, usedNames } from './conditions.js';
 import { MIN_SCREEN, actionScreenOf, applyLinkStyle, checkLink } from './linkrules.js';
+import { Areas } from './areas.js';
 
 const TYPES = ['screen', 'action', 'condition'];
 const DEFAULT_NAMES = { screen: 'New screen', action: 'New action', condition: 'New condition' };
@@ -21,12 +23,14 @@ export class FlowGraph {
   #bin = [];
   #conditions = {};
   #startScreenId = null;
+  #areas = new Areas();
 
   get startScreenId() { return this.#startScreenId; }
 
   nodes() { return copy(this.#nodes); }
   links() { return copy(this.#links); }
   bin() { return copy(this.#bin); }
+  areas() { return this.#areas.list(); }
   node(id) { const n = this.#find(id); return n ? copy(n) : null; }
   link(id) { const l = this.#links.find((x) => x.id === id); return l ? copy(l) : null; }
   outgoing(id) { return copy(this.#links.filter((l) => l.from === id)); }
@@ -169,6 +173,14 @@ export class FlowGraph {
     return { ok: true, id: added.id, linkId: this.addLink(fromId, added.id, exit).id };
   }
 
+  addArea(props) { return this.#areas.add(`r${++this.#seq}`, props); }
+  renameArea(id, name) { return this.#areas.rename(id, name); }
+  resizeArea(id, w, h) { return this.#areas.resize(id, w, h); }
+  removeArea(id) { return this.#areas.remove(id); }
+
+  // Moves an area and every node whose centre is inside it before the move.
+  moveArea(id, dx, dy) { return this.#areas.move(id, dx, dy, this.#nodes); }
+
   removeLink(id) {
     const at = this.#links.findIndex((l) => l.id === id);
     if (at < 0) return refuse('No such link');
@@ -226,6 +238,7 @@ export class FlowGraph {
       links: this.#links,
       conditions: this.#conditions,
       bin: this.#bin,
+      ...(this.#areas.list().length ? { areas: this.#areas.list() } : {}),
     });
   }
 
@@ -250,6 +263,7 @@ export class FlowGraph {
     graph.#bin = copy(bin);
     graph.#conditions = copy(data.conditions ?? {});
     graph.#startScreenId = start;
+    if (data.areas !== undefined) graph.#areas = Areas.fromJSON(data.areas);
     graph.#syncConditions();
     return graph;
   }
