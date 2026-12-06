@@ -1,6 +1,13 @@
-// What the context menu offers for a node, with no DOM.
+// What the context menu offers for a node or a link, with no DOM.
 export function contextItems(flow, target) {
-  if (target.kind !== 'node') return [];
+  if (target.kind === 'link') {
+    const link = flow.links.find((l) => l.id === target.id);
+    if (!link) return [];
+    const items = [];
+    if (flow.nodes.find((n) => n.id === link.from)?.type === 'condition') items.push({ id: 'swap', label: 'Swap true and false' });
+    items.push({ id: 'delete', label: 'Delete link' });
+    return items;
+  }
   const node = flow.nodes.find((n) => n.id === target.id);
   if (!node) return [];
   const items = [];

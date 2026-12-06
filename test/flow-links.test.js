@@ -1,0 +1,250 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Editor } from '../src/domain/history/index.js';
+import { nextExit, linkLabel, isCurved, linkCurve, curvePoint, distanceToCurve, hitLink } from '../web/flow-editor/links.js';
+import { handlePoint } from '../web/flow-editor/geometry.js';
+import { contextItems } from '../web/flow-editor/actions.js';
+import { CanvasController } from '../web/flow-editor/controller.js';
+
+function setup() {
+  const editor = new Editor();
+  editor.selectedScreenId = null;
+  const notes = [];
+  const menus = [];
+  const controller = new CanvasController({
+    editor,
+    getSize: () => ({ w: 800, h: 600 }),
+    ui: { changed() {}, notify: (t) => notes.push(t), edit() {}, menu: (p, items, pick) => menus.push({ items, pick }) },
+  });
+  const add = (type, name, x, y) => editor.addNode(type, { name, x, y }).id;
+  const flow = () => editor.state().flow;
+  // Presses a node's right-edge handle and releases over another point.
+  const link = (from, to) => {
+    const n = flow().nodes.find((x) => x.id === from);
+    const h = handlePoint(n);
+    controller.pointerDown(h);
+    controller.pointerMove({ x: h.x + 20, y: h.y + 20 });
+    controller.pointerMove(to);
+    controller.pointerUp(to);
+  };
+  return { editor, controller, notes, menus, add, flow, link };
+}
+
+test('a condition takes true first, then false, then the domain refuses a third', () => {
+  const cond = { id: 'c1', type: 'condition' };
+  assert.equal(nextExit({ id: 's1', type: 'screen' }, []), undefined);
+  assert.equal(nextExit(cond, []), true);
+  assert.equal(nextExit(cond, [{ from: 'c1', exit: true }]), false);
+  assert.equal(nextExit(cond, [{ from: 'c1', exit: false }]), true, 'a freed true exit is used again');
+  assert.equal(nextExit(cond, [{ from: 'c1', exit: true }, { from: 'c1', exit: false }]), true);
+  assert.equal(linkLabel({ exit: true }), 'true');
+  assert.equal(linkLabel({ exit: false }), 'false');
+  assert.equal(linkLabel({}), '');
+});
+
+test('links bend apart when two run between the same nodes, and a click near a link hits it', () => {
+  const a = { id: 'a', type: 'screen', x: 0, y: 0 };
+  const b = { id: 'b', type: 'action', x: 300, y: 0 };
+  const forward = { id: 'l1', from: 'a', to: 'b' };
+  const back = { id: 'l2', from: 'b', to: 'a' };
+  assert.equal(isCurved(forward, [forward]), false);
+  assert.equal(isCurved(forward, [forward, back]), true);
+  const straight = linkCurve(a, b, false);
+  assert.deepEqual(straight.p0, { x: 80, y: 0 });
+  assert.deepEqual(straight.p1, { x: 260, y: 0 });
+  const bent = linkCurve(a, b, true);
+  const mid = curvePoint(bent, 0.5);
+  assert.ok(Math.abs(mid.y) > 30 && Math.abs(mid.y) < 60, `bend ${mid.y}`);
+  const other = curvePoint(linkCurve(b, a, true), 0.5);
+  assert.ok(mid.y * other.y < 0, 'the two bend to opposite sides');
+  assert.ok(distanceToCurve(straight, 170, 3) <= 3);
+  assert.equal(hitLink([a, b], [forward], 170, 4, 1)?.id, 'l1');
+  assert.equal(hitLink([a, b], [forward], 170, 40, 1), null);
+  assert.equal(hitLink([a, b], [forward], 170, 20, 0.25)?.id, 'l1', 'more forgiving when zoomed out');
+});
+
+test('dragging from a handle onto another node makes the link through the editor and selects it', () => {
+  const { editor, controller, add, flow, link, notes } = setup();
+  const s = add('screen', 'Main menu', 100, 100);
+  const a = add('action', 'Play', 400, 100);
+  const before = editor.entries().length;
+  link(s, { x: 400, y: 100 });
+  assert.deepEqual(notes, []);
+  assert.equal(flow().links.length, 1);
+  assert.deepEqual([flow().links[0].from, flow().links[0].to], [s, a]);
+  assert.equal(editor.entries().length, before + 1);
+  assert.equal(editor.entries().at(-1), 'Link "Main menu" to "Play"');
+  assert.deepEqual(controller.selection, { kind: 'link', id: flow().links[0].id });
+});
+
+test('a link the domain refuses shows its reason and records nothing', () => {
+  const { editor, add, flow, link, notes } = setup();
+  const s1 = add('screen', 'One', 100, 100);
+  const s2 = add('screen', 'Two', 400, 100);
+  const a = add('action', 'Go', 400, 300);
+  const before = editor.entries().length;
+  link(s1, { x: 400, y: 100 });
+  assert.deepEqual(notes, ['A screen links only to its own actions']);
+  link(a, { x: 400, y: 300 });
+  assert.equal(notes.at(-1), 'A node cannot link to itself');
+  link(s1, { x: 400, y: 300 });
+  link(a, { x: 400, y: 100 });
+  link(s2, { x: 400, y: 300 });
+  assert.equal(notes.at(-1), 'That action already leaves a screen');
+  assert.equal(flow().links.length, 2);
+  assert.equal(editor.entries().length, before + 2);
+});
+
+test('dropping on empty space, or releasing the handle without dragging, makes nothing', () => {
+  const { editor, controller, add, flow, link, notes } = setup();
+  const s = add('screen', 'One', 100, 100);
+  const before = editor.entries().length;
+  link(s, { x: 600, y: 500 });
+  const h = handlePoint(flow().nodes[0]);
+  controller.pointerDown(h);
+  controller.pointerUp(h);
+  assert.deepEqual(notes, []);
+  assert.equal(editor.entries().length, before);
+  assert.equal(flow().links.length, 0);
+});
+
+test('the draft line and the drop target show while dragging', () => {
+  const { controller, add, flow } = setup();
+  const s = add('screen', 'One', 100, 100);
+  const a = add('action', 'Go', 400, 100);
+  const h = handlePoint(flow().nodes[0]);
+  controller.pointerDown(h);
+  assert.equal(controller.snapshot().draft, null, 'nothing until the press moves');
+  controller.pointerMove({ x: 300, y: 100 });
+  controller.pointerMove({ x: 410, y: 105 });
+  const draft = controller.snapshot().draft;
+  assert.deepEqual(draft.from, h);
+  assert.equal(draft.target, a);
+  controller.pointerUp({ x: 410, y: 105 });
+  assert.equal(controller.snapshot().draft, null);
+  assert.ok(s);
+});
+
+test('a condition leaves by true first and false second, from a screen or an action', () => {
+  const { editor, add, flow, link, notes } = setup();
+  const c = add('condition', 'Dev mode', 100, 300);
+  add('screen', 'Debug', 400, 200);
+  add('action', 'Quit', 400, 400);
+  link(c, { x: 400, y: 200 });
+  link(c, { x: 400, y: 400 });
+  assert.deepEqual(flow().links.map((l) => l.exit), [true, false]);
+  link(c, { x: 400, y: 400 });
+  assert.equal(notes.at(-1), 'The true exit is already used');
+  assert.equal(flow().links.length, 2);
+  assert.equal(editor.entries().at(-1), 'Link "Dev mode" to "Quit"');
+});
+
+test('swapping true and false is one entry, keeps the link selected and undoes cleanly', () => {
+  const { editor, controller, add, flow, link, menus } = setup();
+  const c = add('condition', 'Dev', 100, 300);
+  const s = add('screen', 'Debug', 400, 200);
+  const a = add('action', 'Quit', 400, 400);
+  link(c, { x: 400, y: 200 });
+  link(c, { x: 400, y: 400 });
+  const first = flow().links[0];
+  const count = editor.entries().length;
+  controller.swapExits(first.id);
+  assert.equal(editor.entries().length, count + 1);
+  assert.equal(editor.entries().at(-1), 'Swap true and false of "Dev"');
+  const exits = Object.fromEntries(flow().links.map((l) => [l.to, l.exit]));
+  assert.deepEqual(exits, { [s]: false, [a]: true });
+  const picked = flow().links.find((l) => l.to === s);
+  assert.deepEqual(controller.selection, { kind: 'link', id: picked.id });
+  editor.undo();
+  assert.deepEqual(Object.fromEntries(flow().links.map((l) => [l.to, l.exit])), { [s]: true, [a]: false });
+
+  // From the link's context menu, with only one exit used.
+  const lone = setup();
+  const c2 = lone.add('condition', 'Dev', 100, 300);
+  lone.add('screen', 'Debug', 400, 200);
+  lone.link(c2, { x: 400, y: 200 });
+  const target = { kind: 'link', id: lone.flow().links[0].id };
+  assert.deepEqual(contextItems(lone.flow(), target).map((i) => i.id), ['swap', 'delete']);
+  lone.controller.runAction('swap', target);
+  assert.equal(lone.flow().links[0].exit, false);
+  assert.ok(menus.length === 0);
+});
+
+test('a link is selected by a click on its line, deleted with one history entry, and has no swap unless it leaves a condition', () => {
+  const { editor, controller, add, flow, link, menus } = setup();
+  const s = add('screen', 'Main', 100, 100);
+  add('action', 'Play', 500, 100);
+  link(s, { x: 500, y: 100 });
+  controller.pointerDown({ x: 700, y: 400 });
+  controller.pointerUp({ x: 700, y: 400 });
+  assert.equal(controller.selection, null);
+  controller.pointerDown({ x: 300, y: 102 });
+  controller.pointerUp({ x: 300, y: 102 });
+  assert.equal(controller.selection?.kind, 'link');
+  controller.contextMenu({ x: 300, y: 102 });
+  assert.deepEqual(menus.at(-1).items.map((i) => i.id), ['delete']);
+  const count = editor.entries().length;
+  controller.removeSelection();
+  assert.equal(flow().links.length, 0);
+  assert.equal(editor.entries().length, count + 1);
+  assert.equal(editor.entries().at(-1), 'Unlink "Main" from "Play"');
+  assert.equal(controller.selection, null);
+});
+
+test('links follow a node while it is dragged', () => {
+  const { controller, add, link } = setup();
+  const s = add('screen', 'Main', 100, 100);
+  const a = add('action', 'Play', 500, 100);
+  link(s, { x: 500, y: 100 });
+  controller.pointerDown({ x: 500, y: 100 });
+  controller.pointerMove({ x: 500, y: 300 });
+  const snap = controller.snapshot();
+  const moved = snap.nodes.find((n) => n.id === a);
+  assert.equal(moved.y, 300);
+  assert.equal(snap.links.length, 1, 'the link is drawn from the snapshot nodes, so it follows');
+  controller.pointerUp({ x: 500, y: 300 });
+  assert.ok(s);
+});
+
+test('selecting a screen sets the shared screen id; an action leaves it; deleting or undoing clears it', () => {
+  const { editor, controller, add, flow } = setup();
+  const s = add('screen', 'Main', 100, 100);
+  const a = add('action', 'Play', 400, 100);
+  controller.pointerDown({ x: 100, y: 100 });
+  controller.pointerUp({ x: 100, y: 100 });
+  assert.equal(editor.selectedScreenId, s);
+  controller.pointerDown({ x: 400, y: 100 });
+  controller.pointerUp({ x: 400, y: 100 });
+  assert.equal(editor.selectedScreenId, s, 'selecting an action keeps the screen');
+  assert.ok(a);
+  controller.pointerDown({ x: 100, y: 100 });
+  controller.pointerUp({ x: 100, y: 100 });
+  controller.removeSelection();
+  assert.equal(editor.selectedScreenId, null);
+  assert.equal(flow().bin.length, 1);
+
+  editor.selectedScreenId = 's-missing';
+  controller.onModelChanged();
+  assert.equal(editor.selectedScreenId, null);
+});
+
+test('opening the mode highlights the shared screen', () => {
+  const { editor, add } = setup();
+  const s = add('screen', 'Main', 100, 100);
+  editor.selectedScreenId = s;
+  const fresh = new CanvasController({ editor, getSize: () => ({ w: 800, h: 600 }), ui: { changed() {}, notify() {}, edit() {}, menu() {} } });
+  assert.deepEqual(fresh.selection, { kind: 'node', id: s });
+});
+
+test('a handle under another node does not steal the press', () => {
+  const { controller, add, flow, editor } = setup();
+  add('screen', 'Back', 100, 100); // its handle sits at (180, 100)
+  add('action', 'Over', 175, 100); // drawn on top, covering the handle
+  const before = editor.entries().length;
+  controller.pointerDown({ x: 180, y: 100 });
+  controller.pointerMove({ x: 220, y: 100 });
+  controller.pointerUp({ x: 220, y: 100 });
+  assert.equal(flow().links.length, 0);
+  assert.equal(flow().nodes[1].x, 215, 'the top node was dragged instead');
+  assert.equal(editor.entries().length, before + 1);
+});

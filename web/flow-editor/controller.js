@@ -1,8 +1,9 @@
 // The flow canvas's behaviour with no DOM: pointer gestures, selection, adding, renaming and deleting nodes.
 // The page feeds it pointer positions in canvas pixels; it changes the flow only through the Editor, so every change is
-// recorded, and shows a refusal's reason through ui.notify. ui: {changed(), notify(text), edit(spec), menu(point, items, pick)}.
+// recorded, and shows a refusal's reason through ui.notify. Selecting a screen sets editor.selectedScreenId, the screen the modes share. ui: {changed(), notify(text), edit(spec), menu(point, items, pick)}.
 import { toWorld, toScreen, zoomAt, wheelFactor, fitView } from './viewport.js';
-import { hitNode, halfExtents, freeSpot } from './geometry.js';
+import { hitNode, hitHandle, handlePoint, halfExtents, freeSpot } from './geometry.js';
+import { hitLink, nextExit } from './links.js';
 import { contextItems } from './actions.js';
 
 const THRESHOLD = 3; // pixels a press must travel before it is a drag
@@ -20,6 +21,8 @@ export class CanvasController {
     this.#ui = ui;
     this.#getSize = getSize;
     this.view = view;
+    const shared = editor.state().flow.nodes.find((n) => n.id === editor.selectedScreenId);
+    if (shared) this.selection = { kind: 'node', id: shared.id };
   }
 
   // What to draw: the flow with a node being dragged shown where it would land.
@@ -27,7 +30,8 @@ export class CanvasController {
     const flow = this.#editor.state().flow;
     const d = this.#drag;
     const nodes = flow.nodes.map((n) => (d?.kind === 'node' && d.moved && d.id === n.id ? { ...n, ...d.pos } : n));
-    return { nodes, links: flow.links, startScreenId: flow.startScreenId, selection: this.selection, view: this.view };
+    const draft = d?.kind === 'link' && d.moved ? { from: handlePoint(nodes.find((n) => n.id === d.from)), to: d.cursor, target: d.target } : null;
+    return { nodes, links: flow.links, startScreenId: flow.startScreenId, selection: this.selection, view: this.view, draft };
   }
 
   fit() {
@@ -38,18 +42,28 @@ export class CanvasController {
 
   // Drops a selection whose node is gone (undo, a new flow).
   onModelChanged() {
-    if (this.selection && !this.#editor.state().flow.nodes.some((n) => n.id === this.selection.id)) this.selection = null;
+    const flow = this.#editor.state().flow;
+    const has = (id) => flow.nodes.some((n) => n.id === id) || flow.links.some((l) => l.id === id);
+    if (this.selection && !has(this.selection.id)) this.selection = null;
+    if (this.#editor.selectedScreenId && !flow.nodes.some((n) => n.id === this.#editor.selectedScreenId)) this.#editor.selectedScreenId = null;
   }
 
   pointerDown(p) {
     const w = toWorld(this.view, p.x, p.y);
-    const node = hitNode(this.#editor.state().flow.nodes, w.x, w.y);
-    if (node) {
-      this.selection = { kind: 'node', id: node.id };
-      this.#drag = { kind: 'node', id: node.id, start: p, origin: { x: node.x, y: node.y }, pos: { x: node.x, y: node.y }, moved: false };
+    const flow = this.#editor.state().flow;
+    const top = hitNode(flow.nodes, w.x, w.y);
+    const grip = hitHandle(flow.nodes, w.x, w.y, this.view.k);
+    // A handle wins unless another node is drawn over it.
+    if (grip && (!top || flow.nodes.indexOf(top) <= flow.nodes.indexOf(grip))) {
+      this.#selectNode(grip);
+      this.#drag = { kind: 'link', from: grip.id, start: p, cursor: w, target: null, moved: false };
+    } else if (top) {
+      this.#selectNode(top);
+      this.#drag = { kind: 'node', id: top.id, start: p, origin: { x: top.x, y: top.y }, pos: { x: top.x, y: top.y }, moved: false };
     } else {
-      this.selection = null;
-      this.#drag = { kind: 'pan', start: p, view: { ...this.view } };
+      const link = hitLink(flow.nodes, flow.links, w.x, w.y, this.view.k);
+      this.selection = link ? { kind: 'link', id: link.id } : null;
+      this.#drag = link ? null : { kind: 'pan', start: p, view: { ...this.view } };
     }
     this.#ui.changed();
   }
@@ -61,6 +75,11 @@ export class CanvasController {
     const dy = p.y - d.start.y;
     if (d.kind === 'pan') {
       this.view = { ...d.view, x: d.view.x + dx, y: d.view.y + dy };
+    } else if (d.kind === 'link') {
+      if (!d.moved && Math.hypot(dx, dy) < THRESHOLD) return;
+      d.moved = true;
+      d.cursor = toWorld(this.view, p.x, p.y);
+      d.target = hitNode(this.#editor.state().flow.nodes, d.cursor.x, d.cursor.y)?.id ?? null;
     } else {
       if (!d.moved && Math.hypot(dx, dy) < THRESHOLD) return;
       d.moved = true;
@@ -69,10 +88,15 @@ export class CanvasController {
     this.#ui.changed();
   }
 
-  pointerUp() {
+  pointerUp(p) {
     const d = this.#drag;
     this.#drag = null;
     if (d?.kind === 'node' && d.moved) this.#apply(this.#editor.moveNode(d.id, d.pos.x, d.pos.y));
+    if (d?.kind === 'link' && d.moved) {
+      const at = p ? toWorld(this.view, p.x, p.y) : d.cursor;
+      const target = hitNode(this.#editor.state().flow.nodes, at.x, at.y);
+      if (target) this.#connect(d.from, target.id);
+    }
     this.#ui.changed();
   }
 
@@ -91,10 +115,12 @@ export class CanvasController {
     const w = toWorld(this.view, p.x, p.y);
     const flow = this.#editor.state().flow;
     const node = hitNode(flow.nodes, w.x, w.y);
-    if (!node) return;
-    this.selection = { kind: 'node', id: node.id };
+    const link = node ? null : hitLink(flow.nodes, flow.links, w.x, w.y, this.view.k);
+    if (!node && !link) return;
+    const target = node ? { kind: 'node', id: node.id } : { kind: 'link', id: link.id };
+    if (node) this.#selectNode(node);
+    else this.selection = target;
     this.#ui.changed();
-    const target = { ...this.selection };
     this.#ui.menu(p, contextItems(flow, target), (action) => this.runAction(action, target));
   }
 
@@ -102,7 +128,8 @@ export class CanvasController {
     if (action === 'start') this.#apply(this.#editor.setStartScreen(target.id));
     else if (action === 'rename') this.startRename(target.id);
     else if (action === 'condition') this.startEditCondition(target.id);
-    else if (action === 'delete') this.removeNode(target.id);
+    else if (action === 'swap') this.swapExits(target.id);
+    else if (action === 'delete') this.#remove(target);
   }
 
   // The toolbar: ask for a name where the node will land (the view centre), then add it.
@@ -122,7 +149,7 @@ export class CanvasController {
   commitAdd(type, text, spot) {
     const name = text.trim();
     const res = this.#apply(this.#editor.addNode(type, { x: spot.x, y: spot.y, ...(name ? { name } : {}) }));
-    if (res?.ok) this.selection = { kind: 'node', id: res.id };
+    if (res?.ok) this.#selectNode({ id: res.id, type });
     this.#ui.changed();
   }
 
@@ -159,7 +186,16 @@ export class CanvasController {
   }
 
   removeSelection() {
-    if (this.selection?.kind === 'node') this.removeNode(this.selection.id);
+    if (this.selection) this.#remove(this.selection);
+  }
+
+  #remove(target) {
+    if (target.kind === 'link') {
+      if (this.#apply(this.#editor.removeLink(target.id))?.ok) this.selection = null;
+      this.#ui.changed();
+    } else {
+      this.removeNode(target.id);
+    }
   }
 
   removeNode(id) {
@@ -168,9 +204,44 @@ export class CanvasController {
     const res = this.#apply(this.#editor.removeNode(id));
     if (res?.ok) {
       this.selection = null;
+      if (this.#editor.selectedScreenId === id) this.#editor.selectedScreenId = null;
       if (node.type === 'screen') this.#ui.notify(`"${node.name}" is in the bin`);
     }
     this.#ui.changed();
+  }
+
+  // Swaps true and false on a condition's exits, as one history entry (links are removed and made again).
+  swapExits(linkId) {
+    const flow = this.#editor.state().flow;
+    const link = flow.links.find((l) => l.id === linkId);
+    const cond = link && flow.nodes.find((n) => n.id === link.from);
+    if (!cond || cond.type !== 'condition') return;
+    const res = this.#apply(this.#editor.run(`Swap true and false of "${cond.name}"`, ({ flow: model }) => {
+      const exits = model.outgoing(cond.id);
+      let picked = null;
+      for (const l of exits) model.removeLink(l.id);
+      for (const l of exits) {
+        const made = model.addLink(l.from, l.to, !l.exit);
+        if (!made.ok) return made;
+        if (l.id === linkId) picked = made.id;
+      }
+      return { ok: true, picked };
+    }));
+    if (res?.ok) this.selection = { kind: 'link', id: res.picked };
+    this.#ui.changed();
+  }
+
+  // Makes a link from a handle drag, taking the condition's next free exit, and selects it.
+  #connect(fromId, toId) {
+    const flow = this.#editor.state().flow;
+    const from = flow.nodes.find((n) => n.id === fromId);
+    const res = this.#apply(this.#editor.addLink(fromId, toId, nextExit(from, flow.links)));
+    if (res?.ok) this.selection = { kind: 'link', id: res.id };
+  }
+
+  #selectNode(node) {
+    this.selection = { kind: 'node', id: node.id };
+    if (node.type === 'screen') this.#editor.selectedScreenId = node.id;
   }
 
   #edit(node, initial, label, commit) {

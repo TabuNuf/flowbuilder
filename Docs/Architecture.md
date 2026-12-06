@@ -36,7 +36,7 @@ Filled by the build tasks: one line per module, its job, its public surface, wha
 | `web/shell/` | Top bar (a slot for the File menu, Flow, Screens, Play), mode switching, `isMod` shortcut helper | `createShell({container, modes, editor, events})` → `select(name)`, `fileSlot`; `isMod(event)` (from `keys.js`); emits `mode-changed {mode, screenId}` | container, modes, editor, events |
 | `web/files/` | The File menu: new, open, save (Cmd-S), export, the flow's name with an unsaved dot; talks to `/api/flows` and the Editor only | `createFiles({editor, isMod})` → `mount(container)`, `unmount()`, `controller` | the editor, `isMod` |
 | `web/events/` | Event bus carrying facts between page modules | `createEvents()` → `on`, `emit` | |
-| `web/flow-editor/` | Flow mode: the SVG node canvas. Add (toolbar), drag, rename in place, delete, make start screen, pan and zoom. Pure parts (`geometry.js`, `viewport.js`, `actions.js`) and a DOM-free `CanvasController`; `render.js` and `chrome.js` are thin DOM | `createFlowEditor()` → `{name: 'flow', mount(container, editor), unmount()}` | |
+| `web/flow-editor/` | Flow mode: the SVG node canvas. Add (toolbar), drag, rename in place, delete, make start screen, connect by dragging from an edge handle (true then false from a condition, swap from the link's menu), pan and zoom; selecting a screen sets `editor.selectedScreenId`. Pure parts (`geometry.js`, `viewport.js`, `links.js`, `actions.js`) and a DOM-free `CanvasController`; `render.js` and `chrome.js` are thin DOM | `createFlowEditor()` → `{name: 'flow', mount(container, editor), unmount()}` | |
 | `web/screens/`, `web/play/` | The other two modes, placeholders until built | `createScreensMode()` etc. → `{name, mount(container, editor), unmount()}` | |
 | `web/main.js` | Page composition root | | |
 | `electron/` | Desktop shell: single instance, one window on the server URL, the save dialog for an exported flow (`will-download`), closes the server on quit | `electron/main.js` (composition root, nothing imports it) | |
@@ -120,6 +120,7 @@ classDiagram
         +startAdd(type)
         +startRename(id)
         +removeSelection()
+        +swapExits(linkId)
         +snapshot() object
     }
     Mode <|.. FlowEditor

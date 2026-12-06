@@ -54,7 +54,7 @@ Rules:
 - An action leaves exactly one screen (the screen it is on) and leads to one screen or one condition.
 - A condition names one condition and has two exits, true and false, each to a screen or an action.
 - One screen is the start screen; the first screen made is the start until another is marked.
-- Nodes are added from a toolbar (named where they land, at the view centre), dragged, renamed in place, connected by dragging from one node to another, and deleted. The canvas pans (drag empty space) and zooms (wheel, around the pointer). A condition node shows the condition it tests and edits it from its context menu; the start screen carries a marker and "Make start screen" in its context menu.
+- Nodes are added from a toolbar (named where they land, at the view centre), dragged, renamed in place, connected by dragging from a node's edge handle to another node (a refused link shows the rule's reason; a condition's first exit is true, its second false, and the link's menu swaps them; a link can be selected and deleted), and deleted. The canvas pans (drag empty space) and zooms (wheel, around the pointer). A condition node shows the condition it tests and edits it from its context menu; the start screen carries a marker and "Make start screen" in its context menu.
 
 ## Screens
 
@@ -97,6 +97,7 @@ Flow files on disk, in the flows folder, kept until Tabu deletes them. No person
 
 ## Changelog
 
+- 2026-12-06, EPIC-002: linking gestures written down (Flow).
 - 2026-12-06, EPIC-002: flow canvas gestures written down (Flow).
 - 2026-12-06, EPIC-002: File menu behaviour written down (Files).
 - 2026-12-06, EPIC-002: Electron desktop app for macOS and Windows replaces the AppleScript launcher and the browser (Starting the app, Platforms, Files, Data).

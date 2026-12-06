@@ -158,3 +158,21 @@ body {
   background: var(--accent);
   border-radius: 6px;
 }
+
+.link .line { fill: none; stroke: var(--wire-stroke); stroke-width: 2; }
+.link.selected .line { stroke: var(--accent); stroke-width: 4; }
+.link { cursor: pointer; }
+.arrow { fill: var(--wire-stroke); }
+.arrow-selected { fill: var(--accent); }
+.link-label {
+  fill: var(--text-muted);
+  font: 12px system-ui, sans-serif;
+  text-anchor: middle;
+  stroke: var(--surface);
+  stroke-width: 4px;
+  paint-order: stroke;
+  pointer-events: none;
+}
+.link.selected .link-label { fill: var(--text); }
+.draft { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
+.node.link-target .shape { stroke: var(--accent); stroke-width: 4; stroke-dasharray: 6 3; }

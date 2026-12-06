@@ -42,7 +42,7 @@ export function createFlowEditor() {
           controller.pointerDown(point(e));
         }),
         on(svg, 'pointermove', (e) => controller.pointerMove(point(e))),
-        on(svg, 'pointerup', () => controller.pointerUp()),
+        on(svg, 'pointerup', (e) => controller.pointerUp(point(e))),
         on(svg, 'pointercancel', () => controller.pointerUp()),
         on(svg, 'dblclick', (e) => controller.doubleClick(point(e))),
         on(svg, 'contextmenu', (e) => { e.preventDefault(); controller.contextMenu(point(e)); }),
