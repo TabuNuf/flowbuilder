@@ -419,3 +419,48 @@ test('setting an element to relative clears its offsets; loading drops stored of
   const loaded = ScreenSet.fromJSON(data);
   assert.deepEqual(el(loaded, main, id).style, {});
 });
+
+test('pasteElements puts copies with new ids at an index, into another screen too; a generated element pastes plain', () => {
+  const { flow, screens, main } = setup();
+  const play = addAction(flow, main, 'Play');
+  screens.sync(flow);
+  const box = screens.addElement(main, 'panel').id;
+  const inner = screens.addElement(main, 'label', { parentId: box, label: 'Hi' }).id;
+  screens.setElementStyle(main, inner, { width: 50 });
+  const copy = JSON.parse(JSON.stringify(el(screens, main, box)));
+  const res = screens.pasteElements(main, [copy], { parentId: 'root', index: 1 });
+  assert.equal(res.ok, true);
+  const ids = kids(screens, main).map((e) => e.id);
+  assert.equal(ids[1], res.ids[0]);
+  assert.notEqual(res.ids[0], box);
+  const pasted = el(screens, main, res.ids[0]);
+  assert.equal(pasted.children[0].label, 'Hi');
+  assert.notEqual(pasted.children[0].id, inner);
+  assert.equal(pasted.children[0].style.width, 50);
+  const other = flow.addNode('screen').id;
+  screens.sync(flow);
+  assert.equal(screens.pasteElements(other, [copy], {}).ok, true);
+  assert.equal(kids(screens, other).length, 1);
+  const generated = JSON.parse(JSON.stringify(kids(screens, main).find((e) => e.actionId === play)));
+  const plain = screens.pasteElements(other, [generated], {});
+  assert.equal(el(screens, other, plain.ids[0]).type, 'button');
+  assert.equal('actionId' in el(screens, other, plain.ids[0]), false);
+  const before = JSON.stringify(screens.toJSON());
+  assert.equal(screens.pasteElements(main, [copy], { parentId: 'root', index: 99 }).ok, false);
+  assert.equal(screens.pasteElements(main, [copy], { parentId: 'nope' }).ok, false);
+  assert.equal(JSON.stringify(screens.toJSON()), before, 'a refusal changes nothing');
+});
+
+test('duplicateElements copies each element with its children as its next sibling; the root is refused', () => {
+  const { flow, screens, main } = setup();
+  const box = screens.addElement(main, 'panel').id;
+  screens.addElement(main, 'label', { parentId: box });
+  const last = screens.addElement(main, 'button').id;
+  const res = screens.duplicateElements(main, [box]);
+  assert.equal(res.ok, true);
+  assert.deepEqual(kids(screens, main).map((e) => e.id).slice(0, 2), [box, res.ids[0]]);
+  assert.equal(kids(screens, main).at(-1).id, last);
+  assert.equal(el(screens, main, res.ids[0]).children.length, 1);
+  assert.equal(screens.duplicateElements(main, ['root']).ok, false);
+  assert.equal(screens.duplicateElements(main, ['nope']).ok, false);
+});

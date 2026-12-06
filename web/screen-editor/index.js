@@ -5,10 +5,12 @@ import { createScreenList, createProperties } from './panels.js';
 import { renderScreen } from '../wireframe/index.js';
 import { handlePoints } from './geometry.js';
 import { createLayers } from './layers.js';
+import { createClipboard } from './clipboard.js';
 import { createPalette, createFoldState, DRAG_TYPE, parsePayload } from './palette.js';
 
-export function createScreenEditor({ selection, isTyping, notify }) {
+export function createScreenEditor({ selection, isTyping, isMod, notify }) {
   let teardown = null;
+  const clipboard = createClipboard(); // the copy lasts for the session, across screens and mounts
   const fold = createFoldState(); // palette folds last for the session, across mounts
 
   return {
@@ -35,7 +37,7 @@ export function createScreenEditor({ selection, isTyping, notify }) {
       container.append(root);
 
       const getSize = () => ({ w: Math.max(wrap.clientWidth - 32, 1), h: Math.max(wrap.clientHeight - 32, 1) }); // inside the border, less the padding
-      const controller = new ScreenController({ editor, selection, getSize, ui: { changed: () => draw(), notify } });
+      const controller = new ScreenController({ editor, selection, getSize, clipboard, ui: { changed: () => draw(), notify } });
       const list = createScreenList(side, { onPick: (id) => controller.selectScreen(id) });
       const layers = createLayers(side, { onSelect: (id) => controller.select(id), onMove: (id, parentId, index) => controller.moveElement(id, parentId, index) });
       createPalette(side, { onAddComponent: (type) => controller.addComponent(type), onAddPattern: (id) => controller.addPattern(id), fold });
@@ -129,6 +131,8 @@ export function createScreenEditor({ selection, isTyping, notify }) {
         on(window, 'resize', draw),
         on(document, 'keydown', (e) => {
           if (isTyping(e)) return;
+          const name = isMod(e) && !e.altKey ? { c: 'copy', v: 'paste', d: 'duplicate' }[e.key.toLowerCase()] : null;
+          if (name) { controller.command(name); e.preventDefault(); return; }
           if (controller.key(e.key, { shift: e.shiftKey })) e.preventDefault();
         }),
       ];

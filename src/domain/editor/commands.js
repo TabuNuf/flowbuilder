@@ -158,6 +158,15 @@ export const COMMANDS = {
     label: (m, screenId, patternId) => `Add pattern ${PATTERNS[patternId]?.name ?? patternId}`,
     act: ({ screens }, screenId, patternId, at) => screens.insertPattern(screenId, patternId, at),
   },
+  // `at` is {parentId, index}; the subtrees are plain copies, pasted as new elements.
+  pasteElements: {
+    label: (m, screenId, subtrees) => (subtrees?.length === 1 ? `Paste ${quote(subtrees[0].label || subtrees[0].type)}` : 'Paste group'),
+    act: ({ screens }, screenId, subtrees, at) => screens.pasteElements(screenId, subtrees, at),
+  },
+  duplicateElements: {
+    label: (m, screenId, ids) => (ids.length === 1 ? `Duplicate ${quote(elementLabel(m, screenId, ids[0]))}` : 'Duplicate group'),
+    act: ({ screens }, screenId, ids) => screens.duplicateElements(screenId, ids),
+  },
   placeElement: {
     label: (m, screenId, id) => `Move ${quote(elementLabel(m, screenId, id))}`,
     act: ({ screens }, screenId, id, parentId, index) => screens.placeElement(screenId, id, parentId, index),

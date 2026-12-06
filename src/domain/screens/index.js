@@ -107,6 +107,40 @@ export class ScreenSet {
     return { ok: true, id: root.id };
   }
 
+  // Puts copies of `subtrees` (plain trees from a copy) into `parentId` from `index` on, with new ids; a copy of a generated
+  // element is a plain element of the same type. Returns the new root ids. Refuses the lot on a bad parent, index or subtree.
+  pasteElements(screenId, subtrees, { parentId = ROOT_ID, index } = {}) {
+    const parent = this.#container(screenId, parentId);
+    if (!parent.ok) return parent;
+    if (!Array.isArray(subtrees) || subtrees.length === 0 || !subtrees.every((t) => t && COMPONENTS[t.type])) return refuse('Nothing to paste');
+    const seq = this.#seq;
+    const children = parent.element.children;
+    const before = children.length;
+    const ids = [];
+    for (const [i, tree] of subtrees.entries()) {
+      const element = this.#clone(tree);
+      const placed = insertAt(children, element, index === undefined ? undefined : index + i);
+      if (!placed.ok) { children.splice(before); this.#seq = seq; return placed; }
+      ids.push(element.id);
+    }
+    return { ok: true, ids };
+  }
+
+  // Each element, with its children, copied in place as its next sibling; returns the copies' ids in the order asked.
+  duplicateElements(screenId, ids) {
+    const screen = this.#screens[screenId];
+    if (!screen) return refuse('No such screen');
+    if (!Array.isArray(ids) || ids.length === 0 || ids.some((id) => id === ROOT_ID || !locate(screen.root, id))) return refuse('No such element');
+    const seq = this.#seq;
+    const copies = ids.map((id) => {
+      const { element, parent } = locate(screen.root, id);
+      const made = this.#clone(element);
+      parent.children.splice(parent.children.indexOf(element) + 1, 0, made);
+      return made.id;
+    });
+    return seq === this.#seq ? refuse('No such element') : { ok: true, ids: copies };
+  }
+
   // Moves an element into `parentId`, ending at `index` among its new siblings (last when undefined); never into itself or its own subtree.
   placeElement(screenId, elementId, parentId, index) {
     const screen = this.#screens[screenId];
@@ -212,6 +246,14 @@ export class ScreenSet {
 
   #make(type, label, items = COMPONENTS[type].items) {
     return { id: `e${++this.#seq}`, type, label, ...(items ? { items: [...items] } : {}), style: { ...COMPONENTS[type].style }, children: [] };
+  }
+
+  // A copy of a tree with new ids, a type that is plain (no action link) and nothing else of the original's identity.
+  #clone(tree) {
+    const element = this.#make(tree.type, tree.label ?? COMPONENTS[tree.type].label, tree.items ?? undefined);
+    element.style = copy(tree.style ?? {});
+    element.children = (tree.children ?? []).map((c) => this.#clone(c));
+    return element;
   }
 
   #find(screenId, elementId) {

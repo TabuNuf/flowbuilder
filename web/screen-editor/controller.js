@@ -3,10 +3,12 @@
 // Every change goes through the Editor, so it is recorded; a refusal's reason goes to ui.notify.
 // The page feeds pointer positions in canvas units (page pixels divided by the scale) and, after each render, every
 // element's measured box (setBoxes). ui: {changed(), notify(text)}.
-import { COMPONENTS, CLICKABLE_TYPES, SIZE_PRESETS, PATTERNS, ROOT_ID, flatten } from '/domain/screens/index.js';
+import { COMPONENTS, SIZE_PRESETS, PATTERNS, ROOT_ID, flatten } from '/domain/screens/index.js';
 import { hitHandle } from './geometry.js';
 import { fitScale } from '../wireframe/index.js';
 import { pickAt, stepIn, dropTarget } from './hits.js';
+import { elementProps } from './props-model.js';
+import { createClipboard, copyOf, pasteTarget } from './clipboard.js';
 import { startGesture, arrowCommand, previewTree } from './drag.js';
 
 const THRESHOLD = 3; // page pixels a press must travel before it is a drag
@@ -20,6 +22,7 @@ export class ScreenController {
   #selection;
   #ui;
   #getSize;
+  #clipboard;
   #boxes = {};
   #press = null; // { start, moved, gesture } while the pointer is down
   #lastPress = null; // { id, p, time } of the last plain press on an element, for the double press
@@ -27,7 +30,8 @@ export class ScreenController {
   selected = []; // the selected element's id, or empty; never the screen root
 
   // getSize() is the room the canvas has, in page pixels.
-  constructor({ editor, selection, ui, getSize }) {
+  constructor({ editor, selection, ui, getSize, clipboard = createClipboard() }) {
+    this.#clipboard = clipboard;
     this.#editor = editor;
     this.#selection = selection;
     this.#ui = ui;
@@ -96,11 +100,7 @@ export class ScreenController {
   properties() {
     const e = this.#element(this.selectedId);
     if (!e) return null;
-    const linked = e.actionId !== undefined;
-    const types = (linked ? CLICKABLE_TYPES : Object.keys(COMPONENTS)).map((type) => ({ type, name: COMPONENTS[type].name }));
-    const box = this.#boxes[e.id] ?? { x: 0, y: 0, w: 0, h: 0 };
-    const [x, y, w, h] = [box.x, box.y, box.w, box.h].map(Math.round);
-    return { id: e.id, label: e.label, type: e.type, typeName: COMPONENTS[e.type]?.name ?? e.type, color: e.style?.backgroundColor ?? null, types, linked, items: e.items ?? null, x, y, w, h };
+    return elementProps(e, this.#boxes[e.id]);
   }
 
   // The layout section's content: the selection's style, or the screen root's with nothing selected.
@@ -192,6 +192,19 @@ export class ScreenController {
     if (command !== undefined) { this.#run(command); this.#ui.changed(); return true; }
     if (key === 'Delete' || key === 'Backspace') { this.removeSelection(); return true; }
     return false;
+  }
+
+  // 'copy', 'paste' or 'duplicate' on the selection (the keys and the element menu); each edit is one history entry.
+  command(name) {
+    const root = this.screen?.root;
+    const id = this.selectedId;
+    if (!root) return;
+    let res;
+    if (name === 'copy' && id) this.#clipboard.set([copyOf(root, id)]);
+    else if (name === 'paste' && this.#clipboard.filled) res = this.#apply(this.#editor.pasteElements(this.screenId, this.#clipboard.get(), pasteTarget(root, id)));
+    else if (name === 'duplicate' && id) res = this.#apply(this.#editor.duplicateElements(this.screenId, [id]));
+    if (res?.ok) this.selected = [res.ids[0]];
+    this.#ui.changed();
   }
 
   removeSelection() {
