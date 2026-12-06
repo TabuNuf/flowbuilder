@@ -4,7 +4,7 @@ import { boxRect, groupMove } from './group.js';
 
 // drag: the controller's current drag; areas and links: their gesture objects (they preview their own drags);
 // sel: the SelectionSet; selection: the one selected item or null.
-export function buildSnapshot({ flow, drag: d, areas: areaGestures, links: linkGestures, sel, selection, view }) {
+export function buildSnapshot({ flow, drag: d, areas: areaGestures, links: linkGestures, sel, selection, view, switches }) {
   const group = d?.kind === 'node' && d.moved ? groupMove(flow.nodes, flow.areas ?? [], d.items, d.delta.dx, d.delta.dy, flow.links) : null;
   const to = new Map((group?.moves ?? []).map((m) => [m.id, m]));
   const shifted = new Map((group?.areaMoves ?? []).map((m) => [m.id, m]));
@@ -19,5 +19,5 @@ export function buildSnapshot({ flow, drag: d, areas: areaGestures, links: linkG
   const links = linkGestures.preview(flow.links).map((l) => (bends.has(l.id) ? { ...l, points: bends.get(l.id) } : l));
   const draft = d?.kind === 'link' && d.moved ? { from: handlePoint(nodes.find((n) => n.id === d.from)), to: d.cursor, target: d.target } : null;
   const box = d?.kind === 'box' && d.moved ? boxRect(d.from, d.to) : null;
-  return { nodes, areas, links, startScreenId: flow.startScreenId, selection, selectedIds: sel.ids(), count: sel.count, box, view, draft: draft ?? linkGestures.draft(nodes), drawing: areaGestures.armed };
+  return { nodes, areas, links, startScreenId: flow.startScreenId, selection, selectedIds: sel.ids(), count: sel.count, box, view, hideActions: !!switches?.hideActions, animate: switches?.animate !== false, draft: draft ?? linkGestures.draft(nodes), drawing: areaGestures.armed };
 }

@@ -39,22 +39,31 @@ const snap = (selectionId) => ({
   draft: null,
 });
 
-test('each add button carries a 14 px icon of its shape before its name', async () => {
+test('the toolbar is one column under the grip: six icon buttons, a separator, then the two switches', async () => {
+  await withDocument(async () => {
+    const { createToolbar } = await import('../web/flow-editor/chrome.js');
+    const clicks = [];
+    const bar = createToolbar({ onAdd: (t) => clicks.push(t), onArea: () => clicks.push('area'), onFit: () => clicks.push('fit'), onSwitch: (n) => clicks.push(n) });
+    assert.equal(bar.children[0].className, 'flow-toolbar-grip');
+    const tools = bar.children.filter((c) => c.tag === 'button');
+    assert.deepEqual(tools.map((b) => b.attrs['aria-label']), ['Add screen', 'Add action', 'Add condition', 'Add note', 'Draw an area', 'Fit view', 'Hide actions', 'Animate links']);
+    assert.deepEqual(tools.map((b) => b.title), ['Add screen (S)', 'Add action (A)', 'Add condition (C)', 'Add note (N)', 'Draw an area (R)', 'Fit view (F)', 'Hide actions (H)', 'Animate links']);
+    assert.deepEqual(tools.map((b) => b.children[0].attrs['data-shape']), ['rect', 'circle', 'diamond', 'note', 'area', 'fit', 'hide', 'animate']);
+    assert.ok(tools.every((b) => b.children.length === 1 && b.children[0].className === 'shape-icon' && b.children[0].attrs.width === '16'), 'icons only');
+    assert.equal(bar.children.indexOf(bar.children.find((c) => c.attrs.role === 'separator')), 7, 'the separator sits before the switches');
+    tools.forEach((b) => b.listeners.click());
+    assert.deepEqual(clicks, ['screen', 'action', 'condition', 'note', 'area', 'fit', 'hideActions', 'animate']);
+  });
+});
+
+test('the switches show aria-pressed from the state given to sync: Hide off and Animate on to start', async () => {
   await withDocument(async () => {
     const { createToolbar } = await import('../web/flow-editor/chrome.js');
     const bar = createToolbar({ onAdd() {}, onArea() {}, onFit() {} });
-    const buttons = bar.children.slice(1, 4);
-    const shapes = buttons.map((b) => {
-      assert.equal(b.children[0].className, 'shape-icon', 'the icon comes first');
-      assert.equal(b.children[0].attrs.width, '14');
-      assert.equal(b.children[1].tag, 'span');
-      return b.children[0].attrs['data-shape'];
-    });
-    assert.deepEqual(shapes, ['rect', 'circle', 'diamond']);
-    assert.deepEqual(buttons.map((b) => b.children[1].textContent), ['+ Screen', '+ Action', '+ Condition']);
-    assert.deepEqual(buttons.map((b) => b.attrs?.title ?? b.title), ['Add screen (S)', 'Add action (A)', 'Add condition (C)']);
-    assert.equal(bar.children[4].textContent, '+ Area');
-    assert.equal(bar.children[5].textContent, 'Fit view');
+    const pressed = () => ['hideActions', 'animate'].map((k) => bar.children.find((c) => c.attrs?.['data-tool'] === k).attrs['aria-pressed']);
+    assert.deepEqual(pressed(), ['false', 'true']);
+    bar.sync({ hideActions: true, animate: false });
+    assert.deepEqual(pressed(), ['true', 'false']);
   });
 });
 

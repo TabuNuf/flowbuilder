@@ -1,6 +1,9 @@
 // The small pieces of page furniture the flow canvas needs: toolbar, in-place name box, context menu.
 import { svgEl } from './render.js';
 import { tooltip } from './keys.js';
+import { shapeIcon } from './icons.js';
+
+export { shapeIcon };
 
 function button(label, onClick, icon, title) {
   const b = document.createElement('button');
@@ -17,15 +20,6 @@ function button(label, onClick, icon, title) {
   return b;
 }
 
-// A 14 px picture of a node's shape, drawn in the text colour.
-export function shapeIcon(kind) {
-  const svg = svgEl('svg', { class: 'shape-icon', 'data-shape': kind, width: 14, height: 14, viewBox: '0 0 14 14', 'aria-hidden': 'true' });
-  if (kind === 'circle') svg.append(svgEl('circle', { cx: 7, cy: 7, r: 5.5 }));
-  else if (kind === 'diamond') svg.append(svgEl('polygon', { points: '7,1 13,7 7,13 1,7' }));
-  else svg.append(svgEl('rect', { x: 1.5, y: 3, width: 11, height: 8, rx: 1.5 }));
-  return svg;
-}
-
 // Where a panel of `size` may sit inside `bounds`: the position pulled back so the whole panel stays in view.
 export function clampPlace(pos, size, bounds) {
   return {
@@ -34,12 +28,27 @@ export function clampPlace(pos, size, bounds) {
   };
 }
 
-// The floating toolbar: a grip at its left moves it, kept inside the canvas. `place` is where it was (the editor keeps it for
-// the session); `onPlace(pos)` hears every move; `getBounds()` is the canvas size. Add it to the canvas, then call `bar.settle()`.
-export function createToolbar({ onAdd, onArea, onFit, place = { x: 12, y: 12 }, onPlace = () => {}, getBounds }) {
+// One icon-only toolbar button: the name and hotkey are its tooltip and accessible name.
+function toolButton(kind, name, action, onClick) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'flow-tool';
+  b.title = tooltip(name, action);
+  b.setAttribute('aria-label', name);
+  b.setAttribute('data-tool', action);
+  b.addEventListener('click', onClick);
+  b.append(shapeIcon(kind, 16));
+  return b;
+}
+
+// The floating toolbar: a column of icon buttons under a grip that moves it, kept inside the canvas. `place` is where it was
+// (the editor keeps it for the session); `onPlace(pos)` hears every move; `getBounds()` is the canvas size. `onSwitch(name)`
+// hears Hide actions and Animate links; `bar.sync({hideActions, animate})` shows their state. Add it to the canvas, then call `bar.settle()`.
+export function createToolbar({ onAdd, onArea, onFit, onSwitch = () => {}, place = { x: 12, y: 12 }, onPlace = () => {}, getBounds }) {
   const bar = document.createElement('div');
   bar.className = 'flow-toolbar';
   bar.setAttribute('role', 'toolbar');
+  bar.setAttribute('aria-orientation', 'vertical');
   const grip = document.createElement('span');
   grip.className = 'flow-toolbar-grip';
   grip.title = 'Move the toolbar';
@@ -61,13 +70,27 @@ export function createToolbar({ onAdd, onArea, onFit, place = { x: 12, y: 12 }, 
   grip.addEventListener('pointerup', drop);
   grip.addEventListener('pointercancel', drop);
   bar.settle = () => put(at);
+  const hide = toolButton('hide', 'Hide actions', 'hideActions', () => onSwitch('hideActions'));
+  const animate = toolButton('animate', 'Animate links', 'animate', () => onSwitch('animate'));
+  const rule = document.createElement('span');
+  rule.className = 'flow-toolbar-rule';
+  rule.setAttribute('role', 'separator');
+  bar.sync = (state) => {
+    hide.setAttribute('aria-pressed', String(!!state.hideActions));
+    animate.setAttribute('aria-pressed', String(!!state.animate));
+  };
+  bar.sync({ hideActions: false, animate: true });
   bar.append(
     grip,
-    button('+ Screen', () => onAdd('screen'), shapeIcon('rect'), tooltip('Add screen', 'addScreen')),
-    button('+ Action', () => onAdd('action'), shapeIcon('circle'), tooltip('Add action', 'addAction')),
-    button('+ Condition', () => onAdd('condition'), shapeIcon('diamond'), tooltip('Add condition', 'addCondition')),
-    button('+ Area', onArea, undefined, tooltip('Draw an area', 'area')),
-    button('Fit view', onFit, undefined, tooltip('Fit view', 'fit')),
+    toolButton('rect', 'Add screen', 'addScreen', () => onAdd('screen')),
+    toolButton('circle', 'Add action', 'addAction', () => onAdd('action')),
+    toolButton('diamond', 'Add condition', 'addCondition', () => onAdd('condition')),
+    toolButton('note', 'Add note', 'addNote', () => onAdd('note')),
+    toolButton('area', 'Draw an area', 'area', onArea),
+    toolButton('fit', 'Fit view', 'fit', onFit),
+    rule,
+    hide,
+    animate,
   );
   return bar;
 }
@@ -144,7 +167,7 @@ export function createContextMenu(host) {
 
 // The popup of a link dropped on empty canvas: the allowed node types with their shape icons, or the reason none is.
 // It closes on a pick, on Escape (through hide) or on a press outside it.
-const ICONS = { screen: 'rect', action: 'circle', condition: 'diamond' };
+const ICONS = { screen: 'rect', action: 'circle', condition: 'diamond', note: 'note' };
 
 export function createDropMenu(host) {
   let menu = null;

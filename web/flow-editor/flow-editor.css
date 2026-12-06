@@ -3,12 +3,11 @@
   position: absolute;
   z-index: 2;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  /* Keep its own width near the canvas edge; the clamp then holds it inside. */
+  gap: 4px;
   width: max-content;
-  white-space: nowrap;
-  padding: 6px 8px 6px 4px;
+  padding: 4px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -16,7 +15,7 @@
 }
 .flow-toolbar-grip {
   align-self: stretch;
-  width: 14px;
+  height: 10px;
   cursor: grab;
   touch-action: none;
   background: radial-gradient(circle, var(--text-muted) 1.2px, transparent 1.6px) 0 0 / 7px 7px;
@@ -38,7 +37,9 @@
   font: inherit;
   cursor: pointer;
 }
-.flow-toolbar button { display: inline-flex; align-items: center; gap: 6px; }
+.flow-toolbar button.flow-tool { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; }
+.flow-toolbar button.flow-tool[aria-pressed="true"] { background: var(--surface-raised); border-color: var(--accent); }
+.flow-toolbar-rule { align-self: stretch; height: 1px; margin: 2px 0; background: var(--border); }
 .shape-icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; }
 .flow-toolbar button:hover, .flow-menu button:hover { background: var(--surface-raised); }
 .flow-canvas-wrap {

@@ -696,9 +696,9 @@ test('the floating toolbar stays inside the canvas', async () => {
   assert.deepEqual(clampPlace({ x: 10, y: 10 }, size, { w: 200, h: 20 }), { x: 0, y: 0 });
 });
 
-test('the flow key map covers S, A, C, R, F, Delete, Backspace and Escape, and ignores each while typing or with a modifier', async () => {
+test('the flow key map covers S, A, C, N, H, R, F, Delete, Backspace and Escape, and ignores each while typing or with a modifier', async () => {
   const { flowKey, runFlowKey, tooltip } = await import('../web/flow-editor/keys.js');
-  const expected = { s: 'addScreen', a: 'addAction', c: 'addCondition', r: 'area', f: 'fit', Delete: 'remove', Backspace: 'remove', Escape: 'clear' };
+  const expected = { s: 'addScreen', a: 'addAction', c: 'addCondition', n: 'addNote', h: 'hideActions', r: 'area', f: 'fit', Delete: 'remove', Backspace: 'remove', Escape: 'clear' };
   for (const [key, action] of Object.entries(expected)) {
     assert.equal(flowKey({ key }), action, key);
     assert.equal(flowKey({ key }, { typing: true }), null, `${key} while typing`);
@@ -707,12 +707,15 @@ test('the flow key map covers S, A, C, R, F, Delete, Backspace and Escape, and i
   assert.equal(flowKey({ key: 'S' }), 'addScreen', 'caps lock');
   assert.equal(flowKey({ key: 'x' }), null);
   assert.equal(tooltip('Add screen', 'addScreen'), 'Add screen (S)');
+  assert.equal(tooltip('Hide actions', 'hideActions'), 'Hide actions (H)');
   const calls = [];
   const fake = new Proxy({}, { get: (_, name) => (...args) => calls.push([name, ...args]) });
   runFlowKey('addCondition', fake);
+  runFlowKey('addNote', fake);
+  runFlowKey('hideActions', fake);
   runFlowKey('remove', fake);
   runFlowKey('clear', fake, () => calls.push(['close']));
-  assert.deepEqual(calls, [['startAdd', 'condition'], ['removeSelection'], ['close'], ['clearSelection']]);
+  assert.deepEqual(calls, [['startAdd', 'condition'], ['startAdd', 'note'], ['toggleSwitch', 'hideActions'], ['removeSelection'], ['close'], ['clearSelection']]);
 });
 
 test('Escape clears the selection', () => {
@@ -722,4 +725,14 @@ test('Escape clears the selection', () => {
   assert.ok(controller.selection);
   controller.clearSelection();
   assert.equal(controller.selection, null);
+});
+
+test('the Hide actions and Animate switches live in the controller, start off and on, and reach the snapshot', () => {
+  const { controller } = withNode();
+  assert.deepEqual(controller.switches, { hideActions: false, animate: true });
+  controller.toggleSwitch('hideActions');
+  controller.toggleSwitch('animate');
+  const snap = controller.snapshot();
+  assert.equal(snap.hideActions, true);
+  assert.equal(snap.animate, false);
 });

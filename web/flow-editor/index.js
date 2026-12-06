@@ -11,6 +11,7 @@ import { flowKey, runFlowKey } from './keys.js';
 export function createFlowEditor({ selection, conditionsPanel, isTyping, isMod, isZoomWheel, isFree = () => false, isModified = () => false, notify }) {
   let savedView = null; // the view survives a trip to another mode
   let teardown = null;
+  let switches = { hideActions: false, animate: true }; // the toolbar switches, kept for the session like the place
   let toolbarPlace; // where the floating toolbar was left, kept across mode switches (not saved in the file)
 
   return {
@@ -33,6 +34,8 @@ export function createFlowEditor({ selection, conditionsPanel, isTyping, isMod, 
       const render = () => {
         const snap = controller.snapshot();
         canvas.draw(snap);
+        switches = controller.switches;
+        toolbar.sync(switches);
         properties.update(nodeProperties(editor.state().flow, snap.selection));
         linkPanel.update(linkProperties(editor.state().flow, snap.selection));
         count.update(snap.count);
@@ -43,9 +46,10 @@ export function createFlowEditor({ selection, conditionsPanel, isTyping, isMod, 
         selection,
         getSize,
         view: savedView ?? undefined,
+        switches,
         ui: { changed: render, notify, edit: (spec) => edit.open(spec), menu: (p, items, pick) => menu.show(p, items, pick), drop: (p, spec, pick) => drop.show(p, spec, pick) },
       });
-      const toolbar = createToolbar({ onAdd: (type) => controller.startAdd(type), onArea: () => controller.startArea(), onFit: () => controller.fit(), place: toolbarPlace, onPlace: (pos) => { toolbarPlace = pos; }, getBounds: getSize });
+      const toolbar = createToolbar({ onAdd: (type) => controller.startAdd(type), onArea: () => controller.startArea(), onFit: () => controller.fit(), onSwitch: (name) => controller.toggleSwitch(name), place: toolbarPlace, onPlace: (pos) => { toolbarPlace = pos; }, getBounds: getSize });
       const properties = createNodeProperties(side, {
         onRename: (id, text) => controller.commitRename(id, text),
         onToggle: (id, name, checked) => controller.toggleSet(id, name, checked),

@@ -29,8 +29,10 @@ export class CanvasController {
   #removals;
   #sel = new SelectionSet(); // nodes and areas, several at once; a link or one item is `selection`
   view;
+  switches; // the session's toolbar switches: {hideActions, animate}
 
-  constructor({ editor, selection, ui, getSize, view = { x: 0, y: 0, k: 1 } }) {
+  constructor({ editor, selection, ui, getSize, view = { x: 0, y: 0, k: 1 }, switches = { hideActions: false, animate: true } }) {
+    this.switches = switches;
     this.#editor = editor;
     this.#selection = selection;
     this.#ui = ui;
@@ -53,7 +55,13 @@ export class CanvasController {
 
   // What to draw: the flow with a drag shown where it would land.
   snapshot() {
-    return buildSnapshot({ flow: this.#editor.state().flow, drag: this.#gestures.drag, areas: this.#areas, links: this.#links, sel: this.#sel, selection: this.selection, view: this.view });
+    return buildSnapshot({ flow: this.#editor.state().flow, drag: this.#gestures.drag, areas: this.#areas, links: this.#links, sel: this.#sel, selection: this.selection, view: this.view, switches: this.switches });
+  }
+
+  // Flips a toolbar switch (Hide actions, Animate links); it lasts for the session and only changes how the canvas draws.
+  toggleSwitch(name) {
+    this.switches = { ...this.switches, [name]: !this.switches[name] };
+    this.#ui.changed();
   }
 
   fit() {

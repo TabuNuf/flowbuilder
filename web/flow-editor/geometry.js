@@ -1,10 +1,11 @@
 // Node shapes and hit testing in world coordinates, with no DOM. A node's x and y are its centre.
-import { MIN_SCREEN, MIN_ACTION, MIN_CONDITION } from '/domain/flow/index.js';
+import { MIN_SCREEN, MIN_ACTION, MIN_CONDITION, MIN_NOTE } from '/domain/flow/index.js';
 
 const HALF = {
   screen: { hw: 80, hh: 32 },
   action: { hw: 40, hh: 40 },
   condition: { hw: 85, hh: 55 },
+  note: { hw: 80, hh: 48 },
 };
 
 export const HANDLE_RADIUS = 7;
@@ -49,7 +50,7 @@ export function dragSize(node, x, y) {
   if (node.type === 'action') {
     w = h = Math.max(MIN_ACTION, Math.round(Math.max(x - left, y - top)));
   } else {
-    const min = node.type === 'condition' ? MIN_CONDITION : MIN_SCREEN;
+    const min = node.type === 'condition' ? MIN_CONDITION : node.type === 'note' ? MIN_NOTE : MIN_SCREEN;
     w = Math.max(min.w, Math.round(x - left));
     h = Math.max(min.h, Math.round(y - top));
   }
