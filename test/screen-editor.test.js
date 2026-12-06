@@ -291,7 +291,7 @@ test("corner handles set width and height in px in one entry; a west corner keep
   assert.equal(editor.entries().length, before + 5, 'two resizes, the label added and made absolute, its resize');
 });
 
-test('arrow keys nudge an absolute element by 1 or 10 and move a relative one among its siblings; Delete on a linked one is refused', () => {
+test('arrow keys nudge an absolute element by 1 or 10 and move a relative one among its siblings; Delete on a linked one deletes its action', () => {
   const t = setup();
   const { editor, controller, play, notes, screen, box, elements } = t;
   const group = editor.addElement(screen, 'visualElement').id;
@@ -307,8 +307,9 @@ test('arrow keys nudge an absolute element by 1 or 10 and move a relative one am
   assert.deepEqual(rootIds(t), [play().id, group]);
   assert.equal(editor.entries().length, before + 2);
   assert.equal(controller.key('Delete'), true);
-  assert.deepEqual(notes, ['Delete the action to remove this element']);
-  assert.equal(controller.selected.length, 1);
+  assert.deepEqual(notes, []);
+  assert.equal(controller.selected.length, 0);
+  assert.equal(editor.state().flow.nodes.some((n) => n.type === 'action'), false, 'the action went with its element');
   const id = absoluteLabel(t);
   controller.select(id);
   controller.key('ArrowRight');
@@ -412,13 +413,13 @@ test('copy, paste and duplicate through the controller: after the selection, int
   assert.equal(pasted.type, 'button');
 });
 
-test('the element menu lists Copy, Paste, Duplicate and Delete, with Paste grey until something is copied and Delete grey on a generated element', async () => {
+test('the element menu lists Copy, Paste, Duplicate and Delete, with Paste grey until something is copied and Delete always on', async () => {
   const { elementMenuItems } = await import('../web/screen-editor/element-menu.js');
   const state = (items) => items.map((i) => `${i.id}:${i.enabled}`);
   assert.deepEqual(elementMenuItems().map((i) => i.label), ['Copy', 'Paste', 'Duplicate', 'Delete']);
   assert.deepEqual(state(elementMenuItems({ canPaste: false })), ['copy:true', 'paste:false', 'duplicate:true', 'delete:true']);
   assert.deepEqual(state(elementMenuItems({ canPaste: true })), ['copy:true', 'paste:true', 'duplicate:true', 'delete:true']);
-  assert.deepEqual(state(elementMenuItems({ canPaste: true, linked: true })), ['copy:true', 'paste:true', 'duplicate:true', 'delete:false']);
+  assert.deepEqual(state(elementMenuItems({ canPaste: true, linked: true })), ['copy:true', 'paste:true', 'duplicate:true', 'delete:true']);
 });
 
 test('the element menu offers "Use as default for <type>", and Reset only when one is stored', async () => {

@@ -208,16 +208,15 @@ export class ScreenSet {
 
   clearTypeDefault(type) { return this.#defaults.clear(type); }
 
-  // Removes the element with its children; refused while a generated element is among them.
+  // Removes the element with its children. Returns the ids of the actions of the generated elements among them (the
+  // element itself included): the caller deletes those from the flow, as one step with this.
   removeElement(screenId, elementId) {
     const screen = this.#screens[screenId];
     const found = screen && elementId !== ROOT_ID ? locate(screen.root, elementId) : null;
     if (!found) return refuse('No such element');
-    if (linked(found.element)) return refuse('Delete the action to remove this element');
-    const inside = flatten(found.element).find(linked);
-    if (inside) return refuse(`Delete the action "${inside.label}" first: its element is inside this one`);
+    const actionIds = [found.element, ...flatten(found.element)].filter(linked).map((e) => e.actionId);
     found.parent.children.splice(found.parent.children.indexOf(found.element), 1);
-    return { ok: true };
+    return { ok: true, actionIds };
   }
 
   // Makes a plain clickable element the generated element of `actionId`, or with null makes a generated one plain.

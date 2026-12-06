@@ -17,6 +17,12 @@ function each(items, fn) {
   return { ok: true };
 }
 
+// Deletes an element with its children and the action of every generated element among them, so the flow loses them too.
+function removeWithActions({ flow, screens }, screenId, id) {
+  const res = screens.removeElement(screenId, id);
+  return res.ok ? each(res.actionIds, (actionId) => flow.removeNode(actionId)) : res;
+}
+
 export const COMMANDS = {
   addNode: {
     label: (m, type, props = {}) => `Add ${type}${props.name ? ' ' + quote(props.name) : ''}`,
@@ -212,7 +218,7 @@ export const COMMANDS = {
   },
   removeElements: {
     label: (m, screenId, ids) => (ids.length === 1 ? `Delete ${quote(elementLabel(m, screenId, ids[0]))}` : 'Delete group'),
-    act: ({ screens }, screenId, ids) => each(ids, (id) => screens.removeElement(screenId, id)),
+    act: (m, screenId, ids) => each(ids, (id) => removeWithActions(m, screenId, id)),
   },
   setElementLabel: {
     label: (m, screenId, id, label) => `Relabel ${quote(elementLabel(m, screenId, id))} to ${quote(label)}`,
@@ -228,6 +234,6 @@ export const COMMANDS = {
   },
   removeElement: {
     label: (m, screenId, id) => `Delete ${quote(elementLabel(m, screenId, id))}`,
-    act: ({ screens }, screenId, id) => screens.removeElement(screenId, id),
+    act: (m, screenId, id) => removeWithActions(m, screenId, id),
   },
 };

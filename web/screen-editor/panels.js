@@ -102,10 +102,9 @@ export function createProperties(host, { onSize, onLabel, onType, onItems, onSty
         layout: layoutSection,
         colour: () => box.append(colourControl(props, onStyle)),
         delete: () => {
-          if (props.linked) box.append(el('p', 'se-note', '\u2197 Linked to an action. Delete the action in Flow mode to remove it.'));
+          if (props.linked) box.append(el('p', 'se-note', `\u2197 Deleting it also deletes the action ${props.label} from the flow.`));
           const del = el('button', 'se-delete', 'Delete');
           del.type = 'button';
-          del.disabled = props.linked;
           del.addEventListener('click', () => onDelete());
           box.append(del);
         },

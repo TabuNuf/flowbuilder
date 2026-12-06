@@ -115,7 +115,6 @@ test('a linked element changes type only among the clickable ones and cannot be 
   for (const type of CLICKABLE_TYPES) assert.equal(screens.setElementType(main, id, type).ok, true, type);
   assert.equal(el(screens, main, id).type, 'card');
   assert.equal(screens.setElementType(main, id, 'label').ok, false);
-  assert.match(screens.removeElement(main, id).reason, /Delete the action/);
   assert.equal(screens.setElementLabel(main, id, 'x').ok, false);
   assert.equal(kids(screens, main).length, 1);
 });
@@ -212,7 +211,7 @@ test('resizeElement sets width and height in px', () => {
   assert.equal(screens.resizeElement(main, id, 50, NaN).ok, false);
 });
 
-test('removeElement removes the subtree, refused while a linked element is inside', () => {
+test('removeElement removes the subtree and names the actions of the generated elements in it', () => {
   const { flow, screens, main } = setup();
   const panel = screens.addElement(main, 'panel').id;
   const inner = screens.addElement(main, 'panel', { parentId: panel }).id;
@@ -221,13 +220,12 @@ test('removeElement removes the subtree, refused while a linked element is insid
   screens.sync(flow);
   const button = kids(screens, main).at(-1).id;
   screens.placeElement(main, button, inner);
-  const before = screens.toJSON();
-  assert.match(screens.removeElement(main, panel).reason, /"Go".*inside/);
-  assert.deepEqual(screens.toJSON(), before);
-  screens.placeElement(main, button, 'root');
-  assert.equal(screens.removeElement(main, panel).ok, true);
-  assert.deepEqual(kids(screens, main).map((e) => e.id), [button]);
-  assert.equal(flatten(root(screens, main)).length, 1);
+  const action = el(screens, main, button).actionId;
+  assert.deepEqual(screens.removeElement(main, panel), { ok: true, actionIds: [action] });
+  assert.deepEqual(kids(screens, main).map((e) => e.id), []);
+  assert.equal(flatten(root(screens, main)).length, 0);
+  const again = screens.addElement(main, 'panel').id;
+  assert.deepEqual(screens.removeElement(main, again), { ok: true, actionIds: [] });
 });
 
 test('the style table has UI Toolkit names and defaults', () => {

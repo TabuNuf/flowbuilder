@@ -158,12 +158,9 @@ test('deleting a screen and restoring it brings back its layout, and both undo',
 });
 
 test('a refused change is returned, not recorded, and leaves the state alone', () => {
-  const { ed, main, button } = build();
+  const { ed, main } = build();
   const before = JSON.stringify(ed.state());
   const entries = ed.entries().length;
-  const res = ed.removeElement(main, button);
-  assert.equal(res.ok, false);
-  assert.match(res.reason, /action/);
   assert.equal(ed.addLink(main, main).ok, false);
   assert.equal(ed.entries().length, entries);
   assert.equal(JSON.stringify(ed.state()), before);
@@ -367,7 +364,7 @@ test('nudge, move and delete of one element are named for it; several are a grou
   assert.equal(elementsOf(ed, main).find((e) => e.id === label).style.left, 1);
 });
 
-test('removeElements takes whole subtrees in one step; a generated element inside refuses the lot and rolls back', () => {
+test('removeElements takes whole subtrees in one step; a generated element in one takes its action, and one undo brings all back', () => {
   const { ed, main, label, button } = build();
   const panel = ed.addElement(main, 'panel').id;
   const kid = ed.addElement(main, 'label', { parentId: panel }).id;
@@ -379,9 +376,23 @@ test('removeElements takes whole subtrees in one step; a generated element insid
   assert.equal(ed.placeElement(main, button, panel, 0).ok, true);
   const n = ed.entries().length;
   const mid = JSON.stringify(ed.state());
-  assert.equal(ed.removeElements(main, [label, panel]).ok, false, 'the panel holds the generated button now');
-  assert.equal(JSON.stringify(ed.state()), mid, 'the label is back too');
-  assert.equal(ed.entries().length, n, 'nothing recorded');
+  assert.equal(ed.removeElements(main, [label, panel]).ok, true, 'the panel holds the generated button now');
+  assert.equal(ed.state().flow.nodes.some((x) => x.type === 'action'), false, 'its action is gone');
+  assert.equal(ed.entries().length, n + 1, 'one step');
+  ed.undo();
+  assert.equal(JSON.stringify(ed.state()), mid, 'element and action are back');
+});
+
+test('removeElement on a generated element deletes its action in the same step', () => {
+  const { ed, main, button, play } = build();
+  const n = ed.entries().length;
+  assert.equal(ed.removeElement(main, button).ok, true);
+  assert.equal(ed.state().flow.nodes.some((x) => x.id === play), false);
+  assert.equal(elementsOf(ed, main).some((e) => e.id === button), false);
+  assert.equal(ed.entries().length, n + 1);
+  ed.undo();
+  assert.equal(ed.state().flow.nodes.some((x) => x.id === play), true);
+  assert.equal(elementsOf(ed, main).some((e) => e.id === button), true);
 });
 
 test('setTypeDefault and clearTypeDefault are one undo step each and are saved with the file', () => {

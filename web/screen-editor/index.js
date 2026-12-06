@@ -45,7 +45,7 @@ export function createScreenEditor({ selection, isTyping, isMod, notify }) {
         controller.select(id);
         if (controller.selectedId !== id) return;
         const p = controller.properties();
-        const items = elementMenuItems({ canPaste: clipboard.filled, linked: p?.linked, typeName: p?.typeName, hasDefault: Object.hasOwn(editor.state().defaults ?? {}, p?.type) });
+        const items = elementMenuItems({ canPaste: clipboard.filled, typeName: p?.typeName, hasDefault: Object.hasOwn(editor.state().defaults ?? {}, p?.type) });
         menu.open(e.clientX, e.clientY, items, (pick) => (pick === 'delete' ? controller.removeSelection() : controller.command(pick)));
       };
       const list = createScreenList(side, { onPick: (id) => controller.selectScreen(id) });
