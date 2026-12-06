@@ -82,7 +82,7 @@ Starts at the start screen, or at the screen selected in the flow. Clicking an e
 
 - Deleting a screen node moves it to the bin with its screen layout and the actions leaving it. Restoring puts them back; links to nodes that no longer exist are dropped.
 - Deleting an action removes it and its element from its screen.
-- Every change is recorded. Undo and redo step through them (Cmd-Z, Shift-Cmd-Z), and a history panel lists the changes by name so one can be returned to.
+- Every change is recorded. Undo and redo step through them (Cmd-Z, Shift-Cmd-Z, in every mode, but not while a text field has focus or a dialog is open), and a history panel lists the changes by name so one can be returned to. History and Bin open from the top bar.
 
 ## Files
 
@@ -103,3 +103,4 @@ Flow files on disk, in the flows folder, kept until Tabu deletes them. No person
 - 2026-12-06, EPIC-002: File menu behaviour written down (Files).
 - 2026-12-06, EPIC-002: Electron desktop app for macOS and Windows replaces the AppleScript launcher and the browser (Starting the app, Platforms, Files, Data).
 - 2026-12-06, EPIC-002: first version of this document, from the interview brief.
+- 2026-12-06, EPIC-002: undo shortcuts stay out of text fields and dialogs; History and Bin panels open from the top bar (Deleting, the bin and history).

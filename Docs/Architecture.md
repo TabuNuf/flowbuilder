@@ -33,7 +33,9 @@ Filled by the build tasks: one line per module, its job, its public surface, wha
 | `src/domain/history/` | The editor facade: holds the flow and screens, applies every change as a named command, syncs the screens, records session-only undo history (200 entries) | `Editor`: commands (`addNode`, `renameNode`, `moveNode`, `addLink`, `removeLink`, `removeNode`, `restoreFromBin`, `setStartScreen`, `setNodeCondition`, `setActionSets`, `setCondition`, `setCanvasSize`, `addElement`, `insertPattern`, `moveElement`, `resizeElement`, `setElementLabel`, `setElementItems`, `setElementType`, `removeElement`), `run(label, fn)`, `undo`, `redo`, `entries()`, `jumpTo(i)`, `index`, `canUndo`, `canRedo`, `state()`, `onChanged(handler)`, `load(json)`, `reset()`, `toJSON()` | |
 | `src/store/` | Flow files in the flows folder (created on first save): list, read, write; resolves every path and refuses anything outside the folder | `FlowFolder(dir)`: `list()`, `read(name)`, `write(name, text)`; throws `FlowFileError` with `code` `bad-name`, `outside` or `not-found` | the folder |
 | `src/server/` | Serves `web/` at `/` and the domain at `/domain/` on 127.0.0.1; the flow files API `GET /api/flows`, `GET` and `PUT /api/flows/<name>`; refuses writes with a foreign Host or Origin | `createServer({webDir, domainDir, flows})` returning `listen(port)` → `{url, close()}` | web, domain, the `FlowFolder` |
-| `web/shell/` | Top bar (a slot for the File menu, Flow, Screens, Play), mode switching, `isMod` shortcut helper | `createShell({container, modes, editor, events, selection})` → `select(name)`, `fileSlot`; `isMod(event)` (from `keys.js`); emits `mode-changed {mode, screenId}` | container, modes, editor, events, selection |
+| `web/shell/` | Top bar (a slot for the File menu, Flow, Screens, Play, then the History and Bin buttons), mode switching, the panel dock, `isMod` shortcut helper, and the undo and redo keys (Mod-Z, Shift-Mod-Z; ignored while a text field has focus or a dialog is open) | `createShell({container, modes, panels, editor, events, selection})` → `select(name)`, `fileSlot`; `isMod(event)`, `historyShortcut`, `isTyping`, `createHistoryKeys` (from `keys.js`); emits `mode-changed {mode, screenId}` | container, modes, panels, editor, events, selection |
+| `web/history-panel/` | The history panel, opened from the top bar in every mode: the changes by name, newest first, the undone ones dimmed; a click calls `editor.jumpTo`. `rows.js` is the DOM-free list | `createHistoryPanel()` → `{name: 'history', label, mount(container, editor), unmount()}`; `historyRows(entries, index)` | |
+| `web/bin-panel/` | The bin panel: deleted screens with the actions that went with them; Restore calls `editor.restoreFromBin` (layout included) and says how many links were dropped. `rows.js` is the DOM-free list | `createBinPanel()` → `{name: 'bin', label, mount(container, editor), unmount()}`; `binRows(flow)`, `restoreNote(result)` | |
 | `web/files/` | The File menu: new, open, save (Cmd-S), export, the flow's name with an unsaved dot; talks to `/api/flows` and the Editor only | `createFiles({editor, isMod})` → `mount(container)`, `unmount()`, `controller` | the editor, `isMod` |
 | `web/events/` | Event bus carrying facts between page modules | `createEvents()` → `on`, `emit` | |
 | `web/flow-editor/` | Flow mode: the SVG node canvas. Add (toolbar), drag, rename in place, delete, make start screen, connect by dragging from an edge handle (true then false from a condition, swap from the link's menu), pan and zoom; selecting a screen calls `selection.select(id)`. Pure parts (`geometry.js`, `viewport.js`, `links.js`, `actions.js`) and a DOM-free `CanvasController`; `render.js` and `chrome.js` are thin DOM | `createFlowEditor({selection})` → `{name: 'flow', mount(container, editor), unmount()}` | the selection |
@@ -155,6 +157,19 @@ classDiagram
     ScreenEditor --> ScreenController : creates
     ScreenController --> Editor : every change through it
     ScreenController --> Selection : opens the selected screen
+    class HistoryPanel {
+        +mount(container, editor)
+        +unmount()
+    }
+    class BinPanel {
+        +mount(container, editor)
+        +unmount()
+    }
+    HistoryPanel --> Editor : entries, jumpTo
+    BinPanel --> Editor : restoreFromBin
+    Shell --> HistoryPanel : opens from the top bar
+    Shell --> BinPanel : opens from the top bar
+    Shell --> Editor : undo and redo keys
     class Events {
         +on(name, handler)
         +emit(name, data)
@@ -162,6 +177,8 @@ classDiagram
     WebMain --> Shell : creates
     WebMain --> Events : creates
     WebMain --> Mode : creates flow editor, screens, play
+    WebMain --> HistoryPanel : creates, gives to the shell
+    WebMain --> BinPanel : creates, gives to the shell
     WebMain --> Selection : creates, passes to the shell and each mode
     WebMain --> Editor : creates
     WebMain --> FileController : creates via createFiles
