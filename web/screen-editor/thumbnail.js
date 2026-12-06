@@ -21,7 +21,7 @@ export function thumbnailPlan(kind, id) {
   } else {
     return null;
   }
-  const root = { id: 'thumb-frame', type: 'group', style: { width: w, height: h }, children: [piece] };
+  const root = { id: 'thumb-frame', type: 'visualElement', style: { width: w, height: h }, children: [piece] };
   const scale = Math.min(THUMB.w / w, THUMB.h / h);
   return { root, elements: [piece, ...flatten(piece)], w, h, scale, dx: (THUMB.w - w * scale) / 2, dy: (THUMB.h - h * scale) / 2 };
 }

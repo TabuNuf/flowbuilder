@@ -58,13 +58,13 @@ test('every pattern inserts its subtree in one undo step named for it, as the la
   }
 });
 
-test('the popup is a group holding a backdrop and a panel with title, body text and a close button', () => {
+test('the popup is a visual element holding a backdrop and a panel with title, body text and a close button', () => {
   const types = (n) => [n.type, ...n.children.flatMap(types)];
-  assert.deepEqual(types(PATTERNS.popup.root), ['group', 'backdrop', 'panel', 'heading', 'paragraph', 'button']);
+  assert.deepEqual(types(PATTERNS.popup.root), ['visualElement', 'backdrop', 'panel', 'heading', 'paragraph', 'button']);
   assert.ok(COMPONENTS.backdrop);
   assert.equal(COMPONENTS.backdrop.palette, false);
   assert.equal(describeElement({ id: 'x', type: 'backdrop', label: '', x: 0, y: 0, w: 1, h: 1 }).cls, 'wf wf-backdrop');
-  assert.equal(describeElement({ id: 'x', type: 'group', label: 'G', x: 0, y: 0, w: 1, h: 1 }).children.length, 0, 'a group draws nothing of its own');
+  assert.equal(describeElement({ id: 'x', type: 'visualElement', label: 'G', x: 0, y: 0, w: 1, h: 1 }).children.length, 0, 'a group draws nothing of its own');
 });
 
 test('a pattern dropped at an insertion point goes there; unknown patterns add nothing', () => {

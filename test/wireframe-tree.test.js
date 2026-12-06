@@ -37,12 +37,12 @@ test('parts sit in a layer before the children, so they draw behind them', () =>
   assert.match(css, /\.wf-parts \{[^}]*position: absolute; inset: 0/);
 });
 
-test('a group draws nothing, and gets its outline class only when editing', () => {
-  const root = el('root', 'panel', {}, [el('g', 'group', {}, [el('c', 'label')])]);
+test('a visual element draws nothing, and gets its outline class only when editing', () => {
+  const root = el('root', 'panel', {}, [el('g', 'visualElement', {}, [el('c', 'label')])]);
   const plain = find(describeScreen(root), 'g');
-  assert.equal(plain.cls, 'wf wf-group');
+  assert.equal(plain.cls, 'wf wf-visualElement');
   assert.ok(!plain.children.some((c) => c.cls === 'wf-parts'));
-  assert.equal(find(describeScreen(root, { editing: true }), 'g').cls, 'wf wf-group wf-edit');
+  assert.equal(find(describeScreen(root, { editing: true }), 'g').cls, 'wf wf-visualElement wf-edit');
 });
 
 test('a linked element is marked wf-linked, and shows the link mark only when asked', () => {
@@ -51,4 +51,9 @@ test('a linked element is marked wf-linked, and shows the link mark only when as
   assert.match(k.cls, /wf-linked/);
   assert.ok(!JSON.stringify(k).includes('wf-link-mark'));
   assert.ok(JSON.stringify(find(describeScreen(root, { showLinkMark: true }), 'k')).includes('wf-link-mark'));
+});
+
+test('a visual element draws its background colour inline, and no other element type is special', () => {
+  const root = el('root', 'panel', {}, [el('v', 'visualElement', { backgroundColor: '#ffcc00', width: 10 })]);
+  assert.equal(find(describeScreen(root), 'v').style.backgroundColor, '#ffcc00');
 });

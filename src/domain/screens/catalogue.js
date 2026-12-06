@@ -30,7 +30,7 @@ export const COMPONENTS = deepFreeze({
   list: c('List', 320, 180, 'List', { items: ['Item 1', 'Item 2', 'Item 3'] }),
   tabs: c('Tabs', 360, 44, 'Tabs', { items: ['Tab 1', 'Tab 2', 'Tab 3'] }),
   panel: c('Panel', 400, 300, 'Panel'),
-  group: c('Group', 320, 200, 'Group'), // an empty container; the wireframe draws nothing for it
+  visualElement: c('Visual element', 320, 200, 'Visual element'), // UI Toolkit's plain container; only its background colour is drawn
   listItem: c('List item', 320, 56, 'List item', { palette: false }),
   card: c('Card', 240, 160, 'Card', { palette: false }),
   backdrop: c('Backdrop', 560, 400, 'Backdrop', { palette: false }),
@@ -56,7 +56,7 @@ const gap = { marginBottom: 16 };
 export const PATTERNS = deepFreeze({
   popup: {
     name: 'Popup', w: 560, h: 400,
-    root: node('group', 'Popup', { ...ABSOLUTE_FILL, justifyContent: 'center', alignItems: 'center' }, [
+    root: node('visualElement', 'Popup', { ...ABSOLUTE_FILL, justifyContent: 'center', alignItems: 'center' }, [
       node('backdrop', 'Backdrop', ABSOLUTE_FILL),
       node('panel', 'Popup', { width: 480, height: 320, paddingLeft: 24, paddingTop: 24, paddingRight: 24, paddingBottom: 24 }, [
         node('heading', 'Popup title', { width: 432, ...gap }),
@@ -70,7 +70,7 @@ export const PATTERNS = deepFreeze({
     root: node('panel', 'Confirm', { width: 480, height: 240, paddingLeft: 24, paddingTop: 24, paddingRight: 24, paddingBottom: 24 }, [
       node('heading', 'Are you sure?', { width: 432, ...gap }),
       node('paragraph', 'This cannot be undone.', { width: 432, height: 60, ...gap }),
-      node('group', 'Buttons', { width: 432, height: 48, flexDirection: 'row', justifyContent: 'space-between' }, [
+      node('visualElement', 'Buttons', { width: 432, height: 48, flexDirection: 'row', justifyContent: 'space-between' }, [
         node('negative', 'Cancel'),
         node('positive', 'Confirm'),
       ]),
@@ -91,14 +91,14 @@ export const PATTERNS = deepFreeze({
   },
   settingsRow: {
     name: 'Settings row', w: 480, h: 48,
-    root: node('group', 'Setting row', { width: 480, height: 48, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, [
+    root: node('visualElement', 'Setting row', { width: 480, height: 48, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, [
       node('label', 'Setting', { width: 240 }),
       node('toggle', 'On'),
     ]),
   },
   listWithItems: {
     name: 'List with items', w: 320, h: 244,
-    root: node('group', 'List with items', { width: 320, height: 244 }, [
+    root: node('visualElement', 'List with items', { width: 320, height: 244 }, [
       node('heading', 'List', { marginBottom: 8 }),
       node('listItem', 'Item 1', { marginBottom: 8 }),
       node('listItem', 'Item 2', { marginBottom: 8 }),
@@ -107,7 +107,7 @@ export const PATTERNS = deepFreeze({
   },
   cardGrid: {
     name: 'Card grid', w: 512, h: 336,
-    root: node('group', 'Card grid', { width: 512, height: 336, flexDirection: 'row', flexWrap: 'wrap' }, [
+    root: node('visualElement', 'Card grid', { width: 512, height: 336, flexDirection: 'row', flexWrap: 'wrap' }, [
       node('card', 'Card 1', { marginRight: 32, marginBottom: 16 }),
       node('card', 'Card 2', { marginBottom: 16 }),
       node('card', 'Card 3', { marginRight: 32 }),

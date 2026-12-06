@@ -30,7 +30,9 @@ export function isScreenTree(root) {
 }
 
 // Fills in a missing style or children on every node, so later code never checks for them.
+// A `group` (saved before it was renamed) becomes a visual element.
 export function normalise(node) {
+  if (node.type === 'group') node.type = 'visualElement';
   node.style ??= {};
   node.children ??= [];
   node.children.forEach(normalise);

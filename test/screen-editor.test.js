@@ -173,7 +173,7 @@ test('a screen shows its linked button; pressing selects it and offers its prope
 
 test('a click selects a child of the current level and a double press steps in; select() picks any element', () => {
   const { editor, controller, screen, box } = setup();
-  const group = editor.addElement(screen, 'group').id;
+  const group = editor.addElement(screen, 'visualElement').id;
   const inner = editor.addElement(screen, 'button', { parentId: group }).id;
   controller.onModelChanged();
   const at = { x: box(inner).x + 40, y: box(inner).y + 20 }; // away from the corners, which grab the handles
@@ -205,7 +205,7 @@ const rootIds = (t) => t.editor.state().screens[t.screen].root.children.map((c) 
 test('dragging a relative element shows the insertion line, then moves it into another container in one entry', () => {
   const t = setup();
   const { editor, controller, screen, play, box, elements } = t;
-  const group = editor.addElement(screen, 'group').id;
+  const group = editor.addElement(screen, 'visualElement').id;
   controller.onModelChanged();
   const b = box(play().id);
   const before = editor.entries().length;
@@ -295,7 +295,7 @@ test("corner handles set width and height in px in one entry; a west corner keep
 test('arrow keys nudge an absolute element by 1 or 10 and move a relative one among its siblings; Delete on a linked one is refused', () => {
   const t = setup();
   const { editor, controller, play, notes, screen, box, elements } = t;
-  const group = editor.addElement(screen, 'group').id;
+  const group = editor.addElement(screen, 'visualElement').id;
   controller.onModelChanged();
   assert.equal(controller.key('ArrowRight'), false, 'nothing selected');
   const b = box(play().id);

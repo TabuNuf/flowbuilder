@@ -233,7 +233,7 @@ test('removeElement removes the subtree, refused while a linked element is insid
 test('the style table has UI Toolkit names and defaults', () => {
   assert.deepEqual(STYLE_KEYS, ['position', 'left', 'top', 'right', 'bottom', 'width', 'height', 'minWidth', 'minHeight', 'maxWidth', 'maxHeight',
     'flexDirection', 'flexWrap', 'justifyContent', 'alignItems', 'alignContent', 'alignSelf', 'flexGrow', 'flexShrink', 'flexBasis',
-    'marginLeft', 'marginTop', 'marginRight', 'marginBottom', 'paddingLeft', 'paddingTop', 'paddingRight', 'paddingBottom']);
+    'marginLeft', 'marginTop', 'marginRight', 'marginBottom', 'paddingLeft', 'paddingTop', 'paddingRight', 'paddingBottom', 'backgroundColor']);
   const d = resolveStyle({});
   assert.deepEqual([d.position, d.flexDirection, d.alignItems, d.flexGrow, d.flexShrink, d.width, d.left, d.marginTop, d.maxWidth], ['relative', 'column', 'stretch', 0, 1, 'auto', 'auto', 0, 'none']);
   assert.equal(resolveStyle({ flexGrow: 3 }).flexGrow, 3);
@@ -260,7 +260,7 @@ test('parseLength reads auto, px numbers and percentages, and says why a length 
 
 test('the catalogue has the components, patterns and sizes of the design, each component with its starting style', () => {
   const palette = Object.entries(COMPONENTS).filter(([, c]) => c.palette).map(([t]) => t);
-  assert.deepEqual(palette, ['label', 'heading', 'paragraph', 'button', 'positive', 'negative', 'toggle', 'checkbox', 'radioGroup', 'dropdown', 'textField', 'slider', 'progressBar', 'imagePlaceholder', 'icon', 'divider', 'list', 'tabs', 'panel', 'group']);
+  assert.deepEqual(palette, ['label', 'heading', 'paragraph', 'button', 'positive', 'negative', 'toggle', 'checkbox', 'radioGroup', 'dropdown', 'textField', 'slider', 'progressBar', 'imagePlaceholder', 'icon', 'divider', 'list', 'tabs', 'panel', 'visualElement']);
   assert.deepEqual(Object.keys(PATTERNS), ['popup', 'confirmDialog', 'headerBar', 'tabBar', 'settingsRow', 'listWithItems', 'cardGrid', 'toast']);
   assert.deepEqual(SIZE_PRESETS.map((p) => [p.w, p.h]), [[1920, 1080], [1280, 720], [390, 844]]);
   for (const c of Object.values(COMPONENTS)) {
@@ -269,7 +269,7 @@ test('the catalogue has the components, patterns and sizes of the design, each c
   }
   const types = (n) => [n.type, ...n.children.flatMap(types)];
   for (const p of Object.values(PATTERNS)) for (const t of types(p.root)) assert.ok(COMPONENTS[t]);
-  assert.deepEqual([COMPONENTS.group.name, COMPONENTS.group.w, COMPONENTS.group.h], ['Group', 320, 200]);
+  assert.deepEqual([COMPONENTS.visualElement.name, COMPONENTS.visualElement.w, COMPONENTS.visualElement.h], ['Visual element', 320, 200]);
   assert.throws(() => { COMPONENTS.label.w = 1; });
   assert.throws(() => { COMPONENTS.label.style.width = 1; });
 });
@@ -297,7 +297,7 @@ test('every pattern inserts as one element with children, at the index, and retu
   assert.deepEqual(flatten(el(screens, main, tab.id)).at(-1).items, COMPONENTS.tabs.items);
 });
 
-test('the popup is an absolute group filling the screen, with a backdrop filling it and a padded column panel', () => {
+test('the popup is an absolute visual element filling the screen, with a backdrop filling it and a padded column panel', () => {
   const { screens, main } = setup();
   const { id } = screens.insertPattern(main, 'popup');
   const popup = el(screens, main, id);
@@ -361,7 +361,7 @@ test('an old-form file is reflowed: root children by y then x, px sizes, one gro
   assert.deepEqual(r.children.map((e) => e.id), ['e3', 'e9', 'e1']);
   assert.deepEqual(r.children[0], { id: 'e3', type: 'heading', label: 'Title', style: { width: 320, height: 44 }, children: [] });
   const group = r.children[1];
-  assert.equal(group.type, 'group');
+  assert.equal(group.type, 'visualElement');
   assert.deepEqual(group.children.map((e) => e.id), ['e5', 'e4', 'e6'], 'y then x inside the group');
   assert.deepEqual(group.children[0].style, { width: 100, height: 50 });
   assert.equal(r.children[2].actionId, 'a1', 'a linked element keeps its action');
@@ -376,6 +376,30 @@ test('an old-form file is reflowed: root children by y then x, px sizes, one gro
 test('a binned old-form layout is put back reflowed', () => {
   const set = new ScreenSet();
   assert.equal(set.put('s1', structuredClone(OLD_FORM_FILE.screens.s1)).ok, true);
-  assert.deepEqual(set.get('s1').root.children.map((e) => e.type), ['heading', 'group', 'button']);
+  assert.deepEqual(set.get('s1').root.children.map((e) => e.type), ['heading', 'visualElement', 'button']);
   assert.equal(set.put('s1', { size: { w: 1, h: 1 } }).ok, false);
+});
+
+test('a saved group loads as a visual element, in fromJSON and put', () => {
+  const tree = { id: 'root', type: 'screen', style: {}, children: [{ id: 'e1', type: 'group', label: 'Group', style: {}, children: [{ id: 'e2', type: 'group', style: {}, children: [] }] }] };
+  const set = ScreenSet.fromJSON({ seq: 2, screens: { s1: { size: { w: 1920, h: 1080 }, root: JSON.parse(JSON.stringify(tree)) } } });
+  assert.deepEqual(flatten(set.get('s1').root).map((e) => e.type), ['visualElement', 'visualElement']);
+  set.put('s2', { size: { w: 1920, h: 1080 }, root: JSON.parse(JSON.stringify(tree)) });
+  assert.equal(set.get('s2').root.children[0].type, 'visualElement');
+});
+
+test('backgroundColor takes #rrggbb (lower-cased), is refused otherwise and cleared by null', () => {
+  const { screens, main } = setup();
+  const id = screens.addElement(main, 'visualElement').id;
+  assert.equal(screens.setElementStyle(main, id, { backgroundColor: '#AABBCC' }).ok, true);
+  assert.equal(el(screens, main, id).style.backgroundColor, '#aabbcc');
+  for (const bad of ['red', '#abc', '', 5, '#gggggg']) {
+    const r = screens.setElementStyle(main, id, { backgroundColor: bad });
+    assert.equal(r.ok, false, String(bad));
+    assert.match(r.reason, /#rrggbb/);
+  }
+  assert.equal(el(screens, main, id).style.backgroundColor, '#aabbcc');
+  assert.equal(screens.setElementStyle(main, id, { backgroundColor: null }).ok, true);
+  assert.equal('backgroundColor' in el(screens, main, id).style, false);
+  assert.equal(screens.setElementStyle(main, 'root', { backgroundColor: '#ffffff' }).ok, false, 'the screen root takes container settings only');
 });

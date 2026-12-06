@@ -28,7 +28,7 @@ export const RENDERERS = {
   list: (e) => itemsOf(e).map((item) => part('wf-row', item)),
   tabs: (e) => itemsOf(e).map((item, i) => part(i === 0 ? 'wf-tab wf-on' : 'wf-tab', item)),
   panel: (e) => [part('wf-caption', e.label)],
-  group: () => [], // a container with no drawing of its own
+  visualElement: () => [], // a container with no drawing of its own
   listItem: (e) => [part('wf-thumb'), part('wf-text', e.label), part('wf-chevron')],
   card: (e) => [part('wf-cross'), part('wf-text', e.label)],
   backdrop: () => [], // a dimmed layer behind a popup
@@ -43,7 +43,7 @@ export function cssOf(style = {}) {
 
 // One element's box: its parts in a layer behind, then `children` (already described) in flow order.
 function box(element, { showLinkMark = false, editing = false } = {}, style, children = []) {
-  const isGroup = element.type === 'group';
+  const isGroup = element.type === 'visualElement';
   const parts = isGroup ? [] : (RENDERERS[element.type] ?? RENDERERS.panel)(element);
   if (showLinkMark && element.actionId !== undefined) parts.push(part('wf-link-mark', '↗'));
   const cls = ['wf', `wf-${element.type}`];
@@ -64,7 +64,7 @@ export function describeElement(element, options) {
 }
 
 // The shape of a screen tree: nested boxes carrying each element's flex style, for the browser to lay out.
-// options: showLinkMark (a mark on linked elements), editing (group outlines show).
+// options: showLinkMark (a mark on linked elements), editing (visual element outlines show).
 export function describeScreen(root, options = {}) {
   const walk = (node) => box(node, options, cssOf(node.style), (node.children ?? []).map(walk));
   const shape = walk(root);

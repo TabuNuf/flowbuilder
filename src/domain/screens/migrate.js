@@ -13,7 +13,7 @@ const toChild = (old) => {
 
 export const isOldScreen = (s) => !!s && Array.isArray(s.elements) && s.root === undefined;
 
-// Each old group becomes one `group` element where its first member sorts; members keep y-then-x order inside it.
+// Each old group becomes one `visualElement` where its first member sorts; members keep y-then-x order inside it.
 export function migrateScreen(screen, seq) {
   const sorted = [...screen.elements].sort(byPosition);
   const groups = new Map();
@@ -22,7 +22,7 @@ export function migrateScreen(screen, seq) {
     if (old.groupId === undefined) { children.push(toChild(old)); continue; }
     let group = groups.get(old.groupId);
     if (!group) {
-      group = { id: `e${++seq}`, type: 'group', label: 'Group', style: {}, children: [] };
+      group = { id: `e${++seq}`, type: 'visualElement', label: 'Visual element', style: {}, children: [] };
       groups.set(old.groupId, group);
       children.push(group);
     }
