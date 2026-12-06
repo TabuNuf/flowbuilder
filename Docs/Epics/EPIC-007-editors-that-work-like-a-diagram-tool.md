@@ -3,7 +3,7 @@
 In short: Flow and Screens handle like standard diagram and layout tools, so a large menu flow can be laid out, linked and repeated without busywork.
 Why it exists: Tabu's own session in Flow Builder on the Rabbit Rocket Racing menus, 2026-12-06, found a stuck relative element, no way to link a button from Screens, no copy or defaults for elements, and a flow canvas that cannot be organised as in draw.io or yEd.
 
-Status: Planned
+Status: Active
 Design: Design.md, sections Flow and Screens
 Order: after EPIC-003
 Source: own session 2026-12-06, ~/Documents/ScreenCaptures/Bandicam_20261206_161053.mp4, transcript Bandicam_20261206_161053_1796570115937_1796570116055.txt, frames in Bandicam_20261206_161053_frames/
