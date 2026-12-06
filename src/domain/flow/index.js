@@ -5,7 +5,7 @@ export { next, startScreenId } from './navigate.js';
 export { conditionEntries } from './conditions.js';
 export { LINE_STYLES, WEIGHTS, MIN_SCREEN } from './linkrules.js';
 export { MIN_AREA } from './areas.js';
-import { cleanNames, usedNames } from './conditions.js';
+import { ConditionValues, cleanNames } from './conditions.js';
 import { MIN_SCREEN, actionScreenOf, applyLinkStyle, checkLink } from './linkrules.js';
 import { Areas } from './areas.js';
 
@@ -21,7 +21,7 @@ export class FlowGraph {
   #nodes = [];
   #links = [];
   #bin = [];
-  #conditions = {};
+  #conditions = new ConditionValues();
   #startScreenId = null;
   #areas = new Areas();
 
@@ -47,7 +47,7 @@ export class FlowGraph {
 
   // Every condition name used by a condition node or an action, with its current value.
   conditionList() {
-    return this.#usedConditions().sort((a, b) => a.localeCompare(b)).map((name) => ({ name, value: this.#conditions[name] === true }));
+    return this.#conditions.list(this.#nodes);
   }
 
   addNode(type, { name, x = 0, y = 0, condition, sets } = {}) {
@@ -120,18 +120,12 @@ export class FlowGraph {
   }
 
   setCondition(name, value) {
-    if (typeof value !== 'boolean') return refuse('A condition is true or false');
-    if (!this.#usedConditions().includes(name)) return refuse('No node uses that condition');
-    this.#conditions[name] = value;
-    return { ok: true };
+    return this.#conditions.set(this.#nodes, name, value);
   }
 
   // Forgets a condition name that no node uses any more, with its value.
   removeCondition(name) {
-    if (this.#usedConditions().includes(name)) return refuse('A node still uses that condition');
-    if (!(name in this.#conditions)) return refuse('No such condition');
-    delete this.#conditions[name];
-    return { ok: true };
+    return this.#conditions.remove(this.#nodes, name);
   }
 
   setStartScreen(id) {
@@ -240,7 +234,7 @@ export class FlowGraph {
       startScreenId: this.#startScreenId,
       nodes: this.#nodes,
       links: this.#links,
-      conditions: this.#conditions,
+      conditions: this.#conditions.toJSON(),
       bin: this.#bin,
       ...(this.#areas.list().length ? { areas: this.#areas.list() } : {}),
     });
@@ -265,7 +259,7 @@ export class FlowGraph {
     graph.#nodes = copy(nodes);
     graph.#links = copy(links);
     graph.#bin = copy(bin);
-    graph.#conditions = copy(data.conditions ?? {});
+    graph.#conditions = ConditionValues.fromJSON(data.conditions);
     graph.#startScreenId = start;
     if (data.areas !== undefined) graph.#areas = Areas.fromJSON(data.areas);
     graph.#syncConditions();
@@ -279,12 +273,7 @@ export class FlowGraph {
     this.#links = this.#links.filter((l) => !ids.includes(l.from) && !ids.includes(l.to));
   }
 
-  #usedConditions() { return usedNames(this.#nodes); }
-
-  // A value stays in the file until changed, so names are added here and never pruned.
-  #syncConditions() {
-    for (const name of this.#usedConditions()) if (!(name in this.#conditions)) this.#conditions[name] = false;
-  }
+  #syncConditions() { this.#conditions.sync(this.#nodes); }
 
   #checkLink(from, to, exit) { return checkLink(this.#nodes, this.#links, from, to, exit); }
 }

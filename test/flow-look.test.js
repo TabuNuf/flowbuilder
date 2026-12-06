@@ -97,7 +97,7 @@ test('only the selected node gets a dashed outline, a few pixels outside its sha
 
 test('the stylesheet dashes the outline in the accent and drops the thick selected border', async () => {
   const { readFile } = await import('node:fs/promises');
-  const css = await readFile(new URL('../web/styles.css', import.meta.url), 'utf8');
+  const css = (await readFile(new URL('../web/styles.css', import.meta.url), 'utf8')) + (await readFile(new URL('../web/flow-editor/flow-editor.css', import.meta.url), 'utf8'));
   assert.match(css, /\.node \.outline \{[^}]*stroke: var\(--accent\)[^}]*stroke-dasharray/);
   assert.doesNotMatch(css, /\.node\.selected \.shape \{[^}]*stroke-width/);
   assert.match(css, /\.paper-dot \{ fill: var\(--[a-z-]+\)/);
@@ -105,7 +105,7 @@ test('the stylesheet dashes the outline in the accent and drops the thick select
 
 test('the canvas is marker on paper: darker hover, accent selection, handwritten labels', async () => {
   const { readFile } = await import('node:fs/promises');
-  const css = await readFile(new URL('../web/styles.css', import.meta.url), 'utf8');
+  const css = (await readFile(new URL('../web/styles.css', import.meta.url), 'utf8')) + (await readFile(new URL('../web/flow-editor/flow-editor.css', import.meta.url), 'utf8'));
   const tokens = await readFile(new URL('../web/tokens.css', import.meta.url), 'utf8');
   assert.match(css, /@font-face \{[^}]*'Patrick Hand'[^}]*\/fonts\/PatrickHand-Regular\.ttf/);
   assert.match(css, /\.node:hover \.shape \{ stroke: var\(--marker-strong\)/);

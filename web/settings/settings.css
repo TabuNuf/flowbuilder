@@ -1,0 +1,3 @@
+.settings-group { margin: 0; padding: 0; border: 0; }
+.settings-group legend { padding: 0; margin-bottom: 6px; color: var(--text-muted); font-size: 13px; }
+.settings-group label { display: block; padding: 3px 0; cursor: pointer; }

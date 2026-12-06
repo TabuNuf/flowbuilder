@@ -1,0 +1,108 @@
+.flow-editor { position: absolute; inset: 16px; display: flex; flex-direction: column; gap: 8px; }
+.flow-toolbar { display: flex; gap: 8px; }
+.flow-body { flex: 1; min-height: 0; display: flex; gap: 12px; }
+.flow-side { flex: none; width: 240px; min-height: 0; overflow-y: auto; padding: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+.flow-properties { margin-bottom: 12px; }
+.cond-list label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+.cond-list li.greyed { color: var(--text-muted); }
+.cond-list li.greyed label { cursor: default; }
+.cond-list li.greyed button { border-color: var(--border); }
+.flow-toolbar button, .flow-menu button {
+  padding: 4px 12px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+.flow-toolbar button { display: inline-flex; align-items: center; gap: 6px; }
+.shape-icon { flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; }
+.flow-toolbar button:hover, .flow-menu button:hover { background: var(--surface-raised); }
+.flow-canvas-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.flow-canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; cursor: grab; }
+.area .area-body { fill: var(--marker-wash); fill-opacity: 0.6; stroke: var(--marker-soft); stroke-width: 1.75; stroke-linejoin: round; }
+.area .area-title { fill: var(--marker-wash); cursor: move; }
+.area:hover .area-body { stroke: var(--marker-strong); }
+.area .area-name { fill: var(--marker); font: 17px var(--hand); dominant-baseline: central; pointer-events: none; }
+.area .outline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
+.area .resize-handle { fill: var(--paper); stroke: var(--accent); stroke-width: 2; cursor: nwse-resize; }
+.flow-canvas.drawing-area { cursor: crosshair; }
+.node { cursor: move; }
+.node .shape { fill: var(--paper); stroke: var(--marker); stroke-width: 2.25; stroke-linejoin: round; }
+.node:hover .shape { stroke: var(--marker-strong); }
+.node.selected .shape { stroke: var(--accent); }
+.node .outline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
+.paper { pointer-events: none; }
+.paper-dot { fill: var(--paper-dot); }
+.node text { fill: var(--marker); font: 17px var(--hand); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.node text.sub { fill: var(--marker-soft); font-size: 13px; }
+.node .start-marker { fill: var(--accent); }
+.node .handle { fill: var(--accent); opacity: 0; cursor: crosshair; }
+.node:hover .handle, .node.selected .handle { opacity: 1; }
+.node .resize-handle { fill: var(--paper); stroke: var(--accent); stroke-width: 2; cursor: nwse-resize; }
+.flow-edit {
+  position: absolute;
+  padding: 4px 8px;
+  color: var(--text);
+  background: var(--bg);
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  font: inherit;
+  text-align: center;
+}
+.flow-menu {
+  position: absolute;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px var(--shadow);
+}
+.flow-menu button { display: block; width: 100%; border-color: transparent; text-align: left; }
+.flow-drop button { display: flex; align-items: center; gap: 6px; }
+.flow-drop-reason { max-width: 240px; padding: 4px 8px; color: var(--text-muted); font-size: 13px; }
+.flow-notice {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  max-width: 80%;
+  padding: 8px 14px;
+  color: var(--accent-text);
+  background: var(--accent);
+  border-radius: 6px;
+}
+
+.link .line { fill: none; stroke: var(--marker); stroke-width: 2.25; stroke-linecap: round; }
+.link:hover .line { stroke: var(--marker-strong); }
+.link.selected .line { stroke: var(--accent); stroke-width: 4; }
+.link.bold .line { stroke-width: 3.5; }
+.link.selected.bold .line { stroke-width: 5; }
+.link { cursor: pointer; }
+.link-properties .link-flip { margin: 0 0 10px; }
+.arrow { fill: var(--marker); }
+.arrow-selected { fill: var(--accent); }
+.link-label {
+  fill: var(--marker-soft);
+  font: 15px var(--hand);
+  text-anchor: middle;
+  stroke: var(--paper);
+  stroke-width: 4px;
+  paint-order: stroke;
+  pointer-events: none;
+}
+.link.selected .link-label { fill: var(--marker); }
+.draft { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
+.node.link-target .shape { stroke: var(--accent); stroke-width: 4; stroke-dasharray: 6 3; }
