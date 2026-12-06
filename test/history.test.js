@@ -30,6 +30,7 @@ const CASES = {
   setNodeCondition: (c) => [c.cond, 'Cheats'],
   setActionSets: (c) => [c.play, ['Seen intro']],
   setCondition: (c) => ['Developer mode', true],
+  removeCondition: (c) => { c.ed.setNodeCondition(c.cond, 'Cheats'); return ['Developer mode']; },
   setCanvasSize: (c) => [c.main, 1280, 720],
   addElement: (c) => [c.main, 'panel'],
   insertPattern: (c) => [c.main, 'popup', 10, 10],

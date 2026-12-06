@@ -4,9 +4,11 @@ import { Editor } from '../src/domain/history/index.js';
 import { toWorld, toScreen, zoomAt, fitView, wheelFactor, MIN_ZOOM, MAX_ZOOM } from '../web/flow-editor/viewport.js';
 import { contains, hitNode, hitHandle, handlePoint, edgePoint, freeSpot, fitLabel, halfExtents } from '../web/flow-editor/geometry.js';
 import { contextItems } from '../web/flow-editor/actions.js';
-import { CanvasController } from '../web/flow-editor/controller.js';
+import './helpers/web.js';
 import { createSelection } from '../web/selection/index.js';
 import { createEvents } from '../web/events/index.js';
+
+const { CanvasController } = await import('../web/flow-editor/controller.js');
 
 const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} is not ${b}`);
 

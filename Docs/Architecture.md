@@ -28,17 +28,18 @@ Filled by the build tasks: one line per module, its job, its public surface, wha
 
 | Module | Job | Public surface | Given by the root |
 |---|---|---|---|
-| `src/domain/flow/` | The flow graph, and `checkFlowFileName` (the pure first check of a flow file name) (screen, action and condition nodes, links), the link rules, the bin, condition values, JSON round trip | `FlowGraph`: `addNode`, `renameNode`, `moveNode`, `addLink`, `removeLink`, `removeNode(id, layout)`, `restore(binId)`, `setStartScreen`, `setNodeCondition`, `setActionSets`, `setCondition`, queries returning copies, `toJSON()`, `FlowGraph.fromJSON(data)`; a refused change returns `{ok: false, reason}` | |
+| `src/domain/flow/` | The flow graph, and `checkFlowFileName` (the pure first check of a flow file name) (screen, action and condition nodes, links), the link rules, the bin, condition values, JSON round trip | `conditionEntries(flowJson)` (every used name and the unused ones kept in the file, with values); `FlowGraph`: `addNode`, `renameNode`, `moveNode`, `addLink`, `removeLink`, `removeNode(id, layout)`, `restore(binId)`, `setStartScreen`, `setNodeCondition`, `setActionSets`, `setCondition`, `removeCondition` (only a name no node uses), queries returning copies, `toJSON()`, `FlowGraph.fromJSON(data)`; a refused change returns `{ok: false, reason}` | |
 | `src/domain/screens/` | One screen per screen node, kept in step with the flow by `sync(flow)`; the component and pattern catalogues and the canvas sizes | `ScreenSet`: `sync(flow)`, `get`, `ids`, `put`, `setSize`, `addElement`, `insertPattern` (the pieces share a `groupId`), `moveElement`, `resizeElement`, `setElementLabel`, `setElementItems`, `setElementType`, `removeElement`, `toJSON()`, `ScreenSet.fromJSON(data)`; `COMPONENTS`, `PATTERNS`, `SIZE_PRESETS`, `CLICKABLE_TYPES`; a refused change returns `{ok: false, reason}` | |
-| `src/domain/history/` | The editor facade: holds the flow and screens, applies every change as a named command, syncs the screens, records session-only undo history (200 entries) | `Editor`: commands (`addNode`, `renameNode`, `moveNode`, `addLink`, `removeLink`, `removeNode`, `restoreFromBin`, `setStartScreen`, `setNodeCondition`, `setActionSets`, `setCondition`, `setCanvasSize`, `addElement`, `insertPattern`, `moveElement`, `resizeElement`, `setElementLabel`, `setElementItems`, `setElementType`, `removeElement`), `run(label, fn)`, `undo`, `redo`, `entries()`, `jumpTo(i)`, `index`, `canUndo`, `canRedo`, `state()`, `onChanged(handler)`, `load(json)`, `reset()`, `toJSON()` | |
+| `src/domain/history/` | The editor facade: holds the flow and screens, applies every change as a named command, syncs the screens, records session-only undo history (200 entries) | `Editor`: commands (`addNode`, `renameNode`, `moveNode`, `addLink`, `removeLink`, `removeNode`, `restoreFromBin`, `setStartScreen`, `setNodeCondition`, `setActionSets`, `setCondition`, `removeCondition`, `setCanvasSize`, `addElement`, `insertPattern`, `moveElement`, `resizeElement`, `setElementLabel`, `setElementItems`, `setElementType`, `removeElement`), `run(label, fn)`, `undo`, `redo`, `entries()`, `jumpTo(i)`, `index`, `canUndo`, `canRedo`, `state()`, `onChanged(handler)`, `load(json)`, `reset()`, `toJSON()` | |
 | `src/store/` | Flow files in the flows folder (created on first save): list, read, write; resolves every path and refuses anything outside the folder | `FlowFolder(dir)`: `list()`, `read(name)`, `write(name, text)`; throws `FlowFileError` with `code` `bad-name`, `outside` or `not-found` | the folder |
 | `src/server/` | Serves `web/` at `/` and the domain at `/domain/` on 127.0.0.1; the flow files API `GET /api/flows`, `GET` and `PUT /api/flows/<name>`; refuses writes with a foreign Host or Origin | `createServer({webDir, domainDir, flows})` returning `listen(port)` → `{url, close()}` | web, domain, the `FlowFolder` |
 | `web/shell/` | Top bar (a slot for the File menu, Flow, Screens, Play, then the History and Bin buttons), mode switching, the panel dock, `isMod` shortcut helper, and the undo and redo keys (Mod-Z, Shift-Mod-Z; ignored while a text field has focus or a dialog is open) | `createShell({container, modes, panels, editor, events, selection})` → `select(name)`, `fileSlot`; `isMod(event)`, `historyShortcut`, `isTyping`, `createHistoryKeys` (from `keys.js`); emits `mode-changed {mode, screenId}` | container, modes, panels, editor, events, selection |
 | `web/history-panel/` | The history panel, opened from the top bar in every mode: the changes by name, newest first, the undone ones dimmed; a click calls `editor.jumpTo`. `rows.js` is the DOM-free list | `createHistoryPanel()` → `{name: 'history', label, mount(container, editor), unmount()}`; `historyRows(entries, index)` | |
 | `web/bin-panel/` | The bin panel: deleted screens with the actions that went with them; Restore calls `editor.restoreFromBin` (layout included) and says how many links were dropped. `rows.js` is the DOM-free list | `createBinPanel()` → `{name: 'bin', label, mount(container, editor), unmount()}`; `binRows(flow)`, `restoreNote(result)` | |
+| `web/conditions-panel/` | The conditions panel Flow and Play share: every condition name with a true/false switch (a change is an Editor command, saved with the flow); a name no node uses is greyed with Remove. The root creates one and gives it to each mode, so the modes never import each other. `rows.js` is the DOM-free model | `createConditionsPanel()` → `mount(container, editor)` returning an unmount function; `conditionRows(flow)` | |
 | `web/files/` | The File menu: new, open, save (Cmd-S), export, the flow's name with an unsaved dot; talks to `/api/flows` and the Editor only | `createFiles({editor, isMod})` → `mount(container)`, `unmount()`, `controller` | the editor, `isMod` |
 | `web/events/` | Event bus carrying facts between page modules | `createEvents()` → `on`, `emit` | |
-| `web/flow-editor/` | Flow mode: the SVG node canvas. Add (toolbar), drag, rename in place, delete, make start screen, connect by dragging from an edge handle (true then false from a condition, swap from the link's menu), pan and zoom; selecting a screen calls `selection.select(id)`. Pure parts (`geometry.js`, `viewport.js`, `links.js`, `actions.js`) and a DOM-free `CanvasController`; `render.js` and `chrome.js` are thin DOM | `createFlowEditor({selection})` → `{name: 'flow', mount(container, editor), unmount()}` | the selection |
+| `web/flow-editor/` | Flow mode: the SVG node canvas. Add (toolbar), drag, rename in place, delete, make start screen, connect by dragging from an edge handle (true then false from a condition, swap from the link's menu), pan and zoom; selecting a screen calls `selection.select(id)`. A properties panel for a selected action ("Sets to true when clicked": a checklist of the condition names, stored in `sets[]`) and the shared conditions panel sit at the right. Pure parts (`geometry.js`, `viewport.js`, `links.js`, `actions.js`, the model in `properties.js`) and a DOM-free `CanvasController`; `render.js`, `chrome.js` and the properties DOM are thin DOM | `createFlowEditor({selection, conditionsPanel})` → `{name: 'flow', mount(container, editor), unmount()}` | the selection, the conditions panel |
 | `web/selection/` | The screen the modes share: page state, kept off the Editor. Clears itself when the screen is deleted or gone after undo; emits `screen-selected {screenId}` | `createSelection({editor, events})` → `get()`, `select(id)` | the editor, events |
 | `web/screen-editor/` | Screens mode: a screen list, the canvas at the screen's size scaled to fit, a properties panel. Select, drag to move (8 px grid), corner handles to resize, arrow keys nudge (1, Shift 10), label, size, type (linked elements: clickable types only, link mark, no delete). The palette lists the catalogue's components in five groups (text, buttons, inputs, display, layout), dragged onto the canvas or clicked to add at its centre; a Patterns section adds a pattern's pieces as one group in one entry ("Add pattern <name>"): a click selects the group and moving it moves all, a double-click picks one piece; items of multi-item components are edited as lines. Pure parts: `geometry.js` (snap, fit, hit tests, resize, nudge), `render.js` (every element type as a shape tree, `toDom`), `palette.js` (groups, pattern list, drag payloads), `edits.js` (one entry for several elements), a DOM-free `ScreenController`; `panels.js`, the palette's DOM and `index.js` are thin DOM | `createScreenEditor({selection})` → `{name: 'screens', mount(container, editor), unmount()}`; also exports `renderElement`, `describeElement` | the selection |
 | `web/play/` | The Play mode, a placeholder until built | `createPlayMode({selection})` → `{name, mount(container, editor), unmount()}` | the selection |
@@ -124,6 +125,7 @@ classDiagram
         +startAdd(type)
         +startRename(id)
         +removeSelection()
+        +toggleSet(actionId, name, checked)
         +swapExits(linkId)
         +snapshot() object
     }
@@ -170,6 +172,12 @@ classDiagram
     Shell --> HistoryPanel : opens from the top bar
     Shell --> BinPanel : opens from the top bar
     Shell --> Editor : undo and redo keys
+    class ConditionsPanel {
+        +mount(container, editor) unmount
+    }
+    ConditionsPanel --> Editor : setCondition, removeCondition
+    FlowEditor --> ConditionsPanel : shows, given by the root
+    CanvasController --> Editor : setActionSets via toggleSet
     class Events {
         +on(name, handler)
         +emit(name, data)
@@ -179,6 +187,7 @@ classDiagram
     WebMain --> Mode : creates flow editor, screens, play
     WebMain --> HistoryPanel : creates, gives to the shell
     WebMain --> BinPanel : creates, gives to the shell
+    WebMain --> ConditionsPanel : creates, gives to the flow editor and play
     WebMain --> Selection : creates, passes to the shell and each mode
     WebMain --> Editor : creates
     WebMain --> FileController : creates via createFiles

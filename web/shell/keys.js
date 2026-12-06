@@ -9,11 +9,13 @@ export function historyShortcut(event, platform) {
   return event.shiftKey ? 'redo' : 'undo';
 }
 
-// True while a text field has focus or a dialog is open: shortcuts then belong to the field or the dialog.
+// True while a text field has focus (a checkbox or button does not count) or a dialog is open: shortcuts then belong to the field or the dialog.
+const NO_TEXT_INPUT = /^(checkbox|radio|button|submit|reset|range|color|file|image)$/i;
 export function isTyping(event, doc = globalThis.document) {
   const target = event.target;
   const tag = String(target?.tagName ?? '');
-  return /^(input|textarea|select)$/i.test(tag) || target?.isContentEditable === true || Boolean(doc?.querySelector?.('dialog[open]'));
+  const textInput = /^input$/i.test(tag) && !NO_TEXT_INPUT.test(String(target.type ?? 'text'));
+  return textInput || /^(textarea|select)$/i.test(tag) || target?.isContentEditable === true || Boolean(doc?.querySelector?.('dialog[open]'));
 }
 
 // The key handler that undoes and redoes on the editor; returns true when it handled the key.

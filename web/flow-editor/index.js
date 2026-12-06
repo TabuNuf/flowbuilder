@@ -2,8 +2,10 @@
 import { CanvasController } from './controller.js';
 import { createCanvas } from './render.js';
 import { createToolbar, createEditBox, createContextMenu, createNotice } from './chrome.js';
+import { actionProperties, createActionProperties } from './properties.js';
 
-export function createFlowEditor({ selection }) {
+// `conditionsPanel` is the root's shared conditions panel, drawn at the right of the canvas.
+export function createFlowEditor({ selection, conditionsPanel }) {
   let savedView = null; // the view survives a trip to another mode
   let teardown = null;
 
@@ -12,6 +14,10 @@ export function createFlowEditor({ selection }) {
     mount(container, editor) {
       const root = document.createElement('div');
       root.className = 'flow-editor';
+      const body = document.createElement('div');
+      body.className = 'flow-body';
+      const side = document.createElement('aside');
+      side.className = 'flow-side';
       const wrap = document.createElement('div');
       wrap.className = 'flow-canvas-wrap';
       const canvas = createCanvas();
@@ -20,7 +26,11 @@ export function createFlowEditor({ selection }) {
       const notify = createNotice(wrap);
       const { svg } = canvas;
       const getSize = () => { const r = wrap.getBoundingClientRect(); return { w: r.width, h: r.height }; };
-      const render = () => canvas.draw(controller.snapshot());
+      const render = () => {
+        const snap = controller.snapshot();
+        canvas.draw(snap);
+        properties.update(actionProperties(editor.state().flow, snap.selection));
+      };
       const controller = new CanvasController({
         editor,
         selection,
@@ -29,8 +39,11 @@ export function createFlowEditor({ selection }) {
         ui: { changed: render, notify, edit: (spec) => edit.open(spec), menu: (p, items, pick) => menu.show(p, items, pick) },
       });
       const toolbar = createToolbar({ onAdd: (type) => controller.startAdd(type), onFit: () => controller.fit() });
+      const properties = createActionProperties(side, { onToggle: (id, name, checked) => controller.toggleSet(id, name, checked) });
+      const unmountConditions = conditionsPanel.mount(side, editor);
       wrap.append(svg);
-      root.append(toolbar, wrap);
+      body.append(wrap, side);
+      root.append(toolbar, body);
       container.append(root);
 
       const point = (e) => { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
@@ -66,6 +79,7 @@ export function createFlowEditor({ selection }) {
       teardown = () => {
         savedView = controller.view;
         unsubscribe();
+        unmountConditions();
         for (const off of offs) off();
         edit.close();
         root.remove();

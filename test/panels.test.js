@@ -79,6 +79,8 @@ test('typing in a field or an open dialog is not a shortcut', () => {
   assert.equal(isTyping({ target: { tagName: 'textarea' } }, none), true);
   assert.equal(isTyping({ target: { tagName: 'DIV', isContentEditable: true } }, none), true);
   assert.equal(isTyping({ target: { tagName: 'DIV' } }, none), false);
+  assert.equal(isTyping({ target: { tagName: 'INPUT', type: 'text' } }, none), true);
+  assert.equal(isTyping({ target: { tagName: 'INPUT', type: 'checkbox' } }, none), false, 'a switch is not a text field');
   assert.equal(isTyping({ target: { tagName: 'DIV' } }, dialog), true);
 });
 

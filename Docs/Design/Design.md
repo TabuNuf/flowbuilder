@@ -71,7 +71,8 @@ Conditions are named true/false states belonging to the flow.
 
 - A condition node names one. The flow's condition list shows every name used.
 - In play, a conditions panel lists each condition with its value. A value set there is saved with the flow and stays until changed.
-- An action can set one or more conditions to true when it is clicked in play.
+- An action can set one or more conditions to true when it is clicked in play: selecting an action in Flow shows a checklist of the condition names, "Sets to true when clicked".
+- A name that no node uses any more stays listed, greyed, until it is removed; its value stays in the file meanwhile.
 - When play reaches a condition node, it follows the true or false exit by the condition's current value.
 
 ## Play
@@ -104,3 +105,4 @@ Flow files on disk, in the flows folder, kept until Tabu deletes them. No person
 - 2026-12-06, EPIC-002: Electron desktop app for macOS and Windows replaces the AppleScript launcher and the browser (Starting the app, Platforms, Files, Data).
 - 2026-12-06, EPIC-002: first version of this document, from the interview brief.
 - 2026-12-06, EPIC-002: undo shortcuts stay out of text fields and dialogs; History and Bin panels open from the top bar (Deleting, the bin and history).
+- 2026-12-06, EPIC-002: the conditions panel lists names no node uses any more, greyed, with Remove (Conditions).

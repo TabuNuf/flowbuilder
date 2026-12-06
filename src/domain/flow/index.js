@@ -18,6 +18,24 @@ function cleanNames(names) {
   return out;
 }
 
+// Every condition name a condition node tests or an action sets.
+function usedNames(nodes) {
+  const used = new Set();
+  for (const n of nodes) {
+    if (n.type === 'condition') used.add(n.condition);
+    for (const s of n.sets ?? []) used.add(s);
+  }
+  return [...used];
+}
+
+// The condition list for the page, from a flow's JSON: every name used, then the names kept in the file that no
+// node uses any more (used: false), each with its value. Sorted by name.
+export function conditionEntries(flow) {
+  const used = new Set(usedNames(flow.nodes ?? []));
+  const names = new Set([...used, ...Object.keys(flow.conditions ?? {})]);
+  return [...names].sort((a, b) => a.localeCompare(b)).map((name) => ({ name, value: flow.conditions?.[name] === true, used: used.has(name) }));
+}
+
 export class FlowGraph {
   #seq = 0;
   #nodes = [];
@@ -110,6 +128,14 @@ export class FlowGraph {
     if (typeof value !== 'boolean') return refuse('A condition is true or false');
     if (!this.#usedConditions().includes(name)) return refuse('No node uses that condition');
     this.#conditions[name] = value;
+    return { ok: true };
+  }
+
+  // Forgets a condition name that no node uses any more, with its value.
+  removeCondition(name) {
+    if (this.#usedConditions().includes(name)) return refuse('A node still uses that condition');
+    if (!(name in this.#conditions)) return refuse('No such condition');
+    delete this.#conditions[name];
     return { ok: true };
   }
 
@@ -220,14 +246,7 @@ export class FlowGraph {
     this.#links = this.#links.filter((l) => !ids.includes(l.from) && !ids.includes(l.to));
   }
 
-  #usedConditions() {
-    const used = new Set();
-    for (const n of this.#nodes) {
-      if (n.type === 'condition') used.add(n.condition);
-      for (const s of n.sets ?? []) used.add(s);
-    }
-    return [...used];
-  }
+  #usedConditions() { return usedNames(this.#nodes); }
 
   // A value stays in the file until changed, so names are added here and never pruned.
   #syncConditions() {

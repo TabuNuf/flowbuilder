@@ -57,6 +57,10 @@ export const COMMANDS = {
     label: (m, name, value) => `Set ${quote(name)} to ${value}`,
     act: ({ flow }, name, value) => flow.setCondition(name, value),
   },
+  removeCondition: {
+    label: (m, name) => `Remove condition ${quote(name)}`,
+    act: ({ flow }, name) => flow.removeCondition(name),
+  },
   setCanvasSize: {
     label: (m, screenId, w, h) => `Canvas of ${quote(nodeName(m, screenId))} to ${w} x ${h}`,
     act: ({ screens }, screenId, w, h) => screens.setSize(screenId, w, h),

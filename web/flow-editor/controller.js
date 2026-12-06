@@ -5,6 +5,7 @@ import { toWorld, toScreen, zoomAt, wheelFactor, fitView } from './viewport.js';
 import { hitNode, hitHandle, handlePoint, halfExtents, freeSpot } from './geometry.js';
 import { hitLink, nextExit } from './links.js';
 import { contextItems } from './actions.js';
+import { nextSets } from './properties.js';
 
 const THRESHOLD = 3; // pixels a press must travel before it is a drag
 
@@ -184,6 +185,14 @@ export class CanvasController {
     const name = text.trim();
     const node = this.#editor.state().flow.nodes.find((n) => n.id === id);
     if (node && name && name !== node.condition) this.#apply(this.#editor.setNodeCondition(id, name));
+  }
+
+  // One box of the action's checklist: the conditions it sets to true when clicked in play.
+  toggleSet(actionId, name, checked) {
+    const node = this.#editor.state().flow.nodes.find((n) => n.id === actionId);
+    if (node?.type !== 'action') return;
+    this.#apply(this.#editor.setActionSets(actionId, nextSets(node.sets, name, checked)));
+    this.#ui.changed();
   }
 
   removeSelection() {
