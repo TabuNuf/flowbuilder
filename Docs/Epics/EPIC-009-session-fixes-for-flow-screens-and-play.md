@@ -87,7 +87,7 @@ Source: recording `~/Documents/ScreenCaptures/Bandicam_20261206_190847.mp4` with
 - [x] T-009.20 Colour settings for flow nodes, areas and links (done when: tests show the panel model offering Fill and Line for a node or area and Line for a link, each change one command, and the drawing using the colours; npm test passes)
 - [x] T-009.21 Animated direction on one-way links (done when: tests show an animated class on one-way links with Animate on and the switch on, none on both-ways, note or switched-off links, and the Animate checkbox as one command; npm test passes)
 - [x] T-009.22 Cmd-D duplicates the Flow selection (done when: a controller test shows Cmd-D calling duplicateNodes with the selection and selecting the copies; npm test passes)
-- [ ] T-009.23 Hide actions shows the screens and their connections (done when: tests show screenArrows giving one arrow per action and reached screen through conditions, the snapshot hiding actions and conditions while on, and linking refused while on; npm test passes)
+- [x] T-009.23 Hide actions shows the screens and their connections (done when: tests show screenArrows giving one arrow per action and reached screen through conditions, the snapshot hiding actions and conditions while on, and linking refused while on; npm test passes)
 - [ ] T-009.24 Check in play (done when: every check is confirmed, or its failure is a task in this epic)
 
 ## Test plan
