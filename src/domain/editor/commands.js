@@ -36,12 +36,14 @@ export const COMMANDS = {
     label: (m, id) => `Move ${quote(nodeName(m, id))}`,
     act: ({ flow }, id, x, y) => flow.moveNode(id, x, y),
   },
-  // A selection moved as one entry: `moves` is [{id, x, y}] for nodes, `areaMoves` [{id, dx, dy}] for areas moved without their nodes.
+  // A selection moved as one entry: `moves` is [{id, x, y}] for nodes, `areaMoves` [{id, dx, dy}] for areas moved without their nodes,
+  // `linkMoves` [{id, points}] for the bends of links between moved nodes.
   moveNodes: {
     label: (m, moves, areaMoves = []) => (moves.length === 1 && !areaMoves.length ? `Move ${quote(nodeName(m, moves[0].id))}` : 'Move selection'),
-    act: ({ flow }, moves, areaMoves = []) => {
+    act: ({ flow }, moves, areaMoves = [], linkMoves = []) => {
       const done = each(areaMoves, (a) => flow.shiftArea(a.id, a.dx, a.dy));
-      return done.ok ? each(moves, (n) => flow.moveNode(n.id, n.x, n.y)) : done;
+      const nodes = done.ok ? each(moves, (n) => flow.moveNode(n.id, n.x, n.y)) : done;
+      return nodes.ok ? each(linkMoves, (l) => flow.setLinkPoints(l.id, l.points)) : nodes;
     },
   },
   // A selection deleted as one entry; a node already gone with a screen's actions is skipped. Screens go to the bin.
@@ -65,6 +67,10 @@ export const COMMANDS = {
   setLinkStyle: {
     label: () => 'Change link style',
     act: ({ flow }, id, style) => flow.setLinkStyle(id, style),
+  },
+  setLinkPoints: {
+    label: (m, id) => { const link = m.flow.link(id); return link ? `Bend link ${quote(nodeName(m, link.from))} to ${quote(nodeName(m, link.to))}` : 'Bend link'; },
+    act: ({ flow }, id, points) => flow.setLinkPoints(id, points),
   },
   flipLink: {
     label: (m, id) => {

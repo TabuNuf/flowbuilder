@@ -21,13 +21,16 @@ export function touched(nodes, areas, rect) {
 }
 
 // Moving a selection by (dx, dy): the selected nodes and the nodes inside selected areas move to `moves`, the areas by `areaMoves`.
-export function groupMove(nodes, areas, items, dx, dy) {
+// `links` (optional) adds `linkMoves`: the bends of every link between two moved nodes, shifted the same way.
+export function groupMove(nodes, areas, items, dx, dy, links = []) {
   const areaIds = new Set(items.filter((i) => i.kind === 'area').map((i) => i.id));
   const nodeIds = new Set(items.filter((i) => i.kind === 'node').map((i) => i.id));
   const chosen = areas.filter((a) => areaIds.has(a.id));
   const moving = nodes.filter((n) => nodeIds.has(n.id) || chosen.some((a) => holds(a, n)));
+  const ids = new Set(moving.map((n) => n.id));
   return {
     moves: moving.map((n) => ({ id: n.id, x: n.x + dx, y: n.y + dy })),
     areaMoves: chosen.map((a) => ({ id: a.id, dx, dy })),
+    linkMoves: links.filter((l) => l.points?.length && ids.has(l.from) && ids.has(l.to)).map((l) => ({ id: l.id, points: l.points.map((p) => ({ x: p.x + dx, y: p.y + dy })) })),
   };
 }

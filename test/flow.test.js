@@ -212,3 +212,18 @@ test('fromJSON refuses a wrong version, a bad node and a link to nothing', () =>
   assert.throws(() => FlowGraph.fromJSON({ version: 1, nodes: [], links: [], startScreenId: 's9' }));
   assert.equal(FlowGraph.fromJSON({ version: 1, nodes: [], links: [] }).nodes().length, 0);
 });
+
+test('link bend points round-trip through JSON and are saved only when there are some', () => {
+  const g = new FlowGraph();
+  const s = g.addNode('screen', { name: 'A' }).id;
+  const a = g.addNode('action', { name: 'Go' }).id;
+  const l = g.addLink(s, a).id;
+  assert.equal('points' in JSON.parse(JSON.stringify(g.toJSON())).links[0], false);
+  assert.equal(g.setLinkPoints(l, [{ x: 5, y: 6 }, { x: 7, y: 8 }]).ok, true);
+  const back = FlowGraph.fromJSON(JSON.parse(JSON.stringify(g.toJSON())));
+  assert.deepEqual(back.link(l).points, [{ x: 5, y: 6 }, { x: 7, y: 8 }]);
+  assert.equal(g.setLinkPoints(l, [{ x: 'a', y: 1 }]).ok, false);
+  assert.equal(g.setLinkPoints('nope', []).ok, false);
+  g.setLinkPoints(l, []);
+  assert.equal('points' in g.link(l), false);
+});

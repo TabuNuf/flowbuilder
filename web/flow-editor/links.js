@@ -43,6 +43,41 @@ function distanceToSegment(x, y, a, b) {
   return Math.hypot(x - (a.x + t * vx), y - (a.y + t * vy));
 }
 
+// The path of a link with bend points, in world points: it leaves `from` toward the first bend and enters `to` from the last.
+export function polyline(from, to, points) {
+  const first = points[0];
+  const last = points[points.length - 1];
+  return [edgePoint(from, first.x, first.y), ...points, edgePoint(to, last.x, last.y)];
+}
+
+// Where a link starts and ends on the two outlines, bent or not.
+export function linkEnds(from, to, link, links) {
+  if (link.points?.length) {
+    const path = polyline(from, to, link.points);
+    return { start: path[0], end: path[path.length - 1] };
+  }
+  const { p0, p1 } = linkCurve(from, to, isCurved(link, links));
+  return { start: p0, end: p1 };
+}
+
+function segments(path, x, y) {
+  return path.slice(1).map((b, i) => distanceToSegment(x, y, path[i], b));
+}
+
+export const distanceToPolyline = (path, x, y) => Math.min(...segments(path, x, y));
+
+// The place in a link's bend list for a new point at (x, y): the one before the nearest segment's far end.
+export function insertIndex(path, x, y) {
+  const d = segments(path, x, y);
+  return d.indexOf(Math.min(...d));
+}
+
+// The middle of a bent link, where its label sits.
+export function polylineMid(path) {
+  const i = Math.floor((path.length - 1) / 2);
+  return { x: (path[i].x + path[i + 1].x) / 2, y: (path[i].y + path[i + 1].y) / 2 };
+}
+
 export function distanceToCurve(curve, x, y, steps = 16) {
   let best = Infinity;
   let last = curvePoint(curve, 0);
@@ -63,7 +98,7 @@ export function hitLink(nodes, links, x, y, k) {
     const from = byId.get(link.from);
     const to = byId.get(link.to);
     if (!from || !to) continue;
-    const d = distanceToCurve(linkCurve(from, to, isCurved(link, links)), x, y);
+    const d = link.points?.length ? distanceToPolyline(polyline(from, to, link.points), x, y) : distanceToCurve(linkCurve(from, to, isCurved(link, links)), x, y);
     if (d <= best) { best = d; found = link; }
   }
   return found;

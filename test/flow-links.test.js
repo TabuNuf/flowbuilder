@@ -256,3 +256,57 @@ test('a handle under another node does not steal the press', () => {
   assert.equal(flow().nodes[1].x, 215, 'the top node was dragged instead');
   assert.equal(editor.entries().length, before + 1);
 });
+
+test('a bend is added, moved and removed as one undo step each', () => {
+  const { editor, controller, add, flow } = setup();
+  const s = add('screen', 'One', 100, 100);
+  const a = add('action', 'Go', 400, 100);
+  editor.addLink(s, a);
+  const id = flow().links[0].id;
+  const before = editor.entries().length;
+  // Drag the line's middle down: a click alone only selects, the drag adds a point.
+  controller.pointerDown({ x: 250, y: 100 }, 1000);
+  controller.pointerUp({ x: 250, y: 100 });
+  assert.equal(editor.entries().length, before);
+  controller.pointerDown({ x: 250, y: 100 }, 5000);
+  controller.pointerMove({ x: 250, y: 200 });
+  controller.pointerUp({ x: 250, y: 200 });
+  assert.deepEqual(flow().links[0].points, [{ x: 250, y: 200 }]);
+  assert.equal(editor.entries().length, before + 1);
+  assert.deepEqual(controller.selection, { kind: 'link', id });
+  // Move it.
+  controller.pointerDown({ x: 250, y: 200 }, 9000);
+  controller.pointerMove({ x: 300, y: 260 });
+  controller.pointerUp({ x: 300, y: 260 });
+  assert.deepEqual(flow().links[0].points, [{ x: 300, y: 260 }]);
+  assert.equal(editor.entries().length, before + 2);
+  editor.undo();
+  assert.deepEqual(flow().links[0].points, [{ x: 250, y: 200 }]);
+  editor.redo();
+  // A double press on it removes it.
+  controller.pointerDown({ x: 300, y: 260 }, 20000);
+  controller.pointerUp({ x: 300, y: 260 });
+  controller.pointerDown({ x: 300, y: 260 }, 20200);
+  controller.pointerUp({ x: 300, y: 260 });
+  assert.equal(flow().links[0].points, undefined);
+  assert.equal(editor.entries().length, before + 3);
+});
+
+test('a bent link is hit along every segment and moves with a selection that holds both its nodes', () => {
+  const { editor, controller, add, flow } = setup();
+  const s = add('screen', 'One', 100, 100);
+  const a = add('action', 'Go', 400, 100);
+  const l = editor.addLink(s, a).id;
+  editor.setLinkPoints(l, [{ x: 250, y: 300 }]);
+  assert.equal(hitLink(flow().nodes, flow().links, 175, 200, 1)?.id, l, 'the first segment');
+  assert.equal(hitLink(flow().nodes, flow().links, 330, 200, 1)?.id, l, 'the second segment');
+  assert.equal(hitLink(flow().nodes, flow().links, 250, 100, 1), null, 'the straight line is gone');
+  controller.selectAll();
+  const before = editor.entries().length;
+  controller.pointerDown({ x: 100, y: 100 }, 1000);
+  controller.pointerMove({ x: 140, y: 120 });
+  controller.pointerUp({ x: 140, y: 120 });
+  assert.equal(editor.entries().length, before + 1);
+  const moved = flow().nodes[0].x - 100;
+  assert.deepEqual(flow().links[0].points, [{ x: 250 + moved, y: 300 + flow().nodes[0].y - 100 }]);
+});

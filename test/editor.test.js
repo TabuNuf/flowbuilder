@@ -33,6 +33,7 @@ const CASES = {
   resizeNode: (c) => [c.main, 300, 100],
   addLinkedNode: (c) => [c.game, 'action', 40, 40],
   setLinkStyle: (c) => [c.ed.state().flow.links[0].id, { line: 'dashed' }],
+  setLinkPoints: (c) => { const a = c.ed.addNode('action').id; return [c.ed.addLink(c.cond, a, true).id, [{ x: 10, y: 20 }]]; },
   flipLink: (c) => { const a = c.ed.addNode('action').id; return [c.ed.addLink(c.cond, a, true).id]; },
   addArea: (c) => [{ x: 0, y: 0, w: 300, h: 200 }],
   renameArea: (c) => [c.ed.addArea({}).id, 'Menus'],

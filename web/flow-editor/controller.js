@@ -3,7 +3,7 @@
 // through the Editor, so every change is recorded, and shows a refusal's reason through ui.notify. Selecting a screen tells
 // `selection`, the screen the modes share. ui: {changed(), notify(text), edit(spec), menu(point, items, pick), drop(point, {items, reason}, pick)}.
 import { toWorld, zoomAt, wheelFactor, fitView, panBy } from './viewport.js';
-import { hitNode, hitHandle, hitResize, dragSize, handlePoint, topLeft, snapDelta } from './geometry.js';
+import { hitNode, hitHandle, hitResize, dragSize, topLeft, snapDelta } from './geometry.js';
 import { hitLink, nextExit } from './links.js';
 import { contextItems } from './actions.js';
 import { DoublePress } from './double-press.js';
@@ -11,6 +11,8 @@ import { NodeEdits } from './node-edits.js';
 import { AreaGestures } from './area-gestures.js';
 import { SelectionSet } from './selection-set.js';
 import { boxRect, touched, groupMove } from './group.js';
+import { LinkGestures } from './link-gestures.js';
+import { buildSnapshot } from './snapshot.js';
 import { Removals } from './removal.js';
 
 const THRESHOLD = 3; // pixels a press must travel before it is a drag
@@ -24,6 +26,7 @@ export class CanvasController {
   #presses = new DoublePress(); // the double-click counter, shared with the areas
   #edits;
   #areas;
+  #links;
   #removals;
   #sel = new SelectionSet(); // nodes and areas, several at once; a link or one item is `selection`
   view;
@@ -37,6 +40,7 @@ export class CanvasController {
     const apply = (result) => this.#apply(result);
     this.#edits = new NodeEdits({ editor, ui, view: () => this.view, getSize, apply, selectNode: (n) => this.#selectNode(n) });
     this.#areas = new AreaGestures({ editor, ui, view: () => this.view, select: (sel) => { this.selection = sel; }, apply, presses: this.#presses });
+    this.#links = new LinkGestures({ editor, ui, view: () => this.view, apply, presses: this.#presses });
     this.#removals = new Removals({ editor, shared: selection, ui, apply, areas: this.#areas, clear: () => { this.selection = null; } });
     const shared = editor.state().flow.nodes.find((n) => n.id === selection.get());
     if (shared) this.selection = { kind: 'node', id: shared.id };
@@ -48,21 +52,7 @@ export class CanvasController {
 
   // What to draw: the flow with a drag shown where it would land.
   snapshot() {
-    const flow = this.#editor.state().flow;
-    const d = this.#drag;
-    const group = d?.kind === 'node' && d.moved ? groupMove(flow.nodes, flow.areas ?? [], d.items, d.delta.dx, d.delta.dy) : null;
-    const to = new Map((group?.moves ?? []).map((m) => [m.id, m]));
-    const shifted = new Map((group?.areaMoves ?? []).map((m) => [m.id, m]));
-    const moved = flow.nodes.map((n) => {
-      if (to.has(n.id)) return { ...n, x: to.get(n.id).x, y: to.get(n.id).y };
-      if (d?.kind === 'resize' && d.moved && d.id === n.id) return { ...n, ...d.size };
-      return n;
-    });
-    const placed = (flow.areas ?? []).map((a) => (shifted.has(a.id) ? { ...a, x: a.x + shifted.get(a.id).dx, y: a.y + shifted.get(a.id).dy } : a));
-    const { areas, nodes } = this.#areas.preview(placed, moved);
-    const draft = d?.kind === 'link' && d.moved ? { from: handlePoint(nodes.find((n) => n.id === d.from)), to: d.cursor, target: d.target } : null;
-    const box = d?.kind === 'box' && d.moved ? boxRect(d.from, d.to) : null;
-    return { nodes, areas, links: flow.links, startScreenId: flow.startScreenId, selection: this.selection, selectedIds: this.#sel.ids(), count: this.#sel.count, box, view: this.view, draft, drawing: this.#areas.armed };
+    return buildSnapshot({ flow: this.#editor.state().flow, drag: this.#drag, areas: this.#areas, links: this.#links, sel: this.#sel, selection: this.selection, view: this.view });
   }
 
   fit() {
@@ -89,6 +79,10 @@ export class CanvasController {
       return;
     }
     if (this.#areas.pressEarly(p, w, this.selection?.kind === 'area' ? this.selection.id : null)) {
+      this.#ui.changed();
+      return;
+    }
+    if (this.#links.pressEarly(p, w, this.selection?.kind === 'link' ? this.selection.id : null, time)) {
       this.#ui.changed();
       return;
     }
@@ -126,6 +120,7 @@ export class CanvasController {
         return;
       } else if (link) {
         this.selection = { kind: 'link', id: link.id };
+        this.#links.pressLine(p, w, link);
         this.#drag = null;
       } else {
         // Empty canvas: a drag draws the selection box; Shift keeps what is selected.
@@ -142,7 +137,7 @@ export class CanvasController {
 
   // mods.free (Alt held) turns the grid snap off.
   pointerMove(p, mods = {}) {
-    if (this.#areas.move(p, mods.free)) return;
+    if (this.#areas.move(p, mods.free) || this.#links.move(p)) return;
     const d = this.#drag;
     if (!d) return;
     const dx = p.x - d.start.x;
@@ -177,15 +172,15 @@ export class CanvasController {
   }
 
   pointerUp(p) {
-    if (this.#areas.release()) return;
+    if (this.#areas.release() || this.#links.release()) return;
     const d = this.#drag;
     this.#drag = null;
     if (d?.kind === 'node' && d.moved) {
       this.#presses.clear(); // a drag is not the first half of a double-click
       const { dx, dy } = d.delta;
       const flow = this.#editor.state().flow;
-      const { moves, areaMoves } = groupMove(flow.nodes, flow.areas ?? [], d.items, dx, dy);
-      if (dx || dy) this.#apply(this.#editor.moveNodes(moves, areaMoves));
+      const { moves, areaMoves, linkMoves } = groupMove(flow.nodes, flow.areas ?? [], d.items, dx, dy, flow.links);
+      if (dx || dy) this.#apply(this.#editor.moveNodes(moves, areaMoves, linkMoves));
     }
     if (d?.kind === 'box') this.#syncShared();
     if (d?.kind === 'resize' && d.moved && d.size) this.#apply(this.#editor.resizeNode(d.id, d.size.w, d.size.h, d.size.x, d.size.y));

@@ -5,6 +5,17 @@ export const MIN_SCREEN = { w: 120, h: 48 };
 export const MIN_ACTION = 48; // an action is a circle: this is its smallest diameter
 export const MIN_CONDITION = { w: 64, h: 48 };
 
+// The reason a node of this type cannot be w by h, or null when it can.
+export function checkSize(type, w, h) {
+  if (!Number.isFinite(w) || !Number.isFinite(h)) return 'A size needs two numbers';
+  if (type === 'action') {
+    if (w !== h) return 'An action stays a circle';
+    return w < MIN_ACTION ? `An action is at least ${MIN_ACTION} across` : null;
+  }
+  const min = type === 'condition' ? MIN_CONDITION : MIN_SCREEN;
+  return w < min.w || h < min.h ? `A ${type} is at least ${min.w} x ${min.h}` : null;
+}
+
 const refuse = (reason) => ({ ok: false, reason });
 
 // The screen an action sits on, or null while it is not linked from one.
@@ -30,6 +41,14 @@ export function checkLink(nodes, links, from, to, exit) {
     if (typeof exit !== 'boolean') return refuse('A condition exit is true or false');
     if (links.some((l) => l.from === from && l.exit === exit)) return refuse(`The ${exit} exit is already used`);
   }
+  return { ok: true };
+}
+
+// Sets a link's bend points [{x, y}] in world units; an empty list removes the field, so a straight link saves nothing extra.
+export function applyLinkPoints(link, points) {
+  if (!Array.isArray(points) || !points.every((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))) return refuse('A bend point needs two numbers');
+  if (points.length) link.points = points.map((p) => ({ x: p.x, y: p.y }));
+  else delete link.points;
   return { ok: true };
 }
 

@@ -2,7 +2,7 @@
 import { halfExtents, handlePoint, resizePoint, fitLabel, HANDLE_RADIUS, DOT_SPACING } from './geometry.js';
 import { TITLE_H } from './area-geometry.js';
 import { wrapLabel, labelBox, textMeasure, LINE_HEIGHT } from './label.js';
-import { linkCurve, curvePoint, isCurved, linkLabel } from './links.js';
+import { linkCurve, curvePoint, isCurved, linkLabel, polyline, polylineMid } from './links.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -87,6 +87,7 @@ function drawArea(area, snap) {
 }
 
 const curvePath = ({ p0, c, p1 }) => `M${p0.x} ${p0.y} Q${c.x} ${c.y} ${p1.x} ${p1.y}`;
+const polyPath = (path) => path.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' ');
 
 const DASHES = { dashed: '8 4', dotted: '2 4' };
 
@@ -98,13 +99,15 @@ function drawLink(link, snap, byId) {
   const curve = linkCurve(from, to, isCurved(link, snap.links));
   const g = svgEl('g', { class: `link${selected ? ' selected' : ''}${link.weight === 'bold' ? ' bold' : ''}`, 'data-id': link.id });
   const arrow = `url(#${selected ? 'flow-arrow-selected' : 'flow-arrow'})`;
-  const attrs = { class: 'line', d: curvePath(curve), 'marker-end': arrow };
+  const bent = link.points?.length ? polyline(from, to, link.points) : null;
+  const attrs = { class: 'line', d: bent ? polyPath(bent) : curvePath(curve), 'marker-end': arrow };
   if (link.both) attrs['marker-start'] = arrow;
   if (DASHES[link.line]) attrs['stroke-dasharray'] = DASHES[link.line];
   g.append(svgEl('path', attrs));
+  if (selected) for (const pt of link.points ?? []) g.append(svgEl('circle', { class: 'bend-handle', cx: pt.x, cy: pt.y, r: HANDLE_RADIUS - 1 }));
   const label = linkLabel(link);
   if (label) {
-    const mid = curvePoint(curve, 0.5);
+    const mid = bent ? polylineMid(bent) : curvePoint(curve, 0.5);
     g.append(svgEl('text', { class: `link-label exit-${label}`, x: mid.x, y: mid.y - 10 }, label));
   }
   return g;

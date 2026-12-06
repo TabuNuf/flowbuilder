@@ -6,7 +6,7 @@ export { conditionEntries } from './conditions.js';
 export { LINE_STYLES, WEIGHTS, MIN_SCREEN, MIN_ACTION, MIN_CONDITION } from './linkrules.js';
 export { MIN_AREA } from './areas.js';
 import { ConditionValues, cleanNames } from './conditions.js';
-import { MIN_SCREEN, MIN_ACTION, MIN_CONDITION, actionScreenOf, applyLinkStyle, checkLink } from './linkrules.js';
+import { MIN_SCREEN, MIN_ACTION, MIN_CONDITION, checkSize, actionScreenOf, applyLinkStyle, applyLinkPoints, checkLink } from './linkrules.js';
 import { Areas } from './areas.js';
 
 const TYPES = ['screen', 'action', 'condition'];
@@ -86,13 +86,8 @@ export class FlowGraph {
   resizeNode(id, w, h, x, y) {
     const node = this.#find(id);
     if (!node) return refuse('No such node');
-    if (!Number.isFinite(w) || !Number.isFinite(h)) return refuse('A size needs two numbers');
-    if (node.type === 'action') {
-      if (w !== h) return refuse('An action stays a circle');
-      if (w < MIN_ACTION) return refuse(`An action is at least ${MIN_ACTION} across`);
-    } else if (node.type === 'condition') {
-      if (w < MIN_CONDITION.w || h < MIN_CONDITION.h) return refuse(`A condition is at least ${MIN_CONDITION.w} x ${MIN_CONDITION.h}`);
-    } else if (w < MIN_SCREEN.w || h < MIN_SCREEN.h) return refuse(`A screen is at least ${MIN_SCREEN.w} x ${MIN_SCREEN.h}`);
+    const small = checkSize(node.type, w, h);
+    if (small) return refuse(small);
     if ((x !== undefined && !Number.isFinite(x)) || (y !== undefined && !Number.isFinite(y))) return refuse('A position needs two numbers');
     node.w = w;
     node.h = h;
@@ -151,6 +146,12 @@ export class FlowGraph {
   setLinkStyle(id, style) {
     const link = this.#links.find((l) => l.id === id);
     return link ? applyLinkStyle(link, style) : refuse('No such link');
+  }
+
+  // The bend points of a link, [{x, y}] in world units; see applyLinkPoints.
+  setLinkPoints(id, points) {
+    const link = this.#links.find((l) => l.id === id);
+    return link ? applyLinkPoints(link, points) : refuse('No such link');
   }
 
   // Reverses a link in place (same id and style); refused, and left as it was, when the reversed link breaks a rule.
