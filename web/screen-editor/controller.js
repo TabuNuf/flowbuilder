@@ -3,20 +3,14 @@
 // The page feeds pointer positions in canvas units (page pixels divided by the scale) and, after each render, every
 // element's measured box (setBoxes). ui: {changed(), notify(text)}.
 import { COMPONENTS, SIZE_PRESETS, PATTERNS, ROOT_ID, flatten } from '/domain/screens/index.js';
-import { hitHandle } from './geometry.js';
 import { fitScale } from '../wireframe/index.js';
-import { pickAt, stepIn, dropTarget } from './hits.js';
 import { elementProps, leadsTo } from './props-model.js';
 import { createClipboard } from './clipboard.js';
 import { elementCommand } from './element-commands.js';
 import { ScreenView, areaOf } from './viewport.js';
-import { startGesture, arrowCommand, previewTree } from './drag.js';
-
-const THRESHOLD = 3; // page pixels a press must travel before it is a drag
-const DOUBLE_MS = 500; // two presses on one element this close in time are a double press
-
-// The page cannot use the browser's dblclick: every press redraws the canvas, so the pressed element is replaced and
-// Chromium sends no click or dblclick. The controller counts presses itself, from their timestamps.
+import { arrowCommand } from './drag.js';
+import { CanvasPointer } from './pointer.js';
+import { PaletteDrops } from './drops.js';
 
 export class ScreenController {
   #editor;
@@ -25,10 +19,9 @@ export class ScreenController {
   #getSize;
   #clipboard;
   #boxes = {};
-  #press = null; // { start, moved, gesture } while the pointer is down
-  #lastPress = null; // { id, p, time } of the last plain press on an element, for the double press
+  #pointer;
+  #drops;
   #view = new ScreenView(() => ({ screenId: this.screenId, size: this.screen?.size ?? null, area: areaOf(this.#getSize()), fit: this.screen ? fitScale(this.screen.size, this.#getSize()) : 1 }));
-  #paletteTarget = null; // the drop place under a palette drag, from dragOver
   selected = []; // the selected element's id, or empty; never the screen root
 
   // getSize() is the room the canvas has, in page pixels.
@@ -38,6 +31,19 @@ export class ScreenController {
     this.#selection = selection;
     this.#ui = ui;
     this.#getSize = getSize;
+    const host = {
+      root: () => this.screen?.root ?? null,
+      boxes: () => this.#boxes,
+      scale: () => this.scale,
+      selected: () => this.selected,
+      select: (ids) => { this.selected = ids; },
+      parentId: () => this.selectedId,
+      run: (command) => this.#run(command),
+      apply: (result) => this.#apply(result),
+      changed: () => this.#ui.changed(),
+    };
+    this.#pointer = new CanvasPointer(host);
+    this.#drops = new PaletteDrops(host);
   }
 
   screenNodes() { return this.#editor.state().flow.nodes.filter((n) => n.type === 'screen'); }
@@ -60,7 +66,7 @@ export class ScreenController {
   select(id) {
     const e = id ? this.#element(id) : null;
     this.selected = e ? [e.id] : [];
-    this.#lastPress = null;
+    this.#pointer.forget();
     this.#ui.changed();
   }
 
@@ -76,8 +82,7 @@ export class ScreenController {
   // What to draw: the open screen's tree, with a running move or resize shown, and the selection.
   snapshot() {
     const screen = this.screen;
-    const d = this.#press;
-    const root = screen && d?.moved && d.gesture ? previewTree(screen.root, this.selectedId, d.gesture.style()) : screen?.root ?? null;
+    const root = this.#pointer.preview(screen?.root ?? null);
     return {
       screens: this.screenNodes().map((n) => ({ id: n.id, name: n.name })),
       screenId: this.screenId,
@@ -87,7 +92,7 @@ export class ScreenController {
       zoom: { ...this.#view.view, percent: this.#view.percent },
       root,
       selected: [...this.selected],
-      dragging: Boolean(this.#press?.moved),
+      dragging: this.#pointer.dragging,
       props: this.properties(),
       layout: this.layout(),
     };
@@ -96,8 +101,7 @@ export class ScreenController {
   // What draws over the laid-out tree, from the measured boxes: the selection's corner handles and a relative drag's
   // insertion line ({x, y, w, h}, w or h 0).
   overlay() {
-    const d = this.#press;
-    return { handles: this.#boxes[this.selectedId] ?? null, insertion: (d?.moved && d.gesture?.insertion()) || this.#paletteTarget?.line || null };
+    return { handles: this.#boxes[this.selectedId] ?? null, insertion: this.#pointer.insertion() || this.#drops.line };
   }
 
   // The properties panel's content for the selection; null when nothing is selected.
@@ -132,60 +136,10 @@ export class ScreenController {
     this.#ui.changed();
   }
 
-  // A press on a corner of the selection resizes it. Otherwise it selects by tree level (hits.js), a second press on the
-  // same element within DOUBLE_MS steps one level in, and dragging moves what is then selected.
-  // `time` is the event's timestamp in ms; without it a press never counts toward a double press.
-  pointerDown(p, time) {
-    const screen = this.screen;
-    if (!screen) return;
-    const box = this.#boxes[this.selectedId];
-    const handle = box ? hitHandle(box, p.x, p.y, this.scale) : null;
-    if (handle) {
-      this.#lastPress = null;
-      this.#press = { start: p, moved: false, gesture: startGesture(screen.root, this.#boxes, this.selectedId, handle) };
-      this.#ui.changed();
-      return;
-    }
-    const hit = pickAt(screen.root, this.#boxes, p, this.selectedId);
-    const second = !!hit && this.#isSecondPress(hit, p, time);
-    if (second) {
-      this.selected = [stepIn(screen.root, this.#boxes, p, hit) ?? hit];
-      this.#lastPress = null;
-    } else {
-      this.selected = hit ? [hit] : [];
-      this.#lastPress = hit && time !== undefined ? { id: hit, p, time } : null;
-    }
-    this.#press = { start: p, moved: false, gesture: hit ? startGesture(screen.root, this.#boxes, this.selectedId) : null };
-    this.#ui.changed();
-  }
-
-  #isSecondPress(id, p, time) {
-    const last = this.#lastPress;
-    return !!last && time !== undefined && last.id === id && time - last.time <= DOUBLE_MS
-      && Math.hypot(p.x - last.p.x, p.y - last.p.y) * this.scale < THRESHOLD * 2;
-  }
-
-  pointerMove(p) {
-    const d = this.#press;
-    if (!d) return;
-    const dx = p.x - d.start.x;
-    const dy = p.y - d.start.y;
-    if (!d.moved && Math.hypot(dx, dy) * this.scale < THRESHOLD) return;
-    d.moved = true;
-    d.gesture?.update(p, dx, dy);
-    this.#ui.changed();
-  }
-
-  // Release runs the gesture's one command, if it changed anything.
-  pointerUp() {
-    const d = this.#press;
-    this.#press = null;
-    if (d?.moved) {
-      this.#lastPress = null; // a drag is not the first half of a double press
-      this.#run(d.gesture?.command());
-    }
-    this.#ui.changed();
-  }
+  // The canvas press, move and release (pointer.js): select by level, double press, move and resize.
+  pointerDown(p, time) { this.#pointer.down(p, time); }
+  pointerMove(p) { this.#pointer.move(p); }
+  pointerUp() { this.#pointer.up(); }
 
   // Arrow keys nudge an absolute selection (Shift for 10) or move a relative one among its siblings; Delete removes it.
   // Returns true when the key was used.
@@ -245,39 +199,17 @@ export class ScreenController {
   // Adds a component at a canvas point (a drop: the insertion point under it) or, with no point, as the last child of the
   // selection or the root (a click); selects it.
   addComponent(type, at = null) {
-    if (!COMPONENTS[type]) return null;
-    return this.#putPiece(at, (to) => this.#editor.addElement(this.screenId, type, to));
+    return COMPONENTS[type] ? this.#drops.put(at, (to) => this.#editor.addElement(this.screenId, type, to)) : null;
   }
 
   // Adds a pattern the same way: one subtree, one history entry named "Add pattern <name>"; selects its root.
   addPattern(patternId, at = null) {
-    if (!PATTERNS[patternId]) return null;
-    return this.#putPiece(at, (to) => this.#editor.insertPattern(this.screenId, patternId, to));
+    return PATTERNS[patternId] ? this.#drops.put(at, (to) => this.#editor.insertPattern(this.screenId, patternId, to)) : null;
   }
 
   // A palette piece is being dragged over the canvas at p: the insertion line shows where a drop would land.
-  dragOver(p) {
-    const root = this.screen?.root;
-    this.#paletteTarget = root ? dropTarget(root, this.#boxes, p) : null;
-    this.#ui.changed();
-  }
-
-  dragLeave() {
-    if (!this.#paletteTarget) return;
-    this.#paletteTarget = null;
-    this.#ui.changed();
-  }
-
-  #putPiece(at, run) {
-    const root = this.screen?.root;
-    if (!root) return null;
-    const to = (at && dropTarget(root, this.#boxes, at)) || { parentId: this.selectedId ?? root.id };
-    this.#paletteTarget = null;
-    const res = this.#apply(run({ parentId: to.parentId, index: to.index }));
-    if (res?.ok) this.selected = [res.id];
-    this.#ui.changed();
-    return res?.ok ? res.id : null;
-  }
+  dragOver(p) { this.#drops.over(p); }
+  dragLeave() { this.#drops.leave(); }
 
   // An element of the open screen by id, never the root; null when it is not there.
   #element(id) {
