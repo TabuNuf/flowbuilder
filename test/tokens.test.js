@@ -62,3 +62,17 @@ test('only web/shell/keys.js reads metaKey or ctrlKey', () => {
   );
   assert.deepEqual(offenders, []);
 });
+
+test('wireframes write in the handwriting font and the chrome takes the paper tones', () => {
+  const wf = fs.readFileSync(path.join(root, 'web/wireframe/wireframe.css'), 'utf8');
+  assert.match(wf, /\.wf \{[^}]*font: [^;]*var\(--hand\)/);
+  assert.doesNotMatch(wf, /system-ui|font-weight/);
+  assert.doesNotMatch(wf, /background: var\(--accent\)/);
+  const tokens = fs.readFileSync(path.join(root, 'web/tokens.css'), 'utf8');
+  const roles = tokens.slice(tokens.indexOf('tokens:begin roles'));
+  for (const role of ['--bg', '--surface', '--surface-raised', '--border', '--text', '--wire-stroke', '--wire-fill']) {
+    const uses = [...roles.matchAll(new RegExp(`\\s${role}: var\\(--([a-z]+)-`, 'g'))].map((m) => m[1]);
+    assert.equal(uses.length, 3, role);
+    assert.ok(uses.every((family) => family !== 'grey'), `${role} still reads a grey: ${uses}`);
+  }
+});
