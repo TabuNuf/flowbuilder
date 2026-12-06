@@ -4,8 +4,8 @@ import { PlaySession } from './session.js';
 import { fitScale } from '../wireframe/index.js';
 import { renderScreen } from '../wireframe/index.js';
 
-// `conditionsPanel` is the root's shared conditions panel.
-export function createPlayMode({ selection, conditionsPanel }) {
+// `conditionsPanel` is the root's shared conditions panel; `isModified(event)` says a shortcut key is held.
+export function createPlayMode({ selection, conditionsPanel, isModified = () => false }) {
   let teardown = null;
   return {
     name: 'play',
@@ -83,7 +83,7 @@ export function createPlayMode({ selection, conditionsPanel }) {
           set(e);
         }),
         on(window, 'keydown', (e) => { // typing in the focused text field
-          if (e.metaKey || e.ctrlKey || e.altKey || !session.inputs.type(e.key)) return;
+          if (isModified(e) || !session.inputs.type(e.key)) return;
           e.preventDefault();
           draw();
         }),
