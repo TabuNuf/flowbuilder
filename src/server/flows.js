@@ -1,20 +1,8 @@
 // The flow files API: GET /api/flows, GET and PUT /api/flows/<name>, POST /api/flows/<name>/rename {to}. The folder is passed in, never reached for.
+import { readBody } from './body.js';
+
 const MAX_BODY = 20 * 1024 * 1024;
 const STATUS = { 'bad-name': 400, outside: 400, 'not-found': 404, exists: 409 };
-
-function readBody(req) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    let size = 0;
-    req.on('data', (c) => {
-      size += c.length;
-      if (size > MAX_BODY) { reject(Object.assign(new Error('Too large'), { code: 'too-large' })); req.destroy(); return; }
-      chunks.push(c);
-    });
-    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
-    req.on('error', reject);
-  });
-}
 
 // Returns true when it answered the request. Writes arrive already checked for Host and Origin.
 export async function handleFlows(req, res, pathname, flows, send) {
@@ -39,14 +27,14 @@ export async function handleFlows(req, res, pathname, flows, send) {
       res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
       res.end(text);
     } else if (pathname !== '/api/flows' && req.method === 'PUT') {
-      const text = await readBody(req);
+      const text = await readBody(req, MAX_BODY);
       let data = null;
       try { data = JSON.parse(text); } catch { /* answered below */ }
       if (!data || typeof data !== 'object' || Array.isArray(data)) send(res, 400, 'The body is not a flow file');
       else json(200, await flows.write(name, text));
     } else if (isRename) {
       let data = null;
-      try { data = JSON.parse(await readBody(req)); } catch (err) { if (err.code === 'too-large') throw err; }
+      try { data = JSON.parse(await readBody(req, MAX_BODY)); } catch (err) { if (err.code === 'too-large') throw err; }
       if (!data || typeof data.to !== 'string') send(res, 400, 'The body needs a "to" name');
       else json(200, await flows.rename(name, data.to));
     } else {
