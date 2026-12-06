@@ -157,11 +157,10 @@ test('a row drop is before on the upper third, after on the lower, and inside in
 test('a click on a row selects through the controller; the root row clears; a row drag is one undo step; a bad move shows the reason', async () => {
   const { ScreenController } = await import('../web/screen-editor/controller.js');
   const { createSelection } = await import('../web/selection/index.js');
-  const { createEvents } = await import('../web/events/index.js');
   const { layerDrop } = await import('../web/screen-editor/layers.js');
   const { editor, box, inner, other, root } = layerSetup();
   const notes = [];
-  const controller = new ScreenController({ editor, selection: createSelection({ editor, events: createEvents() }), getSize: () => ({ w: 960, h: 540 }), ui: { changed() {}, notify: (t) => notes.push(t) } });
+  const controller = new ScreenController({ editor, selection: createSelection({ editor }), getSize: () => ({ w: 960, h: 540 }), ui: { changed() {}, notify: (t) => notes.push(t) } });
   controller.select(inner);
   assert.deepEqual(controller.selected, [inner]);
   controller.select(null);
@@ -203,11 +202,10 @@ test('the layout model groups the settings in order, shows offsets only when abs
 test('each layout change is one setElementStyle, an empty selection edits the root, and a bad length shows the reason', async () => {
   const { ScreenController } = await import('../web/screen-editor/controller.js');
   const { createSelection } = await import('../web/selection/index.js');
-  const { createEvents } = await import('../web/events/index.js');
   const { styleChange } = await import('../web/screen-editor/layout-panel.js');
   const { editor, screen, box, root } = layerSetup();
   const notes = [];
-  const controller = new ScreenController({ editor, selection: createSelection({ editor, events: createEvents() }), getSize: () => ({ w: 960, h: 540 }), ui: { changed() {}, notify: (t) => notes.push(t) } });
+  const controller = new ScreenController({ editor, selection: createSelection({ editor }), getSize: () => ({ w: 960, h: 540 }), ui: { changed() {}, notify: (t) => notes.push(t) } });
   const find = () => root().children.find((c) => c.id === box);
   controller.select(box);
   assert.equal(controller.layout().id, box);
@@ -258,10 +256,9 @@ test('the panel shows only the element with an element selected, and the screen 
 test('the controller gives the type name and colour, and a colour change or None is one undo step', async () => {
   const { ScreenController } = await import('../web/screen-editor/controller.js');
   const { createSelection } = await import('../web/selection/index.js');
-  const { createEvents } = await import('../web/events/index.js');
   const { editor, screen, root } = layerSetup();
   const ve = editor.addElement(screen, 'visualElement').id;
-  const controller = new ScreenController({ editor, selection: createSelection({ editor, events: createEvents() }), getSize: () => ({ w: 960, h: 540 }), ui: { changed() {}, notify() {} } });
+  const controller = new ScreenController({ editor, selection: createSelection({ editor }), getSize: () => ({ w: 960, h: 540 }), ui: { changed() {}, notify() {} } });
   controller.select(ve);
   assert.deepEqual([controller.properties().typeName, controller.properties().color], ['Visual element', null]);
   const before = editor.entries().length;

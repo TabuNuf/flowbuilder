@@ -4,7 +4,6 @@ import './helpers/web.js';
 import { Editor } from '../src/domain/editor/index.js';
 import { FlowGraph, conditionEntries } from '../src/domain/flow/index.js';
 import { createSelection } from '../web/selection/index.js';
-import { createEvents } from '../web/events/index.js';
 
 const { conditionRows } = await import('../web/conditions-panel/rows.js');
 const { nodeProperties, nextSets } = await import('../web/flow-editor/properties.js');
@@ -90,7 +89,7 @@ test('ticking a box in the action properties stores it in the action\'s sets', (
   const { ed, act } = flowWithCondition();
   const controller = new CanvasController({
     editor: ed,
-    selection: createSelection({ editor: ed, events: createEvents() }),
+    selection: createSelection({ editor: ed }),
     getSize: () => ({ w: 800, h: 600 }),
     ui: { changed() {}, notify() {}, edit() {}, menu() {} },
   });

@@ -6,7 +6,6 @@ import { contains, hitNode, hitHandle, handlePoint, edgePoint, freeSpot, fitLabe
 import { contextItems } from '../web/flow-editor/actions.js';
 import './helpers/web.js';
 import { createSelection } from '../web/selection/index.js';
-import { createEvents } from '../web/events/index.js';
 
 const { CanvasController } = await import('../web/flow-editor/controller.js');
 
@@ -92,7 +91,7 @@ function setup() {
   let changed = 0;
   const controller = new CanvasController({
     editor,
-    selection: createSelection({ editor, events: createEvents() }),
+    selection: createSelection({ editor }),
     getSize: () => ({ w: 800, h: 600 }),
     ui: { changed: () => { changed++; }, notify: (t) => notes.push(t), edit: (s) => edits.push(s), menu: (p, items, pick) => menus.push({ p, items, pick }), drop: (p, spec, pick) => drops.push({ p, ...spec, pick }) },
   });

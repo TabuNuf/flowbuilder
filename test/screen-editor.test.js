@@ -11,7 +11,6 @@ const hits = await import('../web/screen-editor/hits.js');
 const { describeElement, toDom } = await import('../web/wireframe/index.js');
 const { ScreenController } = await import('../web/screen-editor/controller.js');
 const { createSelection } = await import('../web/selection/index.js');
-const { createEvents } = await import('../web/events/index.js');
 
 test('snapping rounds to the 8 px grid and fitting never enlarges past 1', () => {
   assert.equal(geo.snap(11), 8);
@@ -120,8 +119,7 @@ test('toDom builds nested elements with class, text, style and data', () => {
 // The page's loop without a DOM: every change redraws, and the redraw measures the boxes (here laid out by the helper).
 function setup() {
   const editor = new Editor();
-  const events = createEvents();
-  const selection = createSelection({ editor, events });
+  const selection = createSelection({ editor });
   const notes = [];
   let changed = 0;
   let boxes = {};

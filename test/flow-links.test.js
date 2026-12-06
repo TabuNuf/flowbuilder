@@ -6,13 +6,12 @@ import { handlePoint } from '../web/flow-editor/geometry.js';
 import { contextItems } from '../web/flow-editor/actions.js';
 import './helpers/web.js';
 import { createSelection } from '../web/selection/index.js';
-import { createEvents } from '../web/events/index.js';
 
 const { CanvasController } = await import('../web/flow-editor/controller.js');
 
 function setup() {
   const editor = new Editor();
-  const selection = createSelection({ editor, events: createEvents() });
+  const selection = createSelection({ editor });
   const notes = [];
   const menus = [];
   const controller = new CanvasController({

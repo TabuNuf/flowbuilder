@@ -9,12 +9,11 @@ const { ScreenController } = await import('../web/screen-editor/controller.js');
 const { patternList, parsePayload, dragPayload } = await import('../web/screen-editor/palette.js');
 const { describeElement } = await import('../web/wireframe/index.js');
 const { createSelection } = await import('../web/selection/index.js');
-const { createEvents } = await import('../web/events/index.js');
 
 // Every change redraws, and the redraw measures the boxes (here laid out by the helper), as the page does.
 function setup() {
   const editor = new Editor();
-  const selection = createSelection({ editor, events: createEvents() });
+  const selection = createSelection({ editor });
   const notes = [];
   let boxes = {};
   const draw = () => {

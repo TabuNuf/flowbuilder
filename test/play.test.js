@@ -4,7 +4,6 @@ import './helpers/web.js';
 import { Editor } from '../src/domain/editor/index.js';
 import { flatten } from '../src/domain/screens/index.js';
 import { createSelection } from '../web/selection/index.js';
-import { createEvents } from '../web/events/index.js';
 
 const { PlaySession } = await import('../web/play/session.js');
 const { fitScale } = await import('../web/wireframe/index.js');
@@ -12,8 +11,7 @@ const { fitScale } = await import('../web/wireframe/index.js');
 // Menu: [Play] to Game; [Unlock] sets Dev mode, back to Menu; [Options] through (Dev?) to Debug or nothing; [Dead] nowhere.
 function setup() {
   const ed = new Editor();
-  const events = createEvents();
-  const selection = createSelection({ editor: ed, events });
+  const selection = createSelection({ editor: ed });
   const n = {};
   for (const [key, name] of [['menu', 'Menu'], ['game', 'Game'], ['debug', 'Debug']]) n[key] = ed.addNode('screen', { name }).id;
   n.play = ed.addNode('action', { name: 'Play' }).id;
@@ -31,7 +29,7 @@ function setup() {
   ed.addLink(n.back, n.menu);
   const session = new PlaySession({ editor: ed, selection });
   const el = (screenId, actionId) => flatten(ed.state().screens[screenId].root).find((e) => e.actionId === actionId).id;
-  return { ed, selection, n, session, el, events };
+  return { ed, selection, n, session, el };
 }
 
 test('play starts at the start screen, or at the selected one, and shares it as the selection', () => {
@@ -142,7 +140,7 @@ test('back skips a screen that has been deleted since', () => {
 
 test('an empty flow has nothing to play', () => {
   const ed = new Editor();
-  const session = new PlaySession({ editor: ed, selection: createSelection({ editor: ed, events: createEvents() }) });
+  const session = new PlaySession({ editor: ed, selection: createSelection({ editor: ed }) });
   session.start();
   assert.equal(session.snapshot().screen, null);
   assert.equal(session.click('x'), 'ignored');

@@ -10,7 +10,6 @@ const { RENDERERS, describeElement } = await import('../web/wireframe/index.js')
 const { GROUPS, paletteGroups, dragPayload, parsePayload } = await import('../web/screen-editor/palette.js');
 const { ScreenController } = await import('../web/screen-editor/controller.js');
 const { createSelection } = await import('../web/selection/index.js');
-const { createEvents } = await import('../web/events/index.js');
 
 const sample = (type) => ({ id: 'e1', type, label: COMPONENTS[type].label, x: 0, y: 0, w: COMPONENTS[type].w, h: COMPONENTS[type].h, ...(COMPONENTS[type].items ? { items: [...COMPONENTS[type].items] } : {}) });
 const partsOf = (shape) => shape.children[0].children;
@@ -76,7 +75,7 @@ test('drag payloads round trip and refuse anything else', () => {
 
 function setup() {
   const editor = new Editor();
-  const selection = createSelection({ editor, events: createEvents() });
+  const selection = createSelection({ editor });
   let boxes = {};
   const draw = () => {
     const snap = controller.snapshot();
