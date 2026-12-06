@@ -85,11 +85,10 @@ export function createScreenEditor({ selection, isTyping }) {
         on(canvas, 'pointerdown', (e) => {
           if (e.button !== 0) return;
           canvas.setPointerCapture(e.pointerId);
-          controller.pointerDown(point(e));
+          controller.pointerDown(point(e), e.timeStamp);
         }),
         on(canvas, 'pointermove', (e) => controller.pointerMove(point(e))),
         on(canvas, 'pointerup', () => controller.pointerUp()),
-        on(canvas, 'dblclick', (e) => controller.doubleClick(point(e))),
         on(canvas, 'pointercancel', () => controller.pointerUp()),
         on(canvas, 'dragover', (e) => { if (e.dataTransfer?.types.includes(DRAG_TYPE)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }),
         on(canvas, 'drop', (e) => {

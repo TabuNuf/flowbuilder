@@ -20,7 +20,8 @@ function setup() {
   return { editor, controller, screen, notes, elements };
 }
 
-const click = (c, p) => { c.pointerDown(p); c.pointerUp(); };
+const click = (c, p, time) => { c.pointerDown(p, time); c.pointerUp(); };
+const doubleClick = (c, p) => { click(c, p, 1000); click(c, p, 1200); };
 
 test('the palette lists every pattern of the catalogue, in its order', () => {
   assert.deepEqual(patternList().map((p) => p.id), Object.keys(PATTERNS));
@@ -89,7 +90,7 @@ test('a double-click picks one piece, which then edits, moves and deletes alone'
   const { editor, controller, elements } = setup();
   const ids = controller.addPattern('confirmDialog', { x: 960, y: 540 });
   const title = elements()[1];
-  controller.doubleClick({ x: title.x + 10, y: title.y + 10 });
+  doubleClick(controller, { x: title.x + 10, y: title.y + 10 });
   assert.deepEqual(controller.selected, [title.id]);
   assert.equal(controller.properties().label, 'Are you sure?');
   controller.setLabel(title.id, 'Delete it?');
@@ -130,7 +131,7 @@ test('clicking empty canvas clears the group and corner handles show for a singl
   click(controller, { x: 5, y: 5 });
   assert.deepEqual(controller.selected, []);
   const panel = elements()[0];
-  controller.doubleClick({ x: panel.x + 5, y: panel.y + 5 });
+  doubleClick(controller, { x: panel.x + 5, y: panel.y + 5 });
   assert.notEqual(controller.snapshot().handles, null);
 });
 
@@ -143,4 +144,26 @@ test('pieces of a pattern that sit apart in the file still group by id after a J
   const [screenId] = Object.keys(fresh.state().screens);
   assert.equal(new Set(fresh.state().screens[screenId].elements.map((e) => e.groupId)).size, 1);
   assert.equal(elements().length, 4);
+});
+
+test('two presses on one piece within 500 ms pick it alone; slow, moved or untimed presses do not', () => {
+  const { controller, elements } = setup();
+  controller.addPattern('confirmDialog', { x: 960, y: 540 });
+  const title = elements()[1];
+  const at = { x: title.x + 10, y: title.y + 10 };
+  click(controller, at, 1000);
+  assert.ok(controller.selected.length > 1, 'one press selects the whole group');
+  click(controller, at, 1600);
+  assert.ok(controller.selected.length > 1, 'too slow');
+  click(controller, at, 1700);
+  assert.deepEqual(controller.selected, [title.id]);
+  click(controller, { x: 5, y: 5 }, 2000);
+  click(controller, at);
+  click(controller, at);
+  assert.ok(controller.selected.length > 1, 'presses with no timestamp never pair');
+  controller.pointerDown(at, 3000);
+  controller.pointerMove({ x: at.x + 30, y: at.y });
+  controller.pointerUp();
+  click(controller, { x: at.x + 30, y: at.y }, 3100);
+  assert.ok(controller.selected.length > 1, 'a drag between breaks the pair');
 });

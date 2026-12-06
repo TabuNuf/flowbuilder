@@ -6,6 +6,10 @@ import { hitElement, hitHandle, moveDelta, resizeRect, nudgeStep, fitScale, cent
 import { moveMany, removeMany } from './edits.js';
 
 const THRESHOLD = 3; // page pixels a press must travel before it is a drag
+const DOUBLE_MS = 500; // two presses on one element this close in time are a double-click
+
+// The page cannot use the browser's dblclick: every press redraws the canvas, so the pressed element is replaced and
+// Chromium sends no click or dblclick. The controller counts presses itself, from their timestamps.
 
 export class ScreenController {
   #editor;
@@ -13,6 +17,7 @@ export class ScreenController {
   #ui;
   #getSize;
   #drag = null;
+  #lastPress = null; // { id, p, time } of the last plain press on an element, for double-click
   selected = [];
 
   // getSize() is the room the canvas has, in page pixels.
@@ -79,23 +84,34 @@ export class ScreenController {
     this.#ui.changed();
   }
 
-  pointerDown(p) {
+  // `time` is the event's timestamp in ms; without it a press never counts toward a double-click.
+  pointerDown(p, time) {
     const screen = this.screen;
     if (!screen) return;
     const k = this.scale;
     const current = this.#selectedElement();
     const handle = current ? hitHandle(current, p.x, p.y, k) : null;
     if (handle) {
+      this.#lastPress = null;
       this.#drag = { kind: 'resize', id: current.id, handle, origin: { x: current.x, y: current.y, w: current.w, h: current.h }, start: p, preview: {}, moved: false };
     } else {
       const hit = hitElement(screen.elements, p.x, p.y);
-      // A click selects the hit element's whole group; a piece picked alone by double-click stays alone.
-      if (hit && !this.selected.includes(hit.id)) this.selected = groupOf(screen.elements, hit).map((e) => e.id);
+      const second = !!hit && this.#isSecondPress(hit.id, p, time);
+      this.#lastPress = hit && !second && time !== undefined ? { id: hit.id, p, time } : null;
+      // A click selects the hit element's whole group; a second press picks that piece alone, and it stays alone.
+      if (second) this.selected = [hit.id];
+      else if (hit && !this.selected.includes(hit.id)) this.selected = groupOf(screen.elements, hit).map((e) => e.id);
       else if (!hit) this.selected = [];
       const origins = Object.fromEntries(screen.elements.filter((e) => this.selected.includes(e.id)).map((e) => [e.id, { x: e.x, y: e.y }]));
       this.#drag = hit ? { kind: 'move', id: hit.id, origins, start: p, preview: {}, moved: false } : null;
     }
     this.#ui.changed();
+  }
+
+  #isSecondPress(id, p, time) {
+    const last = this.#lastPress;
+    return !!last && time !== undefined && last.id === id && time - last.time <= DOUBLE_MS
+      && Math.hypot(p.x - last.p.x, p.y - last.p.y) * this.scale < THRESHOLD * 2;
   }
 
   pointerMove(p) {
@@ -117,14 +133,10 @@ export class ScreenController {
   pointerUp() {
     const d = this.#drag;
     this.#drag = null;
-    if (d?.moved) this.#commit(d);
-    this.#ui.changed();
-  }
-
-  // A double-click picks one piece out of a group.
-  doubleClick(p) {
-    const hit = this.screen ? hitElement(this.screen.elements, p.x, p.y) : null;
-    if (hit) this.selected = [hit.id];
+    if (d?.moved) {
+      this.#lastPress = null; // a drag is not the first half of a double-click
+      this.#commit(d);
+    }
     this.#ui.changed();
   }
 
