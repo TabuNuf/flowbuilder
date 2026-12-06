@@ -3,7 +3,7 @@
 In short: The code drifts back to the architecture before the first release: no duplicated helpers, no class near its size limit, the flows folder and the Electron window set up as the docs say.
 Why it exists: The EPIC-002 close audit, 2026-12-06, found drift that breaks no rule outright; it collects here as "fix before release" (`Docs/Standard/Core/01-Tasks.md`, The conformance epic).
 
-Status: Planned
+Status: Active
 Design: Architecture.md, all sections
 Order: after EPIC-005
 Source: EPIC-002, Close audit
@@ -46,6 +46,7 @@ Added with `doit add`, never by hand (`01-Tasks.md`, The board): a short title, 
 
 Decisions and deviations, newest first.
 
+- 2026-12-06: set Active on Tabu's ask; built in one batch.
 - 2026-12-06: opened from the EPIC-002 close audit. Stays Planned while it collects; set Active before the first release.
 
 ## Close audit
