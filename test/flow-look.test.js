@@ -99,8 +99,25 @@ test('the stylesheet dashes the outline in the accent and drops the thick select
   const { readFile } = await import('node:fs/promises');
   const css = await readFile(new URL('../web/styles.css', import.meta.url), 'utf8');
   assert.match(css, /\.node \.outline \{[^}]*stroke: var\(--accent\)[^}]*stroke-dasharray/);
-  assert.doesNotMatch(css, /\.node\.selected \.shape/);
+  assert.doesNotMatch(css, /\.node\.selected \.shape \{[^}]*stroke-width/);
   assert.match(css, /\.paper-dot \{ fill: var\(--[a-z-]+\)/);
+});
+
+test('the canvas is marker on paper: darker hover, accent selection, handwritten labels', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const css = await readFile(new URL('../web/styles.css', import.meta.url), 'utf8');
+  const tokens = await readFile(new URL('../web/tokens.css', import.meta.url), 'utf8');
+  assert.match(css, /@font-face \{[^}]*'Patrick Hand'[^}]*\/fonts\/PatrickHand-Regular\.ttf/);
+  assert.match(css, /\.node:hover \.shape \{ stroke: var\(--marker-strong\)/);
+  assert.match(css, /\.link:hover \.line \{ stroke: var\(--marker-strong\)/);
+  assert.match(css, /\.node\.selected \.shape \{ stroke: var\(--accent\)/);
+  for (const sel of ['\\.node text', '\\.link-label', '\\.area \\.area-name']) {
+    assert.match(css, new RegExp(`${sel} \\{[^}]*font: [^;]*var\\(--hand\\)`), sel);
+  }
+  assert.match(css, /\.flow-canvas-wrap \{[^}]*background: var\(--paper\)/);
+  for (const role of ['--paper', '--marker', '--marker-strong']) {
+    assert.equal(tokens.match(new RegExp(`\\s${role}:`, 'g'))?.length, 3, role);
+  }
 });
 
 test('a both-ways link has an arrowhead at each end, and line and weight show as dash pattern and class', async () => {

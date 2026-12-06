@@ -36,6 +36,14 @@ test('serves the page at /', async () => {
   assert.match(res.body, /Flow Builder/);
 });
 
+test('serves the bundled handwriting font as font/ttf', async () => {
+  const res = await new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port, path: '/fonts/PatrickHand-Regular.ttf' }, (r) => { r.resume(); resolve(r); }).on('error', reject);
+  });
+  assert.equal(res.statusCode, 200);
+  assert.equal(res.headers['content-type'], 'font/ttf');
+});
+
 test('refuses path traversal and unknown files', async () => {
   assert.equal((await request('GET', '/nope.html')).status, 404);
   assert.equal((await request('GET', '/..%2fpackage.json')).status, 404);

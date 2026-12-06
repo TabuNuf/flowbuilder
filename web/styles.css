@@ -1,3 +1,10 @@
+/* Patrick Hand (SIL OFL, web/fonts/OFL.txt): the handwriting of the flow canvas and the wireframes. */
+@font-face {
+  font-family: 'Patrick Hand';
+  src: url('/fonts/PatrickHand-Regular.ttf') format('truetype');
+  font-display: swap;
+}
+:root { --hand: 'Patrick Hand', system-ui, sans-serif; }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
@@ -164,28 +171,31 @@ body {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: var(--surface);
+  background: var(--paper);
   border: 1px solid var(--border);
   border-radius: 6px;
 }
 .flow-canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; cursor: grab; }
-.area .area-body { fill: var(--surface-raised); fill-opacity: 0.55; stroke: var(--wire-faint); stroke-width: 1.5; }
-.area .area-title { fill: var(--wire-soft); fill-opacity: 0.8; cursor: move; }
-.area .area-name { fill: var(--text); font: 600 13px system-ui, sans-serif; dominant-baseline: central; pointer-events: none; }
+.area .area-body { fill: var(--marker-wash); fill-opacity: 0.6; stroke: var(--marker-soft); stroke-width: 1.75; stroke-linejoin: round; }
+.area .area-title { fill: var(--marker-wash); cursor: move; }
+.area:hover .area-body { stroke: var(--marker-strong); }
+.area .area-name { fill: var(--marker); font: 17px var(--hand); dominant-baseline: central; pointer-events: none; }
 .area .outline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
-.area .resize-handle { fill: var(--surface); stroke: var(--accent); stroke-width: 2; cursor: nwse-resize; }
+.area .resize-handle { fill: var(--paper); stroke: var(--accent); stroke-width: 2; cursor: nwse-resize; }
 .flow-canvas.drawing-area { cursor: crosshair; }
 .node { cursor: move; }
-.node .shape { fill: var(--wire-fill); stroke: var(--wire-stroke); stroke-width: 2; }
+.node .shape { fill: var(--paper); stroke: var(--marker); stroke-width: 2.25; stroke-linejoin: round; }
+.node:hover .shape { stroke: var(--marker-strong); }
+.node.selected .shape { stroke: var(--accent); }
 .node .outline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
 .paper { pointer-events: none; }
-.paper-dot { fill: var(--border); }
-.node text { fill: var(--text); font: 14px system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
-.node text.sub { fill: var(--text-muted); font-size: 11px; }
+.paper-dot { fill: var(--paper-dot); }
+.node text { fill: var(--marker); font: 17px var(--hand); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.node text.sub { fill: var(--marker-soft); font-size: 13px; }
 .node .start-marker { fill: var(--accent); }
 .node .handle { fill: var(--accent); opacity: 0; cursor: crosshair; }
 .node:hover .handle, .node.selected .handle { opacity: 1; }
-.node .resize-handle { fill: var(--surface); stroke: var(--accent); stroke-width: 2; cursor: nwse-resize; }
+.node .resize-handle { fill: var(--paper); stroke: var(--accent); stroke-width: 2; cursor: nwse-resize; }
 .flow-edit {
   position: absolute;
   padding: 4px 8px;
@@ -221,24 +231,25 @@ body {
   border-radius: 6px;
 }
 
-.link .line { fill: none; stroke: var(--wire-stroke); stroke-width: 2; }
+.link .line { fill: none; stroke: var(--marker); stroke-width: 2.25; stroke-linecap: round; }
+.link:hover .line { stroke: var(--marker-strong); }
 .link.selected .line { stroke: var(--accent); stroke-width: 4; }
-.link.bold .line { stroke-width: 2.5; }
+.link.bold .line { stroke-width: 3.5; }
 .link.selected.bold .line { stroke-width: 5; }
 .link { cursor: pointer; }
 .link-properties .link-flip { margin: 0 0 10px; }
-.arrow { fill: var(--wire-stroke); }
+.arrow { fill: var(--marker); }
 .arrow-selected { fill: var(--accent); }
 .link-label {
-  fill: var(--text-muted);
-  font: 12px system-ui, sans-serif;
+  fill: var(--marker-soft);
+  font: 15px var(--hand);
   text-anchor: middle;
-  stroke: var(--surface);
+  stroke: var(--paper);
   stroke-width: 4px;
   paint-order: stroke;
   pointer-events: none;
 }
-.link.selected .link-label { fill: var(--text); }
+.link.selected .link-label { fill: var(--marker); }
 .draft { stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; pointer-events: none; }
 .node.link-target .shape { stroke: var(--accent); stroke-width: 4; stroke-dasharray: 6 3; }
 
