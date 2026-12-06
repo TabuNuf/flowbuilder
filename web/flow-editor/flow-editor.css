@@ -130,3 +130,5 @@
 .node .note-fold { fill: none; stroke: var(--marker); stroke-width: 1.5; stroke-linejoin: round; pointer-events: none; }
 .node text.note-text { fill: var(--marker); text-anchor: start; }
 .flow-edit-note { text-align: left; resize: none; line-height: 20px; }
+.anchor-dot { fill: var(--paper); stroke: var(--accent); stroke-width: 1.5; pointer-events: none; }
+.anchor-dot.active { fill: var(--accent); }

@@ -70,7 +70,12 @@ export const COMMANDS = {
   },
   reconnectLink: {
     label: (m, id) => { const link = m.flow.link(id); return link ? `Reconnect link ${quote(nodeName(m, link.from))} to ${quote(nodeName(m, link.to))}` : 'Reconnect link'; },
-    act: ({ flow }, id, end, nodeId) => flow.reconnectLink(id, end, nodeId),
+    // `anchor` (0 to 7) attaches the moved end in the same step.
+    act: ({ flow }, id, end, nodeId, anchor) => {
+      const res = flow.reconnectLink(id, end, nodeId);
+      if (res.ok && Number.isInteger(anchor)) flow.setLinkAnchor(id, end, anchor);
+      return res;
+    },
   },
   setLinkPoints: {
     label: (m, id) => { const link = m.flow.link(id); return link ? `Bend link ${quote(nodeName(m, link.from))} to ${quote(nodeName(m, link.to))}` : 'Bend link'; },
@@ -106,7 +111,12 @@ export const COMMANDS = {
   },
   addLink: {
     label: (m, from, to) => `Link ${quote(nodeName(m, from))} to ${quote(nodeName(m, to))}`,
-    act: ({ flow }, from, to, exit) => flow.addLink(from, to, exit),
+    // `anchor` (0 to 7) attaches the new link's "to" end in the same step.
+    act: ({ flow }, from, to, exit, anchor) => {
+      const res = flow.addLink(from, to, exit);
+      if (res.ok && Number.isInteger(anchor)) flow.setLinkAnchor(res.id, 'to', anchor);
+      return res;
+    },
   },
   removeLink: {
     label: (m, id) => {

@@ -113,10 +113,10 @@ function drawLink(link, snap, byId) {
   const to = byId.get(link.to);
   if (!from || !to) return null;
   const selected = snap.selection?.kind === 'link' && snap.selection.id === link.id;
-  const curve = linkCurve(from, to, isCurved(link, snap.links));
+  const curve = linkCurve(from, to, isCurved(link, snap.links), link);
   const g = svgEl('g', { class: `link${link.note ? ' note-link' : ''}${selected ? ' selected' : ''}${link.weight === 'bold' ? ' bold' : ''}`, 'data-id': link.id });
   const arrow = link.note ? null : `url(#${selected ? 'flow-arrow-selected' : 'flow-arrow'})`;
-  const bent = link.points?.length ? polyline(from, to, link.points) : null;
+  const bent = link.points?.length ? polyline(from, to, link.points, link) : null;
   const attrs = { class: 'line', d: bent ? polyPath(bent) : curvePath(curve) };
   if (arrow) attrs['marker-end'] = arrow;
   if (arrow && link.both) attrs['marker-start'] = arrow;
@@ -178,6 +178,9 @@ export function createCanvas() {
         ...snap.links.map((l) => drawLink(l, snap, byId)).filter(Boolean),
         ...snap.nodes.map((n) => drawNode(n, snap)),
       ];
+      for (const [i, pt] of (snap.anchors?.points ?? []).entries()) {
+        layers.push(svgEl('circle', { class: `anchor-dot${snap.anchors.active === i ? ' active' : ''}`, cx: pt.x, cy: pt.y, r: 5 }));
+      }
       if (snap.draft) {
         layers.push(svgEl('line', { class: 'draft', x1: snap.draft.from.x, y1: snap.draft.from.y, x2: snap.draft.to.x, y2: snap.draft.to.y }));
       }

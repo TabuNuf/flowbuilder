@@ -440,3 +440,118 @@ test('link anchors are 0 to 7 at either end; reconnecting an end clears its anch
   assert.equal(g.flipLink(flip).ok, true);
   assert.deepEqual([g.link(flip).from, g.link(flip).fromAnchor, g.link(flip).toAnchor], [s, undefined, 2], 'the anchor stays on its node');
 });
+
+test('anchorPoints gives eight points from the top-left clockwise for each node type', async () => {
+  const { anchorPoints, nearestAnchor } = await import('../web/flow-editor/geometry.js');
+  const near = (p, x, y) => assert.ok(Math.hypot(p.x - x, p.y - y) < 1e-9, `${p.x},${p.y} is not ${x},${y}`);
+  const screen = anchorPoints({ type: 'screen', x: 0, y: 0 }); // 160 x 64
+  assert.equal(screen.length, 8);
+  [[-80, -32], [0, -32], [80, -32], [80, 0], [80, 32], [0, 32], [-80, 32], [-80, 0]].forEach(([x, y], i) => near(screen[i], x, y));
+  const note = anchorPoints({ type: 'note', x: 10, y: 10, w: 100, h: 60 });
+  near(note[0], -40, -20);
+  near(note[4], 60, 40);
+  const r = 40 / Math.SQRT2;
+  const action = anchorPoints({ type: 'action', x: 0, y: 0 });
+  [[-r, -r], [0, -40], [r, -r], [40, 0], [r, r], [0, 40], [-r, r], [-40, 0]].forEach(([x, y], i) => near(action[i], x, y));
+  const cond = anchorPoints({ type: 'condition', x: 0, y: 0 }); // 170 x 110
+  [[-42.5, -27.5], [0, -55], [42.5, -27.5], [85, 0], [42.5, 27.5], [0, 55], [-42.5, 27.5], [-85, 0]].forEach(([x, y], i) => near(cond[i], x, y));
+  assert.equal(nearestAnchor({ type: 'screen', x: 0, y: 0 }, 84, 0, 1), 3);
+  assert.equal(nearestAnchor({ type: 'screen', x: 0, y: 0 }, 100, 0, 1), null, 'more than 16 px away');
+  assert.equal(nearestAnchor({ type: 'screen', x: 0, y: 0 }, 100, 0, 0.5), 3, '16 screen px is 32 world px at half zoom');
+});
+
+test('an anchored end is drawn at its anchor, a free one on the outline', () => {
+  const from = { id: 'a', type: 'screen', x: 0, y: 0 };
+  const to = { id: 'b', type: 'action', x: 300, y: 100 };
+  const free = linkEnds(from, to, { from: 'a', to: 'b' }, []);
+  const set = linkEnds(from, to, { from: 'a', to: 'b', fromAnchor: 6, toAnchor: 1 }, []);
+  assert.deepEqual(set.start, { x: -80, y: 32 });
+  assert.deepEqual(set.end, { x: 300, y: 60 });
+  assert.notDeepEqual(free.start, set.start);
+});
+
+test('an end released within 16 screen px of an anchor attaches in one undo step, follows a moved or resized node, and a far release stays free', () => {
+  const { editor, controller } = setup2();
+  const a = editor.addNode('screen', { x: 0, y: 0, name: 'A' }).id;
+  const act = editor.addNode('action', { x: 400, y: 0, name: 'Go' }).id;
+  const flow = () => editor.state().flow;
+  const drag = (to) => {
+    const h = handlePoint(flow().nodes[0]);
+    controller.pointerDown(h);
+    controller.pointerMove({ x: h.x + 50, y: h.y });
+    controller.pointerMove(to);
+    controller.pointerUp(to);
+  };
+  const before = editor.entries().length;
+  drag({ x: 365, y: 5 }); // the action's left tip (360, 0) is 5 px away
+  assert.equal(editor.entries().length, before + 1, 'the link and its anchor are one step');
+  assert.equal(flow().links[0].toAnchor, 7);
+  assert.equal(flow().links[0].fromAnchor, undefined);
+  editor.moveNodes([{ id: act, x: 500, y: 100 }], [], []);
+  const [n0, n1] = flow().nodes;
+  assert.deepEqual(linkEnds(n0, n1, flow().links[0], flow().links).end, { x: 460, y: 100 });
+  editor.resizeNode(act, 80, 80, 520, 100);
+  assert.deepEqual(linkEnds(flow().nodes[0], flow().nodes[1], flow().links[0], flow().links).end, { x: 480, y: 100 });
+  editor.undo();
+  editor.undo();
+  editor.undo();
+  assert.equal(flow().links.length, 0, 'one undo removes the link with its anchor');
+  drag({ x: 420, y: 0 }); // inside the action but 20 px from the nearest anchor
+  assert.equal(flow().links[0].toAnchor, undefined);
+  assert.equal(flow().links.length, 1);
+});
+
+test('dragging an end handle onto an anchor of another node reconnects and anchors in one step; on the same node it only moves the anchor', () => {
+  const { editor, controller } = setup2();
+  const a = editor.addNode('screen', { x: 0, y: 0, name: 'A' }).id;
+  const act = editor.addNode('action', { x: 400, y: 0, name: 'Go' }).id;
+  const act2 = editor.addNode('action', { x: 400, y: 300, name: 'Other' }).id;
+  const l = editor.addLink(a, act).id;
+  const flow = () => editor.state().flow;
+  controller.pointerDown({ x: 400, y: 150 }); // select the link by its line
+  controller.pointerDown({ x: 200, y: 0 });
+  controller.pointerUp({ x: 200, y: 0 });
+  const end = linkEnds(flow().nodes[0], flow().nodes[1], flow().links[0], flow().links).end;
+  const before = editor.entries().length;
+  controller.pointerDown(end);
+  controller.pointerMove({ x: end.x + 30, y: 150 });
+  controller.pointerMove({ x: 400, y: 262 }); // the second action's top anchor (400, 260)
+  controller.pointerUp({ x: 400, y: 262 });
+  assert.equal(editor.entries().length, before + 1);
+  assert.deepEqual([flow().links[0].to, flow().links[0].toAnchor], [act2, 1]);
+  const e2 = linkEnds(flow().nodes[0], flow().nodes[2], flow().links[0], flow().links).end;
+  controller.pointerDown(e2);
+  controller.pointerMove({ x: e2.x + 20, y: e2.y + 20 });
+  controller.pointerMove({ x: 437, y: 300 }); // near the right tip (440, 300)
+  controller.pointerUp({ x: 437, y: 300 });
+  assert.deepEqual([flow().links[0].to, flow().links[0].toAnchor], [act2, 3]);
+  assert.equal(flow().links[0].id, l);
+});
+
+test('while an end is dragged the node under the pointer shows its anchors and the near one is active', () => {
+  const { editor, controller } = setup2();
+  editor.addNode('screen', { x: 0, y: 0, name: 'A' });
+  editor.addNode('action', { x: 400, y: 0, name: 'Go' });
+  const h = handlePoint(editor.state().flow.nodes[0]);
+  controller.pointerDown(h);
+  controller.pointerMove({ x: h.x + 50, y: h.y });
+  assert.equal(controller.snapshot().anchors, null);
+  controller.pointerMove({ x: 365, y: 5 });
+  const { anchors, draft } = controller.snapshot();
+  assert.equal(anchors.points.length, 8);
+  assert.equal(anchors.active, 7);
+  assert.deepEqual(draft.to, { x: 360, y: 0 }, 'the line ends on the anchor');
+  controller.pointerUp({ x: 365, y: 5 });
+  assert.equal(controller.snapshot().anchors, null);
+});
+
+function setup2() {
+  const editor = new Editor();
+  const controller = new CanvasController({
+    editor,
+    selection: createSelection({ editor }),
+    getSize: () => ({ w: 800, h: 600 }),
+    ui: { changed() {}, notify() {}, edit() {}, menu() {}, drop() {} },
+  });
+  return { editor, controller };
+}

@@ -1,7 +1,7 @@
 // The drags the controller starts on nodes and empty canvas, with no DOM: pan, selection box, resize, a link from a handle
 // and a node move. It follows each drag and ends it in one Editor command on release; the controller decides which starts.
 import { toWorld } from './viewport.js';
-import { hitNode, dragSize, topLeft, snapDelta } from './geometry.js';
+import { hitNode, dragSize, topLeft, snapDelta, nearestAnchor } from './geometry.js';
 import { nextExit } from './links.js';
 import { boxRect, touched, groupMove } from './group.js';
 
@@ -69,7 +69,9 @@ export class NodeGestures {
       if (node) d.size = dragSize(node, at.x, at.y);
     } else if (d.kind === 'link') {
       d.cursor = at;
-      d.target = hitNode(this.#flow().nodes, at.x, at.y)?.id ?? null;
+      const over = hitNode(this.#flow().nodes, at.x, at.y);
+      d.target = over?.id ?? null;
+      d.anchor = over ? nearestAnchor(over, at.x, at.y, view.k) : null;
     } else {
       const node = this.#flow().nodes.find((n) => n.id === d.id);
       d.delta = snapDelta(topLeft(node), dx / view.k, dy / view.k, free);
@@ -94,17 +96,17 @@ export class NodeGestures {
       const at = p ? toWorld(this.#view(), p.x, p.y) : d.cursor;
       const target = hitNode(this.#flow().nodes, at.x, at.y);
       if (target?.id === d.from) { /* released on its own node: nothing to link */ }
-      else if (target) this.#connect(d.from, target.id);
+      else if (target) this.#connect(d.from, target.id, nearestAnchor(target, at.x, at.y, this.#view().k));
       else if (p) this.#edits.startDrop(d.from, at);
     }
     return d;
   }
 
-  // Makes a link from a handle drag, taking the condition's next free exit, and selects it.
-  #connect(fromId, toId) {
+  // Makes a link from a handle drag, taking the condition's next free exit and the anchor it was released on, and selects it.
+  #connect(fromId, toId, anchor) {
     const flow = this.#flow();
     const from = flow.nodes.find((n) => n.id === fromId);
-    const res = this.#apply(this.#editor.addLink(fromId, toId, nextExit(from, flow.links)));
+    const res = this.#apply(this.#editor.addLink(fromId, toId, nextExit(from, flow.links), anchor));
     if (res?.ok) this.#select({ kind: 'link', id: res.id });
   }
 }

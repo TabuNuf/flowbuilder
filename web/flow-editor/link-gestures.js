@@ -2,7 +2,7 @@
 // and the end handles of the selected link (drag one onto another node to reconnect that end; empty canvas cancels).
 // Each ends in one Editor command on release. The controller offers it the presses, before the nodes.
 import { toWorld } from './viewport.js';
-import { HANDLE_RADIUS, hitNode } from './geometry.js';
+import { HANDLE_RADIUS, hitNode, nearestAnchor } from './geometry.js';
 import { polyline, insertIndex, linkEnds } from './links.js';
 
 const THRESHOLD = 3; // pixels a press must travel before it is a drag
@@ -66,7 +66,7 @@ export class LinkGestures {
     }
     const byId = new Map(this.#flow().nodes.map((n) => [n.id, n]));
     const points = link.points ?? [];
-    const index = points.length ? insertIndex(polyline(byId.get(link.from), byId.get(link.to), points), w.x, w.y) : 0;
+    const index = points.length ? insertIndex(polyline(byId.get(link.from), byId.get(link.to), points, link), w.x, w.y) : 0;
     this.#drag = { kind: 'bend', id: link.id, index, points, insert: true, start: p, moved: false };
     this.#presses.note(link.id, p, time);
     return false;
@@ -81,7 +81,9 @@ export class LinkGestures {
     const at = toWorld(this.#view(), p.x, p.y);
     if (d.kind === 'end') {
       d.cursor = at;
-      d.target = hitNode(this.#flow().nodes, at.x, at.y)?.id ?? null;
+      const over = hitNode(this.#flow().nodes, at.x, at.y);
+      d.target = over?.id ?? null;
+      d.anchor = over ? nearestAnchor(over, at.x, at.y, this.#view().k) : null;
       this.#ui.changed();
       return true;
     }
@@ -100,13 +102,22 @@ export class LinkGestures {
     if (!d) return false;
     this.#drag = null;
     if (d.moved && d.kind === 'end') {
-      if (d.target && d.target !== this.#flow().links.find((l) => l.id === d.id)?.[d.end]) this.#apply(this.#editor.reconnectLink(d.id, d.end, d.target));
+      this.#releaseEnd(d);
     } else if (d.moved) {
       this.#presses.clear();
       this.#apply(this.#editor.setLinkPoints(d.id, d.live));
     }
     this.#ui.changed();
     return true;
+  }
+
+  // A reconnect: a new node (with the anchor it was released on) is one command; the same node only moves or frees the anchor.
+  #releaseEnd(d) {
+    const link = this.#flow().links.find((l) => l.id === d.id);
+    if (!d.target || !link) return;
+    const anchor = d.anchor ?? null;
+    if (d.target !== link[d.end]) this.#apply(this.#editor.reconnectLink(d.id, d.end, d.target, anchor));
+    else if (anchor !== (link[`${d.end}Anchor`] ?? null)) this.#apply(this.#editor.setLinkAnchor(d.id, d.end, anchor));
   }
 
   // The links as they would be once the running gesture lands.
@@ -118,6 +129,6 @@ export class LinkGestures {
   // The line a drag from a link's end shows, or null.
   draft() {
     const d = this.#drag;
-    return d?.kind === 'end' && d.moved ? { from: d.fixed, to: d.cursor, target: d.target } : null;
+    return d?.kind === 'end' && d.moved ? { from: d.fixed, to: d.cursor, target: d.target, anchor: d.anchor ?? null } : null;
   }
 }

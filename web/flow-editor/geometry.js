@@ -100,6 +100,35 @@ export function edgePoint(node, tx, ty) {
   return { x: node.x + dx * t, y: node.y + dy * t };
 }
 
+// The eight anchor points of a node, index 0 the top-left then clockwise (top, top-right, right, bottom-right, bottom, bottom-left,
+// left). A screen or note has its corners and side midpoints; an action every 45 degrees round the circle; a condition its four tips
+// at 1, 3, 5 and 7 and the midpoints of its four edges at 0, 2, 4 and 6.
+const DIRS = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
+
+export function anchorPoints(node) {
+  const { hw, hh } = halfExtents(node);
+  return DIRS.map(([dx, dy]) => {
+    const diagonal = dx !== 0 && dy !== 0;
+    if (node.type === 'action') return { x: node.x + (dx * hw) / (diagonal ? Math.SQRT2 : 1), y: node.y + (dy * hh) / (diagonal ? Math.SQRT2 : 1) };
+    if (node.type === 'condition' && diagonal) return { x: node.x + (dx * hw) / 2, y: node.y + (dy * hh) / 2 };
+    return { x: node.x + dx * hw, y: node.y + dy * hh };
+  });
+}
+
+// The anchor within `reach` screen px of the world point (x, y) at zoom `k`, the nearest one, or null.
+export function nearestAnchor(node, x, y, k, reach = 16) {
+  let best = null;
+  let bestD = reach / k;
+  anchorPoints(node).forEach((p, i) => {
+    const d = Math.hypot(x - p.x, y - p.y);
+    if (d <= bestD) { best = i; bestD = d; }
+  });
+  return best;
+}
+
+// Where a link end meets a node: its anchor when it has one, else the outline point towards (tx, ty).
+export const endPoint = (node, anchor, tx, ty) => (Number.isInteger(anchor) ? anchorPoints(node)[anchor] : edgePoint(node, tx, ty));
+
 export function fitLabel(text, max) {
   const s = String(text);
   return s.length <= max ? s : s.slice(0, Math.max(1, max - 1)) + '…';

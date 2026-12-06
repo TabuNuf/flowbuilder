@@ -1,5 +1,5 @@
 // Link maths with no DOM: which exit a new link takes, where a link is drawn, and what a click on it hits.
-import { edgePoint } from './geometry.js';
+import { endPoint } from './geometry.js';
 import { linkText } from '/domain/flow/index.js';
 
 const BEND = 36; // how far a link bends aside when another runs back the other way
@@ -19,15 +19,18 @@ export const linkLabel = linkText;
 // True when another link runs between the same two nodes the other way, so both bend apart.
 export const isCurved = (link, links) => links.some((l) => l.from === link.to && l.to === link.from);
 
-// The link as a quadratic curve from one outline to the other: {p0, c, p1}.
-export function linkCurve(from, to, curved) {
-  const mx = (from.x + to.x) / 2;
-  const my = (from.y + to.y) / 2;
-  const dx = to.x - from.x;
-  const dy = to.y - from.y;
+// The link as a quadratic curve from one outline to the other: {p0, c, p1}. An end with an anchor in `link` (fromAnchor, toAnchor)
+// starts at that anchor point, and the bend aims between the two ends as attached.
+export function linkCurve(from, to, curved, link = {}) {
+  const a = Number.isInteger(link.fromAnchor) ? endPoint(from, link.fromAnchor) : from;
+  const b = Number.isInteger(link.toAnchor) ? endPoint(to, link.toAnchor) : to;
+  const mx = (a.x + b.x) / 2;
+  const my = (a.y + b.y) / 2;
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
   const len = Math.hypot(dx, dy) || 1;
   const c = curved ? { x: mx - (dy / len) * BEND * 2, y: my + (dx / len) * BEND * 2 } : { x: mx, y: my };
-  return { p0: edgePoint(from, c.x, c.y), c, p1: edgePoint(to, c.x, c.y) };
+  return { p0: endPoint(from, link.fromAnchor, c.x, c.y), c, p1: endPoint(to, link.toAnchor, c.x, c.y) };
 }
 
 export function curvePoint({ p0, c, p1 }, t) {
@@ -46,19 +49,19 @@ function distanceToSegment(x, y, a, b) {
 }
 
 // The path of a link with bend points, in world points: it leaves `from` toward the first bend and enters `to` from the last.
-export function polyline(from, to, points) {
+export function polyline(from, to, points, link = {}) {
   const first = points[0];
   const last = points[points.length - 1];
-  return [edgePoint(from, first.x, first.y), ...points, edgePoint(to, last.x, last.y)];
+  return [endPoint(from, link.fromAnchor, first.x, first.y), ...points, endPoint(to, link.toAnchor, last.x, last.y)];
 }
 
 // Where a link starts and ends on the two outlines, bent or not.
 export function linkEnds(from, to, link, links) {
   if (link.points?.length) {
-    const path = polyline(from, to, link.points);
+    const path = polyline(from, to, link.points, link);
     return { start: path[0], end: path[path.length - 1] };
   }
-  const { p0, p1 } = linkCurve(from, to, isCurved(link, links));
+  const { p0, p1 } = linkCurve(from, to, isCurved(link, links), link);
   return { start: p0, end: p1 };
 }
 
@@ -100,7 +103,7 @@ export function hitLink(nodes, links, x, y, k) {
     const from = byId.get(link.from);
     const to = byId.get(link.to);
     if (!from || !to) continue;
-    const d = link.points?.length ? distanceToPolyline(polyline(from, to, link.points), x, y) : distanceToCurve(linkCurve(from, to, isCurved(link, links)), x, y);
+    const d = link.points?.length ? distanceToPolyline(polyline(from, to, link.points, link), x, y) : distanceToCurve(linkCurve(from, to, isCurved(link, links), link), x, y);
     if (d <= best) { best = d; found = link; }
   }
   return found;
@@ -108,6 +111,6 @@ export function hitLink(nodes, links, x, y, k) {
 
 // The middle of a link as drawn, bent or curved: where its label sits and its label box opens.
 export function linkMid(from, to, link, links) {
-  if (link.points?.length) return polylineMid(polyline(from, to, link.points));
-  return curvePoint(linkCurve(from, to, isCurved(link, links)), 0.5);
+  if (link.points?.length) return polylineMid(polyline(from, to, link.points, link));
+  return curvePoint(linkCurve(from, to, isCurved(link, links), link), 0.5);
 }
