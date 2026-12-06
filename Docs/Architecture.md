@@ -50,7 +50,7 @@ Filled by the build tasks: one line per module, its job, its public surface, wha
 | `web/colour-field/` | The colour picker row Flow and Screens share, below both editors: a colour input and a None button resting on the colour the object draws with | `colourRow({stored, rest, key, onPick})`, `colourField(stored, paperHex)`, `rgbToHex`, `tokenHex(token)` | |
 | `web/viewport/` | The pan and zoom helpers Flow and Screens share, below both editors like `web/wireframe/`; each editor keeps its own `fitView`, `zoomAt` and view type | `wheelFactor(deltaY)`, `panBy(view, dx, dy)`, `zoomKey(key)` | |
 | `web/wireframe/` | The wireframe renderer both the screen editor and Play draw with, and `wireframe.css` (greys from the tokens only). A screen tree as nested boxes the browser lays out with flexbox (`describeScreen`: each element's style as CSS, its parts in a `wf-parts` layer behind its children, a visual element drawn as nothing but its inline background colour, outlined with `{editing: true}`; fill, line and text colours drawn inline over the component's own look, the line colour also as `--wf-line` for its own strokes; positive and negative buttons from the `--wf-positive-*` and `--wf-negative-*` tokens until a colour is set); an optional `state` option (Play's input state by element id: checked, picked index, open, value, text); one element alone for thumbnails and the flat canvas (`describeElement`); `toDom`; the lowest page module | `renderScreen(doc, root, options)`, `describeScreen(root, {showLinkMark, editing})`, `cssOf(style)`, `renderElement(doc, element, options)`, `describeElement`, `toDom`, `RENDERERS`, `fitScale(size, avail)` (the one scale-to-fit, used by the screen editor and Play) | |
-| `web/play/` | Play mode: the current screen drawn read only (the wireframe renderer), linked elements clickable, a Back control, a note for a dead end, the shared conditions panel beside it. A click follows `next()` through conditions and applies the action's `sets` through the Editor (saved with the flow); the current screen is the selection, so Flow highlights it and Screens opens it. Never changes layout or flow. Inputs respond: a toggle or checkbox flips, a radio group, tabs and dropdown pick the pressed item, a slider follows a drag, a text field takes typing; the state is a map by element id (`inputs.js`, `InputState`, kept in the session, never an Editor command, never saved) that the wireframe renderer draws through its `state` option, and a linked input changes state then follows `next()`. `session.js` (`PlaySession`), `inputs.js` and `layout.js` are DOM-free; `index.js` is thin DOM | `createPlayMode({selection, conditionsPanel, isModified})` → `{name: 'play', mount(container, editor), unmount()}` | the selection, the conditions panel, `isModified` |
+| `web/play/` | Play mode: the current screen drawn read only (the wireframe renderer), linked elements clickable, a Back control, a note for a dead end, the shared conditions panel beside it. A click follows `next()` through conditions and applies the action's `sets` through the Editor (saved with the flow); the current screen is the selection, so Flow highlights it and Screens opens it. Never changes layout or flow. Inputs respond: a toggle or checkbox flips, a radio group, tabs and dropdown pick the pressed item, a slider follows a drag, a text field takes typing; the state is a map by element id (`inputs.js`, `InputState`, kept in the session, never an Editor command, never saved) that the wireframe renderer draws through its `state` option, and a linked input changes state then follows `next()`. `session.js` (`PlaySession`, whose inputs are private: `drag`, `type`), `inputs.js`, `press.js` (`PressTracker`: a click is a pointer press and release on one element within 4 px, a slider drag excepted, because the canvas redraws and drops `click`; `playTyping`: keys ignored while `isTyping` or a shortcut key is held) and `layout.js` are DOM-free; `index.js` is thin DOM | `createPlayMode({selection, conditionsPanel, isTyping, isModified})` → `{name: 'play', mount(container, editor), unmount()}` | the selection, the conditions panel, `isTyping`, `isModified` |
 | `web/main.js` | Page composition root | | |
 | `electron/` | Desktop shell: single instance, one window on the server URL, the save dialog for an exported flow (`will-download`), closes the server on quit | `electron/main.js` (composition root, nothing imports it) | |
 | `src/root.js` | Server composition root | `start({port, flowsDir})` → `{url, close()}`; `defaultFlowsDir(documentsDir?)` (the one place that names the `Flow Builder` folder, used by `bin/server.js` and `electron/main.js`); `FLOWBUILDER_FLOWS` overrides `flowsDir` | |
@@ -386,9 +386,16 @@ classDiagram
         +map() object
     }
     PlaySession --> InputState : owns
+    class PressTracker {
+        +down(id, point, slider)
+        +up(id, point) bool
+    }
+    PlayMode --> PressTracker : detects clicks
     class PlaySession {
         +start()
-        +click(elementId) result
+        +click(elementId, hit) result
+        +drag(id, fraction)
+        +type(key) bool
         +back() bool
         +snapshot() object
         +onModelChanged()

@@ -6,6 +6,7 @@ import { flatten } from '../src/domain/screens/index.js';
 import { createSelection } from '../web/selection/index.js';
 
 const { PlaySession } = await import('../web/play/session.js');
+const { PressTracker, playTyping } = await import('../web/play/press.js');
 const { fitScale } = await import('../web/wireframe/index.js');
 
 // Menu: [Play] to Game; [Unlock] sets Dev mode, back to Menu; [Options] through (Dev?) to Debug or nothing; [Dead] nowhere.
@@ -176,13 +177,13 @@ test('each input type changes its play state; the state is never an Editor chang
   assert.deepEqual([st(drop).index, st(drop).open], [1, false]);
   session.click(tabs, { index: 1 });
   assert.equal(st(tabs).index, 1);
-  session.inputs.drag(slider, 0.254);
+  session.drag(slider, 0.254);
   assert.equal(st(slider).value, 25);
-  session.inputs.drag(slider, 3);
+  session.drag(slider, 3);
   assert.equal(st(slider).value, 100);
   session.click(field);
-  for (const key of 'hi!') session.inputs.type(key);
-  session.inputs.type('Backspace');
+  for (const key of 'hi!') session.type(key);
+  session.type('Backspace');
   assert.equal(st(field).text, 'hi');
   assert.equal(after(), base, 'play state is not saved and no Editor command ran');
   assert.equal(ed.entries().length, entries + 7, 'only the seven addElement steps');
@@ -194,4 +195,45 @@ test('each input type changes its play state; the state is never an Editor chang
   assert.equal(session.click(toggle), 'moved');
   assert.equal(session.screenId, n.game);
   assert.equal(st(toggle).checked, false);
+});
+
+test('a linked slider (a file can hold one) follows its action after a drag', () => {
+  const { ed, n, session, el } = setup();
+  const slider = el(n.menu, n.play);
+  const data = JSON.parse(JSON.stringify(ed.toJSON()));
+  flatten(data.screens.screens[n.menu].root).find((e) => e.id === slider).type = 'slider';
+  ed.load(data);
+  session.start();
+  session.drag(slider, 0.4);
+  assert.equal(session.snapshot().inputs[slider].value, 40);
+  assert.equal(session.click(slider), 'moved');
+  assert.equal(session.screenId, n.game);
+});
+
+test('a press and release on one element is a click; a move past 4 px is not, except for a slider drag', () => {
+  const t = new PressTracker();
+  t.down('a', { x: 10, y: 10 });
+  assert.equal(t.up('a', { x: 12, y: 13 }), true);
+  t.down('a', { x: 10, y: 10 });
+  assert.equal(t.up('a', { x: 20, y: 10 }), false);
+  t.down('a', { x: 10, y: 10 });
+  assert.equal(t.up('b', { x: 10, y: 10 }), false, 'released on another element');
+  t.down('s', { x: 0, y: 0 }, true);
+  assert.equal(t.up('s', { x: 90, y: 0 }), true, 'a slider drag counts');
+  assert.equal(t.up('s', { x: 0, y: 0 }), false, 'no press pending');
+  t.down(null, { x: 0, y: 0 });
+  assert.equal(t.up(null, { x: 0, y: 0 }), false, 'a press off any element');
+});
+
+test('Play typing is ignored while isTyping is true or a shortcut key is held', () => {
+  const { n, session, ed } = setup();
+  const field = ed.addElement(n.menu, 'textField', { label: 'f' }).id;
+  session.start();
+  session.click(field);
+  const key = { key: 'a' };
+  assert.equal(playTyping(key, session, { isTyping: () => true, isModified: () => false }), false);
+  assert.equal(playTyping(key, session, { isTyping: () => false, isModified: () => true }), false);
+  assert.equal(session.snapshot().inputs[field].text, undefined);
+  assert.equal(playTyping(key, session, { isTyping: () => false, isModified: () => false }), true);
+  assert.equal(session.snapshot().inputs[field].text, 'a');
 });

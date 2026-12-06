@@ -10,7 +10,7 @@ export class PlaySession {
   #editor;
   #selection;
   #stack = [];
-  inputs = new InputState(); // the inputs' look while Play is open; never saved
+  #inputs = new InputState(); // the inputs' look while Play is open; never saved
   screenId = null;
   note = '';
 
@@ -34,7 +34,7 @@ export class PlaySession {
     const node = state.flow.nodes.find((n) => n.id === this.screenId);
     const layout = state.screens[this.screenId];
     if (!node || !layout) return { screen: null, canBack: this.canBack, note: this.note, inputs: {} };
-    return { screen: { id: node.id, name: node.name, size: layout.size, root: layout.root }, canBack: this.canBack, note: this.note, inputs: this.inputs.map() };
+    return { screen: { id: node.id, name: node.name, size: layout.size, root: layout.root }, canBack: this.canBack, note: this.note, inputs: this.#inputs.map() };
   }
 
   // A click on an element: an input changes its state first (`hit.index` is the item pressed), then an action, if one
@@ -44,7 +44,7 @@ export class PlaySession {
     const layout = state.screens[this.screenId];
     const element = layout ? findElement(layout.root, elementId) : null;
     if (!element) return 'ignored';
-    const isInput = this.inputs.press(element, hit);
+    const isInput = this.#inputs.press(element, hit);
     if (element.actionId === undefined) return isInput ? 'changed' : 'ignored';
     const result = next(state.flow, element.actionId, state.flow.conditions);
     if (result.deadEnd) {
@@ -61,6 +61,12 @@ export class PlaySession {
     this.#go(result.screenId);
     return 'moved';
   }
+
+  // A slider's knob dragged to `fraction` (0 to 1) of its track.
+  drag(id, fraction) { this.#inputs.drag(id, fraction); }
+
+  // A key for the focused text field; true when it was used.
+  type(key) { return this.#inputs.type(key); }
 
   // Returns to the previous screen, skipping any that is gone (deleted or undone meanwhile).
   back() {

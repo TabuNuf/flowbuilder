@@ -1,11 +1,13 @@
 // Play mode: the current screen drawn read only with the wireframe renderer, linked elements clickable, a Back control,
 // the dead-end note, and the shared conditions panel beside it. The logic lives in session.js.
 import { PlaySession } from './session.js';
+import { PressTracker, playTyping } from './press.js';
 import { fitScale } from '../wireframe/index.js';
 import { renderScreen } from '../wireframe/index.js';
 
-// `conditionsPanel` is the root's shared conditions panel; `isModified(event)` says a shortcut key is held.
-export function createPlayMode({ selection, conditionsPanel, isModified = () => false }) {
+// `conditionsPanel` is the root's shared conditions panel; `isModified(event)` says a shortcut key is held; `isTyping(event)`
+// says a real field or dialog has the keys.
+export function createPlayMode({ selection, conditionsPanel, isTyping = () => false, isModified = () => false }) {
   let teardown = null;
   return {
     name: 'play',
@@ -64,26 +66,32 @@ export function createPlayMode({ selection, conditionsPanel, isModified = () => 
         canvas.replaceChildren(renderScreen(document, snap.screen.root, { state: snap.inputs })); // read only: a linked box carries class wf-linked
       }
 
+      const presses = new PressTracker();
       const on = (target, type, fn) => { target.addEventListener(type, fn); return () => target.removeEventListener(type, fn); };
       const offs = [
-        on(canvas, 'click', (e) => {
+        on(canvas, 'pointerdown', (e) => { // the canvas redraws, so a click is a press and release on one element, not a click event
           const hit = e.target.closest?.('[data-id]');
-          if (!hit || !canvas.contains(hit)) return;
-          const item = e.target.closest?.('[data-index]');
-          session.click(hit.dataset.id, { index: item && hit.contains(item) ? Number(item.dataset.index) : undefined });
-          draw();
-        }),
-        on(canvas, 'pointerdown', (e) => { // a slider's knob follows the pointer from the press until release
+          const id = hit && canvas.contains(hit) ? hit.dataset.id : null;
           const slider = e.target.closest?.('.wf-slider');
+          presses.down(id, { x: e.clientX, y: e.clientY }, Boolean(slider && canvas.contains(slider)));
           if (!slider || !canvas.contains(slider)) return;
-          const set = (ev) => { const r = slider.getBoundingClientRect(); session.inputs.drag(slider.dataset.id, (ev.clientX - r.left) / r.width); draw(); };
+          const set = (ev) => { const r = slider.getBoundingClientRect(); session.drag(slider.dataset.id, (ev.clientX - r.left) / r.width); draw(); };
           const stop = () => { window.removeEventListener('pointermove', set); window.removeEventListener('pointerup', stop); };
           window.addEventListener('pointermove', set);
           window.addEventListener('pointerup', stop);
           set(e);
         }),
+        on(window, 'pointerup', (e) => {
+          const target = document.elementFromPoint?.(e.clientX, e.clientY) ?? e.target;
+          const hit = target.closest?.('[data-id]');
+          const id = hit && canvas.contains(hit) ? hit.dataset.id : null;
+          if (!presses.up(id, { x: e.clientX, y: e.clientY })) return;
+          const item = target.closest?.('[data-index]');
+          session.click(id, { index: item && hit.contains(item) ? Number(item.dataset.index) : undefined });
+          draw();
+        }),
         on(window, 'keydown', (e) => { // typing in the focused text field
-          if (isModified(e) || !session.inputs.type(e.key)) return;
+          if (!playTyping(e, session, { isTyping, isModified })) return;
           e.preventDefault();
           draw();
         }),
