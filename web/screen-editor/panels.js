@@ -1,6 +1,7 @@
 // The side panels of the screen editor: the screen list and the properties of the selection. Thin DOM over controller snapshots.
 import { layoutModel, renderLayout } from './layout-panel.js';
 import { propertiesModel, colourField, rgbToHex } from './props-model.js';
+import { createPanelFocus } from './panel-focus.js';
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -9,7 +10,9 @@ function el(tag, className, text) {
   return node;
 }
 
-function field(labelText, control) {
+// A labelled control; `key` names it for the panel's focus (panel-focus.js).
+function field(labelText, control, key) {
+  if (key) control.dataset.field = key;
   const wrap = el('label', 'se-field');
   wrap.append(el('span', 'se-field-label', labelText), control);
   return wrap;
@@ -58,11 +61,13 @@ function colourControl(props, onStyle) {
   const wrap = el('div', 'se-colour');
   const input = el('input');
   input.type = 'color';
+  input.dataset.field = 'colour';
   if (f.shown) input.value = f.shown;
   input.classList.toggle('is-default', f.isNone);
   input.addEventListener('change', () => onStyle(props.id, { backgroundColor: input.value }));
   const none = el('button', 'se-none', 'None');
   none.type = 'button';
+  none.dataset.field = 'colour-none';
   none.disabled = f.isNone;
   none.addEventListener('click', () => onStyle(props.id, { backgroundColor: null }));
   wrap.append(input, none);
@@ -72,15 +77,17 @@ function colourControl(props, onStyle) {
 export function createProperties(host, { onSize, onLabel, onType, onItems, onStyle, onDelete, onLeads }) {
   const box = el('div', 'se-props');
   host.append(box);
+  const focus = createPanelFocus(box);
   return {
     update({ size, sizes, props, screenId, layout }) {
       const model = propertiesModel({ screenId, props });
+      focus.before();
       box.replaceChildren(el('h3', 'se-heading', model.heading));
       const layoutSection = () => layout && box.append(renderLayout(layoutModel(layout.style, { isRoot: layout.isRoot, mixed: layout.mixed }), (partial) => onStyle(layout.id, partial)));
       const draw = {
         size: () => {
           const current = sizes.find((s) => s.w === size.w && s.h === size.h)?.id;
-          box.append(field('Canvas size', select(sizes.map((s) => ({ value: s.id, name: s.name })), current, onSize)));
+          box.append(field('Canvas size', select(sizes.map((s) => ({ value: s.id, name: s.name })), current, onSize), 'size'));
         },
         label: () => {
           const label = el('input');
@@ -88,16 +95,16 @@ export function createProperties(host, { onSize, onLabel, onType, onItems, onSty
           label.value = props.label;
           label.disabled = props.linked;
           label.addEventListener('change', () => onLabel(props.id, label.value));
-          box.append(field(props.linked ? 'Label (the action\u2019s name)' : 'Label', label));
+          box.append(field(props.linked ? 'Label (the action\u2019s name)' : 'Label', label, 'label'));
         },
-        type: () => box.append(field('Type', select(props.types.map((t) => ({ value: t.type, name: t.name })), props.type, (type) => onType(props.id, type)))),
-        leads: () => box.append(field('Leads to', select(props.leads.options.map((o) => ({ value: o.id ?? '', name: o.name, disabled: o.disabled })), props.leads.current ?? '', (v) => onLeads(props.id, v || null)))),
+        type: () => box.append(field('Type', select(props.types.map((t) => ({ value: t.type, name: t.name })), props.type, (type) => onType(props.id, type)), 'type')),
+        leads: () => box.append(field('Leads to', select(props.leads.options.map((o) => ({ value: o.id ?? '', name: o.name, disabled: o.disabled })), props.leads.current ?? '', (v) => onLeads(props.id, v || null)), 'leads')),
         items: () => {
           const items = el('textarea');
           items.rows = 5;
           items.value = props.items.join('\n');
           items.addEventListener('change', () => onItems(props.id, items.value));
-          box.append(field('Items, one per line', items));
+          box.append(field('Items, one per line', items, 'items'));
         },
         layout: layoutSection,
         colour: () => box.append(colourControl(props, onStyle)),
@@ -105,11 +112,13 @@ export function createProperties(host, { onSize, onLabel, onType, onItems, onSty
           if (props.linked) box.append(el('p', 'se-note', `\u2197 Deleting it also deletes the action ${props.label} from the flow.`));
           const del = el('button', 'se-delete', 'Delete');
           del.type = 'button';
+        del.dataset.field = 'delete';
           del.addEventListener('click', () => onDelete());
           box.append(del);
         },
       };
       for (const section of model.sections) draw[section]();
+      focus.after();
     },
   };
 }

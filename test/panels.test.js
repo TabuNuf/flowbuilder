@@ -275,3 +275,40 @@ test('the controller gives the type name and colour, and a colour change or None
   assert.equal(controller.layout().isRoot, true);
   assert.ok(root());
 });
+
+test('Tab and Shift-Tab step through the panel fields in reading order and stay in the panel after a commit rebuilds it', async () => {
+  const { nextField, createPanelFocus } = await import('../web/screen-editor/panel-focus.js');
+  const keys = ['label', 'type', 'layout:width', 'layout:height', 'delete'];
+  assert.equal(nextField(keys, 'type'), 'layout:width');
+  assert.equal(nextField(keys, 'layout:width', true), 'type');
+  assert.equal(nextField(keys, 'delete'), 'label', 'wraps inside the panel');
+  assert.equal(nextField(keys, 'label', true), 'delete');
+  assert.equal(nextField([], 'label'), null);
+  // A fake panel: a commit on blur rebuilds every control, as the real one does.
+  const doc = { activeElement: null };
+  let listener = null;
+  let fields = [];
+  const box = {
+    addEventListener: (type, fn) => { listener = fn; },
+    querySelectorAll: () => fields,
+    contains: (n) => fields.includes(n),
+  };
+  const focus = createPanelFocus(box, doc);
+  const rebuild = () => {
+    focus.before();
+    fields = keys.map((k) => ({ dataset: { field: k }, disabled: false, focus() { doc.activeElement = this; }, blur() {}, closest() { return this; } }));
+    fields[0].blur = () => rebuild(); // the label's value changed: leaving it commits and redraws
+    focus.after();
+  };
+  rebuild();
+  fields[0].focus();
+  const tab = (shiftKey = false) => listener({ key: 'Tab', shiftKey, target: doc.activeElement, preventDefault() { this.prevented = true; } });
+  tab();
+  assert.equal(doc.activeElement.dataset.field, 'type', 'the next field, after the commit rebuilt the panel');
+  assert.ok(fields.includes(doc.activeElement), 'a field of the new panel');
+  tab();
+  tab(true);
+  assert.equal(doc.activeElement.dataset.field, 'type');
+  rebuild();
+  assert.equal(doc.activeElement.dataset.field, 'type', 'a rebuild keeps the focused field (Enter commits)');
+});

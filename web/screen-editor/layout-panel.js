@@ -66,6 +66,7 @@ export function renderLayout(model, onChange) {
         control.value = f.isDefault ? '' : f.value;
         control.placeholder = f.value;
       }
+      control.dataset.field = `layout:${f.key}`;
       if (f.isDefault) control.classList.add('is-default');
       control.addEventListener('change', () => onChange(styleChange(f.key, control.value)));
       wrap.append(control);
