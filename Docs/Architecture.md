@@ -9,9 +9,12 @@ Flow Builder is built from modules wired in one composition root. The general ru
 | Domain | `src/domain/` (`flow`, `screens`, `history`), also loaded by the page | lower domain modules only; no `node:` built-ins, no DOM | the store, the server, `web/` |
 | Adapters | `src/store/` (flow files) | the domain, `node:fs`, `node:path`, `node:os` | the server, `web/` |
 | Interface | `src/server/`, `web/` (shell, flow editor, screen editor, play) | the domain's facades; `web/` talks to the server over HTTP only | the store, each other's internals |
-| Composition root | `src/root.js`, `bin/server.js`, `web/main.js` | everything | |
+| Desktop shell | `electron/` (window, app life, save dialog) | `src/root.js` and the `electron` package; `web/` only as the URL it loads | the domain, the store and the server directly |
+| Composition root | `src/root.js`, `bin/server.js`, `electron/main.js`, `web/main.js` | everything | |
 
-Module order, low to high: flow → screens → history → store → server, web → root.
+Module order, low to high: flow → screens → history → store → server, web → root → electron.
+
+Only `electron/` may import the `electron` package. `src/` and `web/` import no package at all, so the server runs the same under `npm start`, under the tests and inside the app.
 
 The domain is plain ES modules with no Node or browser APIs, so the server serves `src/domain/` to the page and both run the same rules.
 
@@ -33,6 +36,10 @@ classDiagram
 
 | Where | What | Why | Until |
 |---|---|---|---|
+
+## Desktop shell
+
+`electron/main.js` asks `src/root.js` to start the server (port 0, the flows folder from `app.getPath('documents')`), opens one window on its URL, and closes the server when the app quits. The window runs with `contextIsolation`, `sandbox` on and `nodeIntegration` off, and has no preload: the page talks to the server over HTTP exactly as in a browser. Navigation away from the server's origin is refused, and links to other sites open in the system browser.
 
 ## Design hooks
 

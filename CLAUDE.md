@@ -1,6 +1,6 @@
 # Flow Builder
 
-A desktop tool for building user flows and the low-fidelity wireframe screens behind them, then clicking through them. Desktop app in Node.js (no dependencies) with a plain HTML/JS page, started from a macOS launcher.
+A desktop tool for building user flows and the low-fidelity wireframe screens behind them, then clicking through them. Electron desktop app for macOS and Windows: a Node.js server with no runtime dependencies and a plain HTML/JS page, which Electron starts and shows in its window.
 
 ## Read before any work
 
@@ -44,7 +44,7 @@ A hook lists the open work at session start (the active epic, worktrees, unmerge
 ## App
 
 - Build: none (plain JavaScript, no build step). Test by category: Development `npm test`, Audit `npm run test:audit`, Performance `npm run test:performance`.
-- Run locally: `npm start`, at `http://localhost:4327/`. Tabu starts it with the launcher applet (`launcher/build.sh` builds `launcher/Flow Builder.app`).
+- Run locally: `npm start` serves the page alone at `http://localhost:4327/`; `npm run app` opens it in Electron. Tabu uses the built app: `npm run dist:mac` builds `Flow Builder.app`, `npm run dist:win` the Windows installer, both under `dist/`.
 - Modules live in `src/<tier>/<module>/` and `web/<module>/`, each with one public entry file; other modules import only that. The composition root is `src/root.js`. No exported mutable state: clients, stores and caches are created in the root and passed in. Details in `Docs/Standard/App/README.md`, How the design rules apply.
 - Epics are built on main. A worktree only for a second epic beside it, after Tabu's yes, and never two: `git worktree add ../flowbuilder-wt/<nnn>-<short-name> -b epic/<nnn>-<short-name>` until the project has its own tool (`Docs/Standard/Core/01-Tasks.md`, Branches and Parallel work).
 - `Docs/Standard/App/README.md` lists what this stack has not decided yet; a decision made here goes in `Docs/ProjectStandards.md`.

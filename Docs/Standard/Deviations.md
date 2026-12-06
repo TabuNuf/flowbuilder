@@ -4,4 +4,4 @@ The rules of the standard this game does not follow, each with its reason. The s
 
 | Rule (file, section) | What this game does instead | Why | Until |
 |---|---|---|---|
-| `Unity/02-Project.md`, Modules and assemblies: one asmdef per module | Example: old code stays in Assembly-CSharp; new code gets modules | Example: moving 400 scripts is an epic of its own | Example: the next big refactor, or never |
+| `App/README.md`, Decided so far: Local apps the designer starts (AppleScript applet) | An Electron app, built for macOS and Windows | Tabu wants a Windows build; the applet is macOS only | Unless the standard adopts a desktop shell |

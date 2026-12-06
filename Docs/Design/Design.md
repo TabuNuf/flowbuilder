@@ -20,7 +20,16 @@ Left out for now: the export Claude converts into a UI Toolkit setup (a later ep
 
 ## Starting the app
 
-Double-clicking `Flow Builder.app` starts a local server in the background and opens the app in the browser. Quitting the applet stops the server. No terminal.
+Flow Builder is an Electron desktop app. Double-clicking it opens one window; closing the window or quitting the app ends everything. No terminal, no browser.
+
+Inside, the app starts its local server on 127.0.0.1 on a free port and loads the page from it. The same server also runs alone with `npm start`, for tests and for checking the page in a browser.
+
+## Platforms
+
+- **macOS:** `Flow Builder.app`, built from the repo.
+- **Windows 10 and 11:** an installer, built from the repo. Unsigned for now, so Windows SmartScreen warns on first install.
+- Shortcuts use Cmd on macOS and Ctrl on Windows. Where this document writes Cmd, Windows uses Ctrl.
+- A change to the code reaches the app only when it is rebuilt (`npm run dist:mac`, `npm run dist:win`).
 
 ## Modes
 
@@ -77,14 +86,15 @@ Starts at the start screen, or at the screen selected in the flow. Clicking an e
 
 ## Files
 
-- A flow is one JSON file in the flows folder, `~/Documents/Flow Builder/` by default.
-- File menu: new, save (Cmd-S), open from the flows folder, export. Export downloads the flow file.
+- A flow is one JSON file in the flows folder, `Flow Builder` in the user's Documents folder by default (`~/Documents/Flow Builder/` on macOS, `Documents\\Flow Builder\\` on Windows).
+- File menu: new, save (Cmd-S), open from the flows folder, export. Export saves a copy of the flow file where the user picks, through the system save dialog.
 - The file holds the flow, the screens, the bin, the condition values and the start screen. History is kept for the session only.
 
 ## Data
 
-Flow files on disk, in the flows folder, kept until Tabu deletes them. No personal data. The server listens on 127.0.0.1:4327 only.
+Flow files on disk, in the flows folder, kept until Tabu deletes them. No personal data. The server listens on 127.0.0.1 only: on a free port inside the app, on 4327 with `npm start`.
 
 ## Changelog
 
+- 2026-12-06, EPIC-002: Electron desktop app for macOS and Windows replaces the AppleScript launcher and the browser (Starting the app, Platforms, Files, Data).
 - 2026-12-06, EPIC-002: first version of this document, from the interview brief.
