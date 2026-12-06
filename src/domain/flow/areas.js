@@ -45,6 +45,14 @@ export class Areas {
     return { ok: true };
   }
 
+  // A copy of an area under `newId`, shifted by dx, dy; its nodes are copied by the caller.
+  copy(id, newId, dx, dy) {
+    const area = this.#find(id);
+    if (!area) return refuse('No such area');
+    this.#list.push({ ...copy(area), id: newId, x: area.x + dx, y: area.y + dy });
+    return { ok: true, id: newId };
+  }
+
   // Fill and line colours; see applyColours.
   setColours(id, colours) { const area = this.#find(id); return area ? applyColours(area, colours) : refuse('No such area'); }
 

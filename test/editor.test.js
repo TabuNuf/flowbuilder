@@ -31,6 +31,7 @@ const CASES = {
   moveNodes: (c) => [[{ id: c.main, x: 5, y: 6 }, { id: c.game, x: 7, y: 8 }], [{ id: c.ed.addArea({}).id, dx: 10, dy: 10 }]],
   removeNodes: (c) => [[c.game, c.cond]],
   resizeNode: (c) => [c.main, 300, 100],
+  duplicateNodes: (c) => [[c.main, c.play], [c.ed.addArea({}).id]],
   addLinkedNode: (c) => [c.game, 'action', 40, 40],
   setLinkStyle: (c) => [c.ed.state().flow.links[0].id, { line: 'dashed' }],
   setLinkAnchor: (c) => [c.ed.state().flow.links[0].id, 'to', 3],
@@ -496,4 +497,68 @@ test('swapExits keeps the label, style, bends and anchors of each link', () => {
   assert.deepEqual(link, { from: cond, to: game, exit: false, label: 'Yes', line: 'dashed', color: '#ff0000', points: [{ x: 1, y: 2 }], toAnchor: 6 });
   ed.undo();
   assert.equal(ed.state().flow.links.find((l) => l.id === t).exit, true);
+});
+
+test('duplicateNodes copies a screen with its layout and its action, one step down-right, in one undo step', () => {
+  const { ed, main, play } = build();
+  ed.setNodeColors(main, { fill: '#ffeedd' });
+  const area = ed.addArea({ x: 0, y: 0, w: 400, h: 300 }).id;
+  const bend = ed.state().flow.links.find((l) => l.from === play).id;
+  ed.setLinkPoints(bend, [{ x: 50, y: 60 }]);
+  const before = JSON.stringify(ed.state());
+  const n = ed.entries().length;
+  const res = ed.duplicateNodes([main, play], [area]);
+  assert.equal(res.ok, true, JSON.stringify(res));
+  assert.equal(ed.entries().length, n + 1);
+  assert.equal(ed.entries().at(-1), 'Duplicate selection');
+  const flow = ed.state().flow;
+  const [main2, play2] = res.ids;
+  const node = (id) => flow.nodes.find((x) => x.id === id);
+  assert.deepEqual({ ...node(main2), id: main }, { ...node(main), x: node(main).x + 20, y: node(main).y + 20 });
+  assert.equal(node(play2).name, 'Play now');
+  assert.equal(flow.areas.find((a) => a.id === res.areaIds[0]).x, 20);
+  // The links among the copies, bends shifted; the copy's action leads to the same screen as the original's.
+  assert.ok(flow.links.some((l) => l.from === main2 && l.to === play2));
+  const out = flow.links.find((l) => l.from === play2);
+  assert.equal(out, undefined, 'Game was not copied, so the link to it is left out');
+  // The layout: the same elements with new ids, the generated button now the copied action's.
+  const copied = elementsOf(ed, main2);
+  const original = elementsOf(ed, main);
+  assert.deepEqual(copied.map((e) => e.type), original.map((e) => e.type));
+  assert.equal(copied.filter((e) => original.some((o) => o.id === e.id && e.id !== 'root')).length, 0, 'every element has a new id');
+  assert.equal(copied.find((e) => e.label === 'Hello').style.position, 'absolute');
+  assert.equal(copied.filter((e) => e.actionId === play2).length, 1, 'one button for the copied action, no second');
+  assert.equal(copied.some((e) => e.actionId === play), false);
+  ed.undo();
+  assert.equal(JSON.stringify(ed.state()), before);
+});
+
+test('duplicateNodes: links whose both ends are copied keep their bends shifted; an action copied alone gets a button on the same screen', () => {
+  const { ed, main, game, play } = build();
+  const link = ed.state().flow.links.find((l) => l.from === play).id;
+  ed.setLinkPoints(link, [{ x: 50, y: 60 }]);
+  ed.setLinkStyle(link, { label: 'Go' });
+  const both = ed.duplicateNodes([play, game]);
+  const [play2, game2] = both.ids;
+  const copy = ed.state().flow.links.find((l) => l.from === play2);
+  assert.deepEqual([copy.to, copy.points, copy.label], [game2, [{ x: 70, y: 80 }], 'Go']);
+  assert.ok(ed.state().flow.links.some((l) => l.from === main && l.to === play2), 'the copied action leaves the original screen');
+  assert.equal(elementsOf(ed, main).filter((e) => e.actionId === play2).length, 1, 'with its own new button there');
+  assert.equal(ed.entries().at(-1), 'Duplicate selection');
+  const one = ed.duplicateNodes([play]);
+  assert.equal(ed.entries().at(-1), 'Duplicate "Play now"');
+  assert.equal(elementsOf(ed, main).filter((e) => e.actionId === one.ids[0]).length, 1);
+});
+
+test('duplicateNodes copies note links among the copies and refuses nothing or a missing node', () => {
+  const { ed, main } = build();
+  const note = ed.addNode('note', { name: 'Why' }).id;
+  ed.addLink(note, main);
+  const res = ed.duplicateNodes([note, main]);
+  const [note2, main2] = res.ids;
+  assert.ok(ed.state().flow.links.some((l) => l.from === note2 && l.to === main2 && l.note));
+  const n = ed.entries().length;
+  assert.equal(ed.duplicateNodes([]).ok, false);
+  assert.equal(ed.duplicateNodes(['nope']).ok, false);
+  assert.equal(ed.entries().length, n);
 });

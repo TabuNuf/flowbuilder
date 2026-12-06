@@ -2,14 +2,7 @@
 // The label is built before the action runs, while the names it quotes still exist.
 import { SCREEN_COMMANDS } from './screen-commands.js';
 import { nodeName, areaName, quote, each } from './labels.js';
-
-// Gives a remade link everything the old one had but its id and exit: style, label, colour, bends and anchors.
-function carryLink(flow, old, id) {
-  const style = Object.fromEntries(['both', 'line', 'weight', 'label', 'animate', 'color'].filter((k) => k in old).map((k) => [k, old[k]]));
-  const steps = [() => flow.setLinkStyle(id, style), () => flow.setLinkPoints(id, old.points ?? [])];
-  for (const end of ['from', 'to']) steps.push(() => flow.setLinkAnchor(id, end, old[`${end}Anchor`] ?? null));
-  return each(steps, (step) => step());
-}
+import { duplicateNodes, carryLink } from './duplicate.js';
 
 export const COMMANDS = {
   addNode: {
@@ -41,6 +34,11 @@ export const COMMANDS = {
       const done = each(ids.filter((id) => flow.node(id)), (id) => flow.removeNode(id, screens.get(id)));
       return done.ok ? each(areaIds, (id) => flow.removeArea(id)) : done;
     },
+  },
+  // Cmd-D in Flow: copies of the nodes and areas, the links among them and the copied screens' layouts, as one entry.
+  duplicateNodes: {
+    label: (m, ids = [], areaIds = []) => (ids.length === 1 && !areaIds.length ? `Duplicate ${quote(nodeName(m, ids[0]))}` : 'Duplicate selection'),
+    act: ({ flow, screens }, ids, areaIds) => duplicateNodes(flow, screens, ids, areaIds),
   },
   // A screen's size, as a corner handle sets it; x and y, when given, are its new centre.
   resizeNode: {

@@ -21,6 +21,11 @@ export function makeNode(type, n, { name, x = 0, y = 0, condition, sets } = {}) 
   return { ok: true, node };
 }
 
+// A copy of `node` numbered `n`, shifted by dx, dy, with every other field kept.
+export function copiedNode(node, n, dx, dy) {
+  return { ...JSON.parse(JSON.stringify(node)), id: `${PREFIX[node.type]}${n}`, x: node.x + dx, y: node.y + dy };
+}
+
 export function applyName(node, name) {
   const label = String(name).trim();
   if (!label) return refuse('A node needs a name');

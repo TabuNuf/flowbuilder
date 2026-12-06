@@ -10,7 +10,7 @@ import { actionScreenOf, checkLink } from './linkrules.js';
 import { Areas } from './areas.js';
 import { LinkList } from './links.js';
 import { applyColours } from './colours.js';
-import { TYPES, makeNode, applyName, applyMove, applyResize, applyCondition, applySets, checkNodes } from './nodes.js';
+import { TYPES, makeNode, copiedNode, applyName, applyMove, applyResize, applyCondition, applySets, checkNodes } from './nodes.js';
 
 const refuse = (reason) => ({ ok: false, reason });
 const copy = (value) => JSON.parse(JSON.stringify(value));
@@ -58,6 +58,16 @@ export class FlowGraph {
     if (type === 'screen' && this.#startScreenId === null) this.#startScreenId = node.id;
     this.#syncConditions();
     return { ok: true, id: node.id };
+  }
+
+  // A copy of a node with a new id, shifted by dx, dy; its links are the caller's to copy.
+  copyNode(id, dx, dy) {
+    const node = this.#find(id);
+    if (!node) return refuse('No such node');
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return refuse('A move needs two numbers');
+    const made = copiedNode(node, ++this.#seq, dx, dy);
+    this.#nodes.push(made);
+    return { ok: true, id: made.id };
   }
 
   renameNode(id, name) { return this.#onNode(id, (node) => applyName(node, name)); }
@@ -126,6 +136,7 @@ export class FlowGraph {
   resizeArea(id, w, h) { return this.#areas.resize(id, w, h); }
   removeArea(id) { return this.#areas.remove(id); }
   setAreaColors(id, colours) { return this.#areas.setColours(id, colours); }
+  copyArea(id, dx, dy) { return this.#areas.copy(id, `r${++this.#seq}`, dx, dy); }
 
   // Moves an area and every node whose centre is inside it before the move.
   moveArea(id, dx, dy) { return this.#areas.move(id, dx, dy, this.#nodes); }
