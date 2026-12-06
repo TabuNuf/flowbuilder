@@ -3,7 +3,8 @@
 In short: Screens are built as flex layouts in UI Toolkit's model: an element tree where every element is relative or absolute and has the usual layout settings.
 Why it exists: Tabu asked for it, 2026-12-06; it replaces fixed x, y placement and the first-free-slot buttons, and gives the later UI Toolkit export a layout that maps one to one.
 
-Status: Active
+Status: Done
+Closed: 2026-12-06
 Design: Design.md, section Screens
 Order: before EPIC-003; EPIC-003 builds on it
 Source: Tabu's request in chat, 2026-12-06, with four choices made the same day (every element a container, older files reflowed, drag to reorder and reparent, UI Toolkit's layout set)
@@ -41,7 +42,7 @@ Related: EPIC-003 Conformance (it will rename src/domain/history/ and move fitSc
 - [x] T-005.8 Palette drops and clicks place components into the tree (done when: Controller tests drop a component and a pattern at an insertion point and click one to add as last child of the selection or the root, each one undo step; npm test passes)
 - [x] T-005.9 Layer tree panel beside the screen list (done when: Panel tests list the tree indented with a relative or absolute mark, select by a click and reorder or reparent by a drag in one undo step; npm test passes)
 - [x] T-005.10 Layout section in the properties panel (done when: Panel tests change position, offsets, size, container and item settings and margin and padding, each one setElementStyle; empty selection shows root settings; a bad length shows the reason; npm test passes)
-- [ ] T-005.11 Check in play (done when: Every check is confirmed, or its failure is a task in this epic)
+- [x] T-005.11 Check in play (done when: Every check is confirmed, or its failure is a task in this epic)
 
 Added with `doit add`, never by hand (`01-Tasks.md`, The board). The last one is "Check in play" for Tabu; the last build task blocks it.
 
