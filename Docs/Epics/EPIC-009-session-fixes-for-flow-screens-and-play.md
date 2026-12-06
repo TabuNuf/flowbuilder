@@ -3,7 +3,7 @@
 In short: Flow reads like a screen map (screen-shaped nodes, notes, labels, anchors, colours, animated direction, a screens-only view), Screens edits several elements and their colours at once, and Play's inputs respond.
 Why it exists: Tabu's narrated session of the built app, 2026-12-06, turned up 27 points; Tabu ruled on the open ones the same day. Points 8, 17 and 22 are by design and 26 is a typo in Tabu's file, so they are left out.
 
-Status: Planned
+Status: Active
 Design: Design.md, sections Flow, Screens, Play
 Order: after EPIC-008
 Source: recording `~/Documents/ScreenCaptures/Bandicam_20261206_190847.mp4` with its transcript in `~/Downloads/`; triage numbers below are from the chat that analysed it
@@ -33,7 +33,8 @@ Source: recording `~/Documents/ScreenCaptures/Bandicam_20261206_190847.mp4` with
    - Decided: the triangle stays left of the node with "Start" left of it on the same line, fully visible.
 8. `[bug]` **Labels break inside words** `Decided`
    - Seen: "Settings" wraps as "Settin / gs" in its circle (triage 23).
-   - Decided: wrap between words; only a word wider than the node breaks inside.
+   - Cause: the label already wraps by word; "Settings" alone is wider than the circle's label box, so the rule for a too-wide word breaks it.
+   - Decided: a word wider than the node shrinks the label's text, down to 12 px, before it is broken.
 9. `[design]` **Condition list only with nothing selected** `Decided`
    - Seen: every selected node and link shows the flow's whole condition list with Remove (triage 27).
    - Decided: a selection shows only its own fields; the flow's condition list shows with nothing selected.
@@ -64,7 +65,40 @@ Source: recording `~/Documents/ScreenCaptures/Bandicam_20261206_190847.mp4` with
 
 ## Tasks
 
+- [ ] T-009.1 Split ScreenController before it grows (done when: web/screen-editor/controller.js is under 240 lines with no behaviour change; npm test passes)
+- [ ] T-009.2 Space and middle-drag pan in Screens (done when: a controller test shows a Space-held or middle-button drag panning the Screens view; npm test passes)
+- [ ] T-009.3 Shift-click multi-select in Screens (done when: tests show Shift-click toggling, a style set on two elements as one undo step, and delete, duplicate and arrows acting on all; npm test passes)
+- [ ] T-009.4 Tab stays in the Screens properties panel (done when: Tab and Shift-Tab step through the panel fields in reading order after a value commits (a DOM-free test of the focus rule, or a page check noted for Check in play); npm test passes)
+- [ ] T-009.5 Fill, line and text colour on every element (done when: tests show borderColor and color in STYLE, drawn by the wireframe, kept by type defaults, and positive and negative buttons drawn from their tokens; npm test passes)
+- [ ] T-009.6 Inputs respond in Play (done when: tests show each input type changing its play state and a linked toggle changing then following its action; npm test passes)
+- [ ] T-009.7 A too-wide word shrinks the label before it breaks (done when: a label.js test shows "Settings" in a 64 px action drawn whole at a smaller size, and breaking only below 12 px; npm test passes)
+- [ ] T-009.8 Condition list shows only with nothing selected (done when: a test shows the Flow panel model without the condition list for a selected node or link and with it for an empty selection; npm test passes)
+- [ ] T-009.9 Start marker sits left of the start screen, fully visible (done when: a render test puts "Start" left of the triangle on the node's middle line, outside the node; npm test passes)
+- [ ] T-009.10 Split FlowGraph before it grows (done when: src/domain/flow/index.js is under 230 lines with no behaviour change; npm test passes)
+- [ ] T-009.11 Split the flow CanvasController before it grows (done when: web/flow-editor/controller.js is under 230 lines with no behaviour change; npm test passes)
+- [ ] T-009.12 Note nodes and note links in the flow domain (done when: domain tests show a note added, its multi-line text kept, a note link to any node type accepted, Play and the link rules ignoring note links, and the JSON round trip; npm test passes)
+- [ ] T-009.13 Link label, anchors, animate and colours in the model (done when: domain tests show each new field set, cleared, refused when bad, and round-tripped through JSON, with an old file loading unchanged; npm test passes)
+- [ ] T-009.14 Duplicate nodes, areas and their links as one command (done when: editor tests show a duplicated screen with its layout and action, an action copied alone getting a new button on the same screen, and one undo step restoring the flow; npm test passes)
+- [ ] T-009.15 Screen nodes drawn as screens (done when: a render test shows a screen node with outline, header bar and footer bar and its label inside the middle band; npm test passes)
+- [ ] T-009.16 Vertical icon toolbar with Hide actions and Animate switches (done when: tests show the toolbar's button order, tooltips with name and hotkey, the two switches' pressed state, and the N and H hotkeys; npm test passes)
+- [ ] T-009.17 Add, draw and edit notes on the flow canvas (done when: tests show N and the toolbar adding a note at the view centre, the Text field committing several lines, and a note link drawn dotted with no arrowhead; npm test passes)
+- [ ] T-009.18 Labels on links, edited by a double press (done when: tests show a double press on a link opening the label edit, the label committed as one undo step, the Label field in Link settings, and condition exits reading true and false until renamed; npm test passes)
+- [ ] T-009.19 Eight anchor points to attach link ends (done when: tests show the eight anchor positions per node type, an end released within 16 screen px attaching and following a moved or resized node, and a far release staying free; npm test passes)
+- [ ] T-009.20 Colour settings for flow nodes, areas and links (done when: tests show the panel model offering Fill and Line for a node or area and Line for a link, each change one command, and the drawing using the colours; npm test passes)
+- [ ] T-009.21 Animated direction on one-way links (done when: tests show an animated class on one-way links with Animate on and the switch on, none on both-ways, note or switched-off links, and the Animate checkbox as one command; npm test passes)
+- [ ] T-009.22 Cmd-D duplicates the Flow selection (done when: a controller test shows Cmd-D calling duplicateNodes with the selection and selecting the copies; npm test passes)
+- [ ] T-009.23 Hide actions shows the screens and their connections (done when: tests show screenArrows giving one arrow per action and reached screen through conditions, the snapshot hiding actions and conditions while on, and linking refused while on; npm test passes)
+- [ ] T-009.24 Check in play (done when: every check is confirmed, or its failure is a task in this epic)
+
 ## Test plan
+
+- Batch A: T-009.1 to .5 (web/screen-editor, src/domain/screens, src/domain/editor, web/wireframe, web/tokens.css): development
+- Batch B: T-009.6 to .9 (web/play, web/wireframe, web/flow-editor label, render and panel): development
+- Batch C: T-009.10 to .14 (src/domain/flow, src/domain/editor, web/flow-editor controller split): development
+- Batch D: T-009.15 to .19 (web/flow-editor render, chrome, keys, node edits, links, geometry): development
+- Batch E: T-009.20 to .23 (web/flow-editor, src/domain/flow/navigate.js): development
+- Performance: none
+- Check in play: T-009.24
 
 ## Notes
 
