@@ -57,6 +57,8 @@ Added with `doit add`, never by hand (`01-Tasks.md`, The board). The last one is
 
 Decisions and deviations, newest first.
 
+- 2026-12-06: build done, development 313 of 313, no skips; no Audit tests exist. Close walk in the browser passed (see the comment on T-005.11 for what it did not cover). Deviations, each in its task's comment: drops beside a sibling use an edge band (outer quarter, at most 16 px), a click with nothing at the selection's level tries the levels above, wrap-reverse is not handled in drop targets, the settings row pattern lost its divider, the root takes only container settings and padding.
+
 - 2026-12-06: the page lets the browser's CSS flexbox lay the tree out (close to UI Toolkit's Yoga), and the screen editor reads each element's box back from the DOM for hit tests. The controller stays DOM-free: it gets the measured boxes as data.
 - 2026-12-06: a component's drawing sits behind its children rather than flowing with them, so changing a button's direction never rearranges its own label. Tabu may change this at Check in play.
 - 2026-12-06: each build task updates the class diagram and its Modules row in Architecture.md for what it changes, before its code (CLAUDE.md, Workflow 3).
@@ -65,4 +67,11 @@ Decisions and deviations, newest first.
 
 ## Close audit
 
+- web/screen-editor/controller.js (285 lines): near the 300-line limit; deliberate, the next screen-editor change splits it first.
+- web/styles.css (374 lines, was 358) and src/domain/flow/index.js (301): over the limit; fix before release, already in EPIC-003 T-003.1.
+- Screens and Play canvas 2 px horizontal scrollbar, from EPIC-002's sizer: fix before release, EPIC-001 T-001.1.
+- Boundaries and tokens tests pass; no other finding.
+
 ## For the standard
+
+- ProjectStandards.md, Design doc: a Design.md line a test parses changes in the same commit as the code it describes.

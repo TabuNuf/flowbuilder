@@ -31,6 +31,11 @@ Why: a standard changed from inside each project slides, because every project s
 - A canvas that redraws on a press never relies on `click` or `dblclick`: the controller detects a click and a double-click (two presses on the same item within 500 ms, no drag between) from pointer events itself.
   Why: in EPIC-004 the press replaced the element under the pointer, so Electron sent neither event and double-click rename never worked in the built app while every test passed.
 
+## Design doc
+
+- A Design.md line that a test parses (the palette list in Screens, read by test/catalogue.test.js) changes in the same commit as the code it describes. A design change ahead of the code is written beside that line, not into it.
+  Why: in EPIC-005 planning, adding Group to the palette list before the code had it failed the suite before the first build.
+
 ## Install
 
 - After `npm install`, when `node_modules/electron/dist` is missing, run `node node_modules/electron/install.js` once.
@@ -42,3 +47,4 @@ Why: a standard changed from inside each project slides, because every project s
 - 2026-12-06: Dependencies and Desktop app, from the Electron decision in EPIC-002.
 - 2026-12-06: Checking the page and Install, from EPIC-002.
 - 2026-12-06: Page input, from EPIC-004.
+- 2026-12-06: Design doc, from EPIC-005.

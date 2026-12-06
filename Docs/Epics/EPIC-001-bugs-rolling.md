@@ -10,6 +10,8 @@ Design: Design.md, section <name>
 
 ## Tasks
 
+- [ ] T-001.1 Screens and Play canvas shows a 2 px horizontal scrollbar (done when: Under npm start, the canvas wrap in Screens and Play has no horizontal scroll at any window width; npm test passes)
+
 ## Test plan
 
 ## Notes
