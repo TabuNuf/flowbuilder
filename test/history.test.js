@@ -310,3 +310,68 @@ test('state() lists the conditions with their values', () => {
   ed.setCondition('Developer mode', true);
   assert.deepEqual(ed.state().conditions, [{ name: 'Developer mode', value: true }]);
 });
+
+const entryAfter = (ed, fn) => { const n = ed.entries().length; const res = fn(); return { res, added: ed.entries().length - n }; };
+
+test('placeElement, setElementStyle and resizeElement are named steps that undo and redo, for an element anywhere in the tree', () => {
+  const { ed, main, label } = build();
+  const panel = ed.addElement(main, 'panel').id;
+  const inner = ed.addElement(main, 'heading', { parentId: panel, label: 'Deep' }).id;
+  const treeOf = () => JSON.stringify(ed.state().screens[main].root);
+  const steps = [
+    [() => ed.placeElement(main, label, panel, 0), 'Move "Hello"'],
+    [() => ed.setElementStyle(main, inner, { flexGrow: 1, marginTop: 8 }), 'Change layout of "Deep"'],
+    [() => ed.resizeElement(main, inner, 120, 40), 'Resize "Deep"'],
+  ];
+  for (const [run, name] of steps) {
+    const before = treeOf();
+    const { res, added } = entryAfter(ed, run);
+    assert.equal(res.ok, true);
+    assert.equal(added, 1);
+    assert.equal(ed.entries().at(-1), name);
+    const after = treeOf();
+    ed.undo();
+    assert.equal(treeOf(), before, name);
+    ed.redo();
+    assert.equal(treeOf(), after, name);
+  }
+  assert.equal(elementsOf(ed, main).find((e) => e.id === inner).style.width, 120);
+  assert.deepEqual(ed.state().screens[main].root.children.find((e) => e.id === panel).children.map((e) => e.id), [label, inner]);
+});
+
+test('a refused place or style change is not recorded', () => {
+  const { ed, main, label } = build();
+  const panel = ed.addElement(main, 'panel').id;
+  const n = ed.entries().length;
+  assert.equal(ed.placeElement(main, panel, panel, 0).ok, false, 'not into itself');
+  assert.equal(ed.setElementStyle(main, label, { width: 'wide' }).ok, false);
+  assert.equal(ed.entries().length, n);
+});
+
+test('nudge, move and delete of one element are named for it; several are a group; each is one undo step', () => {
+  const { ed, main, label } = build();
+  ed.nudgeElements(main, [{ id: label, x: 1, y: 0 }]);
+  assert.equal(ed.entries().at(-1), 'Nudge "Hello"');
+  ed.moveElements(main, [{ id: label, x: 5, y: 5 }]);
+  assert.equal(ed.entries().at(-1), 'Move "Hello"');
+  assert.equal(elementsOf(ed, main).find((e) => e.id === label).style.left, 5);
+  ed.undo();
+  assert.equal(elementsOf(ed, main).find((e) => e.id === label).style.left, 1);
+});
+
+test('removeElements takes whole subtrees in one step; a generated element inside refuses the lot and rolls back', () => {
+  const { ed, main, label, button } = build();
+  const panel = ed.addElement(main, 'panel').id;
+  const kid = ed.addElement(main, 'label', { parentId: panel }).id;
+  const before = JSON.stringify(ed.state());
+  assert.equal(ed.removeElements(main, [label, panel]).ok, true);
+  assert.equal(elementsOf(ed, main).some((e) => e.id === panel || e.id === kid || e.id === label), false, 'the subtree goes with its parent');
+  ed.undo();
+  assert.equal(JSON.stringify(ed.state()), before);
+  assert.equal(ed.placeElement(main, button, panel, 0).ok, true);
+  const n = ed.entries().length;
+  const mid = JSON.stringify(ed.state());
+  assert.equal(ed.removeElements(main, [label, panel]).ok, false, 'the panel holds the generated button now');
+  assert.equal(JSON.stringify(ed.state()), mid, 'the label is back too');
+  assert.equal(ed.entries().length, n, 'nothing recorded');
+});

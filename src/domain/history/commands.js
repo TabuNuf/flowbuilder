@@ -153,7 +153,7 @@ export const COMMANDS = {
     label: (m, screenId, type) => `Add ${type} to ${quote(nodeName(m, screenId))}`,
     act: ({ screens }, screenId, type, props) => screens.addElement(screenId, type, props),
   },
-  // `at` is {parentId, index}; the pieces go in as siblings until T-005.3 makes a pattern one tree.
+  // `at` is {parentId, index}; the pattern goes in as one subtree.
   insertPattern: {
     label: (m, screenId, patternId) => `Add pattern ${PATTERNS[patternId]?.name ?? patternId}`,
     act: ({ screens }, screenId, patternId, at) => screens.insertPattern(screenId, patternId, at),
@@ -170,13 +170,13 @@ export const COMMANDS = {
     label: (m, screenId, id) => `Resize ${quote(elementLabel(m, screenId, id))}`,
     act: ({ screens }, screenId, id, w, h) => screens.resizeElement(screenId, id, w, h),
   },
-  // Until T-005.4: moves set the left and top offsets, which apply to an absolute element.
+  // Moves and nudges set the left and top offsets through setElementStyle; one element is named, several are "group".
   moveElements: {
-    label: () => 'Move group',
+    label: (m, screenId, moves) => (moves.length === 1 ? `Move ${quote(elementLabel(m, screenId, moves[0].id))}` : 'Move group'),
     act: ({ screens }, screenId, moves) => each(moves, (m) => screens.setElementStyle(screenId, m.id, { left: m.x, top: m.y })),
   },
   nudgeElements: {
-    label: () => 'Nudge group',
+    label: (m, screenId, moves) => (moves.length === 1 ? `Nudge ${quote(elementLabel(m, screenId, moves[0].id))}` : 'Nudge group'),
     act: ({ screens }, screenId, moves) => each(moves, (m) => screens.setElementStyle(screenId, m.id, { left: m.x, top: m.y })),
   },
   // Offsets and size together, as a corner handle changes them.
@@ -188,7 +188,7 @@ export const COMMANDS = {
     },
   },
   removeElements: {
-    label: () => 'Delete group',
+    label: (m, screenId, ids) => (ids.length === 1 ? `Delete ${quote(elementLabel(m, screenId, ids[0]))}` : 'Delete group'),
     act: ({ screens }, screenId, ids) => each(ids, (id) => screens.removeElement(screenId, id)),
   },
   setElementLabel: {
