@@ -5,6 +5,7 @@ Why it exists: The EPIC-002 close audit, 2026-12-06, found drift that breaks no 
 
 Status: Planned
 Design: Architecture.md, all sections
+Order: after EPIC-005
 Source: EPIC-002, Close audit
 Related: EPIC-002 Flow and screen editor
 

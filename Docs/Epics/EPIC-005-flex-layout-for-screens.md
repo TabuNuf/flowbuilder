@@ -3,11 +3,11 @@
 In short: Screens are built as flex layouts in UI Toolkit's model: an element tree where every element is relative or absolute and has the usual layout settings.
 Why it exists: Tabu asked for it, 2026-12-06; it replaces fixed x, y placement and the first-free-slot buttons, and gives the later UI Toolkit export a layout that maps one to one.
 
-Status: Planned
+Status: Active
 Design: Design.md, section Screens
-Order: after EPIC-003
+Order: before EPIC-003; EPIC-003 builds on it
 Source: Tabu's request in chat, 2026-12-06, with four choices made the same day (every element a container, older files reflowed, drag to reorder and reparent, UI Toolkit's layout set)
-Related: EPIC-003 Conformance (it renames src/domain/history/ to src/domain/editor/ and moves fitScale into web/wireframe/; this epic starts from that)
+Related: EPIC-003 Conformance (it will rename src/domain/history/ and move fitScale; built first, this epic works on the current names)
 
 ## Findings
 
@@ -60,6 +60,7 @@ Decisions and deviations, newest first.
 - 2026-12-06: the page lets the browser's CSS flexbox lay the tree out (close to UI Toolkit's Yoga), and the screen editor reads each element's box back from the DOM for hit tests. The controller stays DOM-free: it gets the measured boxes as data.
 - 2026-12-06: a component's drawing sits behind its children rather than flowing with them, so changing a button's direction never rearranges its own label. Tabu may change this at Check in play.
 - 2026-12-06: each build task updates the class diagram and its Modules row in Architecture.md for what it changes, before its code (CLAUDE.md, Workflow 3).
+- 2026-12-06: Tabu moved this epic before EPIC-003, so tasks work in src/domain/history/ (EPIC-003 renames it later). Active beside the rolling EPIC-001, which has no tasks. The standard was up to date (9e61abb3).
 - 2026-12-06: planned from Tabu's request; the module names assume EPIC-003 has renamed src/domain/history/ to src/domain/editor/. Built before it, read history/ for editor/.
 
 ## Close audit
