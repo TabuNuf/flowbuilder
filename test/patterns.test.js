@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers/web.js';
 import { Editor } from '../src/domain/history/index.js';
-import { PATTERNS, COMPONENTS } from '../src/domain/screens/index.js';
+import { PATTERNS, COMPONENTS, flatten } from '../src/domain/screens/index.js';
+import { layoutBoxes } from './helpers/boxes.js';
 
 const { ScreenController } = await import('../web/screen-editor/controller.js');
 const { patternList, parsePayload, dragPayload } = await import('../web/screen-editor/palette.js');
@@ -10,14 +11,24 @@ const { describeElement } = await import('../web/wireframe/index.js');
 const { createSelection } = await import('../web/selection/index.js');
 const { createEvents } = await import('../web/events/index.js');
 
+// Every change redraws, and the redraw measures the boxes (here laid out by the helper), as the page does.
 function setup() {
   const editor = new Editor();
   const selection = createSelection({ editor, events: createEvents() });
   const notes = [];
-  const controller = new ScreenController({ editor, selection, getSize: () => ({ w: 1920, h: 1080 }), ui: { changed() {}, notify: (t) => notes.push(t) } });
+  let boxes = {};
+  const draw = () => {
+    const snap = controller.snapshot();
+    boxes = snap.root ? layoutBoxes(snap.root, snap.size) : {};
+    controller.setBoxes(boxes);
+  };
+  const controller = new ScreenController({ editor, selection, getSize: () => ({ w: 1920, h: 1080 }), ui: { changed: draw, notify: (t) => notes.push(t) } });
+  editor.onChanged(() => controller.onModelChanged());
   const screen = editor.addNode('screen', { name: 'Main', x: 0, y: 0 }).id;
-  const elements = () => editor.state().screens[screen].elements;
-  return { editor, controller, screen, notes, elements };
+  const root = () => editor.state().screens[screen].root;
+  const elements = () => flatten(root());
+  const box = (id) => boxes[id];
+  return { editor, controller, screen, notes, elements, root, box };
 }
 
 const click = (c, p, time) => { c.pointerDown(p, time); c.pointerUp(); };
@@ -91,26 +102,24 @@ test.skip('pressing a piece selects the group, moving it moves every piece toget
   assert.deepEqual(elements().map((e) => [e.x, e.y]), before);
 });
 
-// Skipped in T-005.1: the controller still reads the flat x, y model; T-005.6 restores it on the tree.
-test.skip('a double-click picks one piece, which then edits, moves and deletes alone', () => {
-  const { editor, controller, elements } = setup();
-  const ids = controller.addPattern('confirmDialog', { x: 960, y: 540 });
+test('a click selects the whole pattern; a double press picks one piece, which then edits and deletes alone', () => {
+  const { editor, controller, elements, box } = setup();
+  const id = controller.addPattern('confirmDialog');
   const title = elements()[1];
-  doubleClick(controller, { x: title.x + 10, y: title.y + 10 });
+  const at = { x: box(title.id).x + 10, y: box(title.id).y + 10 };
+  controller.select(null);
+  click(controller, at);
+  assert.deepEqual(controller.selected, [id], 'one press: the pattern');
+  doubleClick(controller, at);
   assert.deepEqual(controller.selected, [title.id]);
   assert.equal(controller.properties().label, 'Are you sure?');
   controller.setLabel(title.id, 'Delete it?');
   assert.equal(elements()[1].label, 'Delete it?');
-  const before = elements().map((e) => [e.x, e.y]);
-  controller.pointerDown({ x: title.x + 10, y: title.y + 10 });
-  assert.deepEqual(controller.selected, [title.id], 'pressing the picked piece keeps it alone');
-  controller.pointerMove({ x: title.x + 10 + 16, y: title.y + 10 });
-  controller.pointerUp();
-  const after = elements().map((e) => [e.x, e.y]);
-  assert.deepEqual(after[1], [before[1][0] + 16, before[1][1]]);
-  assert.deepEqual([after[0], ...after.slice(2)], [before[0], ...before.slice(2)]);
+  click(controller, at);
+  assert.deepEqual(controller.selected, [title.id], 'pressing the picked piece keeps it');
+  const count = elements().length;
   controller.removeSelection();
-  assert.equal(elements().length, ids.length - 1);
+  assert.equal(elements().length, count - 1);
   assert.equal(editor.entries().at(-1), 'Delete "Delete it?"');
 });
 
@@ -131,49 +140,50 @@ test.skip('arrow keys nudge a whole group in one entry, and deleting a group is 
   assert.equal(elements().length, ids.length);
 });
 
-// Skipped in T-005.1: the controller still reads the flat x, y model; T-005.6 restores it on the tree.
-test.skip('clicking empty canvas clears the group and corner handles show for a single piece only', () => {
-  const { controller, elements } = setup();
-  controller.addPattern('settingsRow', { x: 960, y: 540 });
-  assert.equal(controller.snapshot().handles, null);
-  click(controller, { x: 5, y: 5 });
+test("clicking empty canvas clears the selection, and the handles follow the selected element's box", () => {
+  const { controller, elements, box } = setup();
+  const id = controller.addPattern('settingsRow');
+  assert.deepEqual(controller.overlay().handles, box(id));
+  click(controller, { x: 1800, y: 1000 });
   assert.deepEqual(controller.selected, []);
-  const panel = elements()[0];
-  doubleClick(controller, { x: panel.x + 5, y: panel.y + 5 });
-  assert.notEqual(controller.snapshot().handles, null);
+  assert.equal(controller.overlay().handles, null);
+  const label = elements()[1];
+  doubleClick(controller, { x: box(label.id).x + 5, y: box(label.id).y + 5 });
+  assert.deepEqual(controller.selected, [label.id], 'the first press selects the row, the second steps in');
+  assert.deepEqual(controller.overlay().handles, box(label.id));
 });
 
-// Skipped in T-005.1: the controller still reads the flat x, y model; T-005.6 restores it on the tree.
-test.skip('pieces of a pattern that sit apart in the file still group by id after a JSON round trip', () => {
-  const { editor, controller, elements } = setup();
-  controller.addPattern('cardGrid', { x: 960, y: 540 });
-  const saved = JSON.parse(JSON.stringify(editor.toJSON()));
+test('a pattern stays one subtree after a JSON round trip', () => {
+  const { editor, controller, root } = setup();
+  const id = controller.addPattern('cardGrid');
   const fresh = new Editor();
-  fresh.load(saved);
+  fresh.load(JSON.parse(JSON.stringify(editor.toJSON())));
   const [screenId] = Object.keys(fresh.state().screens);
-  assert.equal(new Set(fresh.state().screens[screenId].elements.map((e) => e.groupId)).size, 1);
-  assert.equal(elements().length, 4);
+  const loaded = fresh.state().screens[screenId].root;
+  assert.deepEqual(loaded.children.map((c) => c.id), [id]);
+  assert.equal(loaded.children[0].children.length, 4);
+  assert.deepEqual(loaded, root());
 });
 
-// Skipped in T-005.1: the controller still reads the flat x, y model; T-005.6 restores it on the tree.
-test.skip('two presses on one piece within 500 ms pick it alone; slow, moved or untimed presses do not', () => {
-  const { controller, elements } = setup();
-  controller.addPattern('confirmDialog', { x: 960, y: 540 });
+test('two presses on one element within 500 ms step in; slow, moved or untimed presses do not', () => {
+  const { controller, elements, box } = setup();
+  const id = controller.addPattern('confirmDialog');
   const title = elements()[1];
-  const at = { x: title.x + 10, y: title.y + 10 };
+  const at = { x: box(title.id).x + 10, y: box(title.id).y + 10 };
+  controller.select(null);
   click(controller, at, 1000);
-  assert.ok(controller.selected.length > 1, 'one press selects the whole group');
+  assert.deepEqual(controller.selected, [id], 'one press selects the pattern');
   click(controller, at, 1600);
-  assert.ok(controller.selected.length > 1, 'too slow');
+  assert.deepEqual(controller.selected, [id], 'too slow');
   click(controller, at, 1700);
   assert.deepEqual(controller.selected, [title.id]);
-  click(controller, { x: 5, y: 5 }, 2000);
+  click(controller, { x: 1800, y: 1000 }, 2000);
   click(controller, at);
   click(controller, at);
-  assert.ok(controller.selected.length > 1, 'presses with no timestamp never pair');
+  assert.deepEqual(controller.selected, [id], 'presses with no timestamp never pair');
   controller.pointerDown(at, 3000);
   controller.pointerMove({ x: at.x + 30, y: at.y });
   controller.pointerUp();
   click(controller, { x: at.x + 30, y: at.y }, 3100);
-  assert.ok(controller.selected.length > 1, 'a drag between breaks the pair');
+  assert.deepEqual(controller.selected, [id], 'a drag between breaks the pair');
 });

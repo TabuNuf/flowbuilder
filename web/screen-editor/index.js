@@ -1,8 +1,8 @@
 // Screens mode: the screen list, the canvas at the screen's size scaled to fit, and the properties panel.
-// Wires the controller to the page; elements are drawn by the wireframe module, which Play uses too.
+// Wires the controller to the page; the tree is drawn by the wireframe module, which Play uses too, then measured.
 import { ScreenController } from './controller.js';
 import { createScreenList, createProperties, createNotice } from './panels.js';
-import { renderElement } from '../wireframe/index.js';
+import { renderScreen } from '../wireframe/index.js';
 import { handlePoints } from './geometry.js';
 import { createPalette, createFoldState, DRAG_TYPE, parsePayload } from './palette.js';
 
@@ -49,30 +49,40 @@ export function createScreenEditor({ selection, isTyping }) {
       function draw() {
         const snap = controller.snapshot();
         list.update(snap);
-        if (!snap.dragging) props.update(snap);
-        if (!snap.size) { canvas.replaceChildren(); sizer.style.width = sizer.style.height = '0px'; return; }
+        if (!snap.size) { props.update(snap); canvas.replaceChildren(); sizer.style.width = sizer.style.height = '0px'; return; }
         const k = snap.scale;
         sizer.style.width = `${snap.size.w * k}px`;
         sizer.style.height = `${snap.size.h * k}px`;
         canvas.style.width = `${snap.size.w}px`;
         canvas.style.height = `${snap.size.h}px`;
         canvas.style.transform = `scale(${k})`;
-        const nodes = snap.elements.map((e) => {
-          const node = renderElement(document, e, { showLinkMark: true });
-          if (snap.selected.includes(e.id)) node.classList.add('selected');
-          return node;
-        });
-        if (snap.handles) {
-          for (const h of handlePoints(snap.handles)) {
+        const tree = renderScreen(document, snap.root, { showLinkMark: true, editing: true });
+        canvas.replaceChildren(tree);
+        for (const id of snap.selected) canvas.querySelector(`[data-id="${CSS.escape(id)}"]`)?.classList.add('selected');
+        controller.setBoxes(measure(k));
+        if (!snap.dragging) props.update({ ...snap, props: controller.properties() }); // after measuring: it shows the box
+        const over = controller.overlay();
+        if (over.handles) {
+          for (const h of handlePoints(over.handles)) {
             const grip = document.createElement('div');
             grip.className = 'se-handle';
             grip.style.left = `${h.x}px`;
             grip.style.top = `${h.y}px`;
             grip.style.setProperty('--k', String(1 / k));
-            nodes.push(grip);
+            canvas.append(grip);
           }
         }
-        canvas.replaceChildren(...nodes);
+      }
+
+      // Every element's laid-out box, relative to the canvas, in canvas units (the canvas is scaled by k).
+      function measure(k) {
+        const origin = canvas.getBoundingClientRect();
+        const boxes = {};
+        for (const node of canvas.querySelectorAll('[data-id]')) {
+          const r = node.getBoundingClientRect();
+          boxes[node.dataset.id] = { x: (r.left - origin.left) / k, y: (r.top - origin.top) / k, w: r.width / k, h: r.height / k };
+        }
+        return boxes;
       }
 
       const point = (e) => {

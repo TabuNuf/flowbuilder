@@ -1,4 +1,4 @@
-// The screen canvas's maths with no DOM: grid snapping, scale to fit, hit tests, move and resize, nudging.
+// The screen canvas's maths with no DOM: grid snapping, scale to fit, corner handles, move and resize, nudging.
 export const GRID = 8;
 export const MIN_SIZE = 8;
 const HANDLE_REACH = 7; // pixels on the page around a corner that still grab it
@@ -12,12 +12,6 @@ export function fitScale(size, avail) {
 }
 
 export const contains = (rect, x, y) => x >= rect.x && x <= rect.x + rect.w && y >= rect.y && y <= rect.y + rect.h;
-
-// The element drawn on top at a point: later elements are drawn over earlier ones.
-export function hitElement(elements, x, y) {
-  for (let i = elements.length - 1; i >= 0; i--) if (contains(elements[i], x, y)) return elements[i];
-  return null;
-}
 
 const CORNERS = { nw: (r) => [r.x, r.y], ne: (r) => [r.x + r.w, r.y], sw: (r) => [r.x, r.y + r.h], se: (r) => [r.x + r.w, r.y + r.h] };
 export const HANDLES = Object.keys(CORNERS);
@@ -79,11 +73,4 @@ export function centredAt(point, w, h) {
 // Keeps a piece's top-left so the piece stays inside the canvas when it fits.
 export function clampTo(size, pos, w, h) {
   return { x: Math.min(Math.max(pos.x, 0), Math.max(size.w - w, 0)), y: Math.min(Math.max(pos.y, 0), Math.max(size.h - h, 0)) };
-}
-
-// Elements that select and move together: the ones sharing a pattern's group, or the element alone.
-export function groupOf(elements, element) {
-  if (!element) return [];
-  if (element.groupId === undefined) return [element];
-  return elements.filter((e) => e.groupId === element.groupId);
 }

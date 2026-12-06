@@ -2,8 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import './helpers/web.js';
 import { Editor } from '../src/domain/history/index.js';
+import { flatten } from '../src/domain/screens/index.js';
+import { layoutBoxes } from './helpers/boxes.js';
 
 const geo = await import('../web/screen-editor/geometry.js');
+const hits = await import('../web/screen-editor/hits.js');
 const { describeElement, toDom } = await import('../web/wireframe/index.js');
 const { ScreenController } = await import('../web/screen-editor/controller.js');
 const { createSelection } = await import('../web/selection/index.js');
@@ -18,12 +21,39 @@ test('snapping rounds to the 8 px grid and fitting never enlarges past 1', () =>
   assert.ok(geo.fitScale({ w: 1920, h: 1080 }, { w: 0, h: 0 }) > 0);
 });
 
-test('the element on top is the one hit, and a corner is grabbed within a few page pixels', () => {
-  const els = [{ id: 'a', x: 0, y: 0, w: 100, h: 100 }, { id: 'b', x: 50, y: 50, w: 100, h: 100 }];
-  assert.equal(geo.hitElement(els, 60, 60).id, 'b');
-  assert.equal(geo.hitElement(els, 10, 10).id, 'a');
-  assert.equal(geo.hitElement(els, 300, 300), null);
-  const r = els[0];
+// root > a (row: a1, a2 > a2x), b, and c absolute over a.
+const tree = {
+  id: 'root', style: {}, children: [
+    { id: 'a', style: {}, children: [{ id: 'a1', style: {}, children: [] }, { id: 'a2', style: {}, children: [{ id: 'a2x', style: {}, children: [] }] }] },
+    { id: 'b', style: {}, children: [] },
+    { id: 'c', style: { position: 'absolute' }, children: [] },
+  ],
+};
+const treeBoxes = {
+  root: { x: 0, y: 0, w: 1000, h: 1000 },
+  a: { x: 0, y: 0, w: 400, h: 100 }, a1: { x: 0, y: 0, w: 200, h: 100 }, a2: { x: 200, y: 0, w: 200, h: 100 }, a2x: { x: 210, y: 10, w: 50, h: 50 },
+  b: { x: 0, y: 100, w: 400, h: 100 },
+  c: { x: 350, y: 50, w: 100, h: 100 },
+};
+
+test("a press picks the outermost element below the selection's level, and a double press steps one level in", () => {
+  const at = (x, y, sel) => hits.pickAt(tree, treeBoxes, { x, y }, sel);
+  assert.equal(at(220, 20), 'a', 'nothing selected: a child of the root');
+  assert.equal(at(5, 150), 'b');
+  assert.equal(at(380, 80), 'c', 'an absolute element is on top of the flow');
+  assert.equal(at(900, 900), null, 'empty canvas');
+  assert.equal(at(220, 20, 'a1'), 'a2', 'with a1 selected, its siblings are the level');
+  assert.equal(at(5, 150, 'a1'), 'b', 'no sibling there: the level above');
+  assert.equal(at(100, 50, 'a2x'), 'a1', 'from a grandchild, the parent level has no hit, so the level above');
+  assert.equal(hits.stepIn(tree, treeBoxes, { x: 220, y: 20 }, 'a'), 'a2');
+  assert.equal(hits.stepIn(tree, treeBoxes, { x: 220, y: 20 }, 'a2'), 'a2x');
+  assert.equal(hits.stepIn(tree, treeBoxes, { x: 300, y: 80 }, 'a2'), null, 'no child under the pointer');
+  assert.deepEqual(hits.pathTo(tree, 'a2x').map((n) => n.id), ['root', 'a', 'a2', 'a2x']);
+  assert.deepEqual(hits.hitOrder(tree.children).map((n) => n.id), ['c', 'b', 'a']);
+});
+
+test('a corner is grabbed within a few page pixels', () => {
+  const r = { x: 0, y: 0, w: 100, h: 100 };
   assert.equal(geo.hitHandle(r, 101, 99, 1), 'se');
   assert.equal(geo.hitHandle(r, 2, 3, 1), 'nw');
   assert.equal(geo.hitHandle(r, 50, 50, 1), null);
@@ -71,19 +101,28 @@ test('toDom builds nested elements with class, text, style and data', () => {
   assert.equal(layer.kids[1].className, 'wf-pill');
 });
 
+// The page's loop without a DOM: every change redraws, and the redraw measures the boxes (here laid out by the helper).
 function setup() {
   const editor = new Editor();
   const events = createEvents();
   const selection = createSelection({ editor, events });
   const notes = [];
   let changed = 0;
-  const controller = new ScreenController({ editor, selection, getSize: () => ({ w: 960, h: 540 }), ui: { changed: () => { changed++; }, notify: (t) => notes.push(t) } });
+  let boxes = {};
+  const draw = () => {
+    const snap = controller.snapshot();
+    boxes = snap.root ? layoutBoxes(snap.root, snap.size) : {};
+    controller.setBoxes(boxes);
+  };
+  const controller = new ScreenController({ editor, selection, getSize: () => ({ w: 960, h: 540 }), ui: { changed: () => { changed++; draw(); }, notify: (t) => notes.push(t) } });
+  editor.onChanged(() => controller.onModelChanged());
   const screen = editor.addNode('screen', { name: 'Main', x: 0, y: 0 }).id;
   const action = editor.addNode('action', { name: 'Play', x: 300, y: 0 }).id;
   editor.addLink(screen, action);
-  const elements = () => editor.state().screens[screen].elements;
+  const elements = () => flatten(editor.state().screens[screen].root);
   const play = () => elements().find((e) => e.actionId);
-  return { editor, selection, controller, notes, screen, action, elements, play, changes: () => changed };
+  const box = (id) => boxes[id];
+  return { editor, selection, controller, notes, screen, action, elements, play, box, changes: () => changed };
 }
 
 const click = (c, p) => { c.pointerDown(p); c.pointerUp(); };
@@ -99,19 +138,43 @@ test('the mode opens on the selected screen, else the first, and the list select
   assert.deepEqual(controller.snapshot().screens.map((s) => s.name), ['Main', 'Other']);
 });
 
-// Skipped in T-005.1: the controller still reads the flat x, y model; T-005.6 restores it on the tree.
-test.skip('a screen shows its linked button; pressing selects it and offers its properties', () => {
-  const { controller, play } = setup();
-  const b = play();
+test('a screen shows its linked button; pressing selects it and offers its properties', () => {
+  const { controller, play, box } = setup();
+  const b = box(play().id);
   click(controller, { x: b.x + 5, y: b.y + 5 });
-  assert.deepEqual(controller.selected, [b.id]);
+  assert.deepEqual(controller.selected, [play().id]);
+  assert.equal(controller.selectedId, play().id);
+  assert.deepEqual(controller.overlay().handles, b, 'the handles draw from the measured box');
   const props = controller.properties();
   assert.equal(props.linked, true);
   assert.equal(props.label, 'Play');
+  assert.deepEqual([props.x, props.y, props.w, props.h], [b.x, b.y, b.w, b.h]);
   assert.deepEqual(props.types.map((t) => t.type), ['button', 'positive', 'negative', 'toggle', 'checkbox', 'listItem', 'card']);
   click(controller, { x: 1800, y: 1000 });
   assert.deepEqual(controller.selected, []);
   assert.equal(controller.properties(), null);
+  assert.equal(controller.overlay().handles, null);
+});
+
+test('a click selects a child of the current level and a double press steps in; select() picks any element', () => {
+  const { editor, controller, screen, box } = setup();
+  const group = editor.addElement(screen, 'group').id;
+  const inner = editor.addElement(screen, 'button', { parentId: group }).id;
+  controller.onModelChanged();
+  const at = { x: box(inner).x + 5, y: box(inner).y + 5 };
+  controller.pointerDown(at, 1000); controller.pointerUp();
+  assert.deepEqual(controller.selected, [group], 'the outermost element under the pointer');
+  controller.pointerDown(at, 1300); controller.pointerUp();
+  assert.deepEqual(controller.selected, [inner], 'a double press steps one level in');
+  controller.pointerDown(at, 2000); controller.pointerUp();
+  assert.deepEqual(controller.selected, [inner], 'pressing the selection keeps it');
+  controller.select(group);
+  assert.deepEqual(controller.selected, [group]);
+  controller.select('root');
+  assert.deepEqual(controller.selected, [], 'the root is never selected');
+  controller.select(inner);
+  controller.select(null);
+  assert.deepEqual(controller.selected, []);
 });
 
 // Skipped in T-005.1: the controller still reads the flat x, y model; T-005.7 restores it on the tree.
@@ -178,27 +241,25 @@ test.skip('arrow keys nudge by 1 or 10, Delete on a linked element is refused wi
   assert.equal(controller.selected.length, 1);
 });
 
-// Skipped in T-005.1: the controller still reads the flat x, y model; T-005.6 restores it on the tree.
-test.skip('type changes follow the domain: linked stays clickable, a free element can become anything', () => {
-  const { editor, controller, play, notes, screen } = setup();
+test('type changes follow the domain: linked stays clickable, a free element can become anything', () => {
+  const { editor, controller, play, notes, screen, elements } = setup();
   const b = play();
   controller.setType(b.id, 'toggle');
   assert.equal(play().type, 'toggle');
   controller.setType(b.id, 'heading');
   assert.equal(play().type, 'toggle');
   assert.equal(notes.at(-1), 'A generated element stays clickable');
-  const free = editor.addElement(screen, 'label', { x: 400, y: 400 }).id;
-  controller.selected = [free];
+  const free = editor.addElement(screen, 'label').id;
+  controller.select(free);
   assert.ok(controller.properties().types.some((t) => t.type === 'heading'));
   controller.setType(free, 'heading');
-  assert.equal(editor.state().screens[screen].elements.find((e) => e.id === free).type, 'heading');
+  assert.equal(elements().find((e) => e.id === free).type, 'heading');
 });
 
-// Skipped in T-005.1: the controller still reads the flat x, y model; T-005.6 restores it on the tree.
-test.skip('label, items, size and delete go through the editor; a linked label is refused', () => {
+test('label, items, size and delete go through the editor; a linked label is refused', () => {
   const { editor, controller, play, notes, screen, elements } = setup();
-  const free = editor.addElement(screen, 'list', { x: 400, y: 400 }).id;
-  controller.selected = [free];
+  const free = editor.addElement(screen, 'list').id;
+  controller.select(free);
   controller.setLabel(free, 'Menu');
   controller.setItems(free, 'One\n\n  Two  \nThree');
   const e = elements().find((x) => x.id === free);
@@ -213,19 +274,19 @@ test.skip('label, items, size and delete go through the editor; a linked label i
   controller.removeSelection();
   assert.ok(!elements().some((x) => x.id === free));
   assert.deepEqual(controller.selected, []);
+  assert.match(editor.entries().at(-1), /^Delete "Menu"/);
 });
 
 test('the selection drops elements that undo removes, and with no screens there is nothing to draw', () => {
   const { editor, controller, screen } = setup();
-  const free = editor.addElement(screen, 'label', { x: 400, y: 400 }).id;
-  controller.selected = [free];
+  const free = editor.addElement(screen, 'label').id;
+  controller.select(free);
   editor.undo();
-  controller.onModelChanged();
   assert.deepEqual(controller.selected, []);
   const empty = setup();
   empty.editor.reset();
   const snap = empty.controller.snapshot();
   assert.equal(snap.screenId, null);
   assert.equal(snap.size, null);
-  assert.deepEqual(snap.elements, []);
+  assert.equal(snap.root, null);
 });
