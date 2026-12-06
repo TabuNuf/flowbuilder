@@ -3,7 +3,8 @@
 In short: The flow canvas and the screen palette become easier to read and edit: renaming, resizing, link settings, adding from a link, areas, a nicer canvas, and a File menu that shows.
 Why it exists: Tabu's narrated session of the built app, 2026-12-06 (17 points, ruled "all fix", 9 and 15 merged); it adds to what EPIC-002 built.
 
-Status: Active
+Status: Done
+Closed: 2026-12-06
 Design: Design.md, sections Flow, Screens and Files
 Order: after EPIC-002
 Source: Bandicam_20261206_104058.mp4 and its transcript; frames in ~/Documents/ScreenCaptures/Bandicam_20261206_104058_frames/
@@ -74,7 +75,7 @@ Related: EPIC-003 Conformance (same files: web/flow-editor/controller.js, web/st
 - [x] T-004.11 Drop a link on empty canvas to add a linked node (done when: A controller test drops a link on empty canvas, picks a type and finds the new node linked in one undo step; a drop from a node with no allowed type shows the reason; npm test passes)
 - [x] T-004.12 Areas on the flow canvas: draw, move with their nodes, resize, rename, delete (done when: Controller tests draw an area, move it with the nodes inside, resize it, rename it and delete it, each one undo step; npm test passes)
 - [x] T-004.13 Marker-on-paper look on the flow canvas, with the bundled handwriting font (done when: Under npm start the flow canvas shows flat marker strokes, a darker hover stroke and handwritten labels in light and dark; the font is served as font/ttf; tokens.test.js and npm test pass)
-- [ ] T-004.14 Check in play (done when: Every check is confirmed, or its failure is a task in this epic)
+- [x] T-004.14 Check in play (done when: Every check is confirmed, or its failure is a task in this epic)
 - [x] T-004.15 Screens: double-click picks one pattern piece in the built app (done when: A screen controller test picks one piece of a pattern with two presses on it, and dblclick is no longer wired in web/screen-editor; npm test passes)
 - [x] T-004.16 Screen node resize keeps the top-left corner in place (done when: A controller test drags the corner handle and finds the node's top-left corner unchanged and its size changed, in one undo step; npm test passes)
 - [x] T-004.17 Marker-on-paper look in the wireframes and the chrome (done when: Under npm start, Screens and Play show the components in marker on paper with handwritten text, and the top bar and panels in paper tones, in light and dark; tokens.test.js and npm test pass)
