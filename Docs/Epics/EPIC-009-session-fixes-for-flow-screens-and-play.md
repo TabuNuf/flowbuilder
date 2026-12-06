@@ -91,6 +91,8 @@ Source: recording `~/Documents/ScreenCaptures/Bandicam_20261206_190847.mp4` with
 - [ ] T-009.24 Check in play (done when: every check is confirmed, or its failure is a task in this epic)
 - [x] T-009.25 Play detects clicks from pointer events; typing respects isTyping (done when: tests show a linked slider following its action after a drag, and Play's typing ignored while isTyping is true; npm test passes)
 - [x] T-009.26 Class diagram matches the flow controller and PlaySession (done when: the class diagram lists CanvasController's duplicateSelection, toggleSwitch, switches, setColour and the current pointer signatures, and PlaySession's current methods; npm test passes)
+- [x] T-009.27 The drop popup and context menu stay inside the canvas (done when: the popups are placed through clampPlace after they are measured; npm test passes)
+- [x] T-009.28 New nodes land on free canvas, not on top of others (done when: a test shows freeSpot stepping past a node whose box the new node would overlap; npm test passes)
 
 ## Test plan
 
