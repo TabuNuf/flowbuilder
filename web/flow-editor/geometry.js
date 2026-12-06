@@ -7,14 +7,36 @@ const HALF = {
 
 export const HANDLE_RADIUS = 7;
 
+export const MIN_SCREEN = { w: 120, h: 48 };
+
+// A screen node with its own size uses it; everything else has a fixed shape.
 export function halfExtents(node) {
+  if (node.type === 'screen' && node.w && node.h) return { hw: node.w / 2, hh: node.h / 2 };
   return HALF[node.type];
+}
+
+// The corner handle that resizes a screen node, at its bottom-right.
+export function resizePoint(node) {
+  const { hw, hh } = halfExtents(node);
+  return { x: node.x + hw, y: node.y + hh };
+}
+
+// True when the point is on the node's resize handle (screen nodes only).
+export function hitResize(node, x, y, k) {
+  if (node?.type !== 'screen') return false;
+  const p = resizePoint(node);
+  return Math.hypot(x - p.x, y - p.y) <= (HANDLE_RADIUS + 4) / k;
+}
+
+// The size a corner drag gives: the centre stays, so the corner follows the pointer; never below the minimum.
+export function dragSize(node, x, y) {
+  return { w: Math.max(MIN_SCREEN.w, Math.round(2 * (x - node.x))), h: Math.max(MIN_SCREEN.h, Math.round(2 * (y - node.y))) };
 }
 
 export function contains(node, x, y) {
   const dx = x - node.x;
   const dy = y - node.y;
-  const { hw, hh } = HALF[node.type];
+  const { hw, hh } = halfExtents(node);
   if (node.type === 'action') return dx * dx + dy * dy <= hw * hw;
   if (node.type === 'condition') return Math.abs(dx) / hw + Math.abs(dy) / hh <= 1;
   return Math.abs(dx) <= hw && Math.abs(dy) <= hh;
@@ -28,7 +50,7 @@ export function hitNode(nodes, x, y) {
 
 // Where a link leaves a node: the middle of its right edge.
 export function handlePoint(node) {
-  return { x: node.x + HALF[node.type].hw, y: node.y };
+  return { x: node.x + halfExtents(node).hw, y: node.y };
 }
 
 // The node whose edge handle is under the point. `k` is the zoom, so the target stays about 11 screen pixels wide.
@@ -46,7 +68,7 @@ export function edgePoint(node, tx, ty) {
   const dx = tx - node.x;
   const dy = ty - node.y;
   if (dx === 0 && dy === 0) return { x: node.x, y: node.y };
-  const { hw, hh } = HALF[node.type];
+  const { hw, hh } = halfExtents(node);
   let t;
   if (node.type === 'action') t = hw / Math.hypot(dx, dy);
   else if (node.type === 'condition') t = 1 / (Math.abs(dx) / hw + Math.abs(dy) / hh);

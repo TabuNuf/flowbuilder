@@ -2,7 +2,7 @@
 // The page feeds it pointer positions in canvas pixels; it changes the flow only through the Editor, so every change is
 // recorded, and shows a refusal's reason through ui.notify. Selecting a screen tells `selection`, the screen the modes share. ui: {changed(), notify(text), edit(spec), menu(point, items, pick)}.
 import { toWorld, toScreen, zoomAt, wheelFactor, fitView } from './viewport.js';
-import { hitNode, hitHandle, handlePoint, halfExtents, freeSpot } from './geometry.js';
+import { hitNode, hitHandle, hitResize, dragSize, handlePoint, halfExtents, freeSpot } from './geometry.js';
 import { hitLink, nextExit } from './links.js';
 import { contextItems } from './actions.js';
 import { nextSets } from './properties.js';
@@ -37,7 +37,11 @@ export class CanvasController {
   snapshot() {
     const flow = this.#editor.state().flow;
     const d = this.#drag;
-    const nodes = flow.nodes.map((n) => (d?.kind === 'node' && d.moved && d.id === n.id ? { ...n, ...d.pos } : n));
+    const nodes = flow.nodes.map((n) => {
+      if (d?.kind === 'node' && d.moved && d.id === n.id) return { ...n, ...d.pos };
+      if (d?.kind === 'resize' && d.moved && d.id === n.id) return { ...n, ...d.size };
+      return n;
+    });
     const draft = d?.kind === 'link' && d.moved ? { from: handlePoint(nodes.find((n) => n.id === d.from)), to: d.cursor, target: d.target } : null;
     return { nodes, links: flow.links, startScreenId: flow.startScreenId, selection: this.selection, view: this.view, draft };
   }
@@ -61,6 +65,13 @@ export class CanvasController {
     const flow = this.#editor.state().flow;
     const top = hitNode(flow.nodes, w.x, w.y);
     const grip = hitHandle(flow.nodes, w.x, w.y, this.view.k);
+    const picked = this.selection?.kind === 'node' ? flow.nodes.find((n) => n.id === this.selection.id) : null;
+    if (picked && hitResize(picked, w.x, w.y, this.view.k)) {
+      this.#drag = { kind: 'resize', id: picked.id, start: p, size: null, moved: false };
+      this.#lastPress = null;
+      this.#ui.changed();
+      return;
+    }
     // A handle wins unless another node is drawn over it.
     if (grip && (!top || flow.nodes.indexOf(top) <= flow.nodes.indexOf(grip))) {
       this.#selectNode(grip);
@@ -94,6 +105,12 @@ export class CanvasController {
     const dy = p.y - d.start.y;
     if (d.kind === 'pan') {
       this.view = { ...d.view, x: d.view.x + dx, y: d.view.y + dy };
+    } else if (d.kind === 'resize') {
+      if (!d.moved && Math.hypot(dx, dy) < THRESHOLD) return;
+      d.moved = true;
+      const node = this.#editor.state().flow.nodes.find((n) => n.id === d.id);
+      const at = toWorld(this.view, p.x, p.y);
+      if (node) d.size = dragSize(node, at.x, at.y);
     } else if (d.kind === 'link') {
       if (!d.moved && Math.hypot(dx, dy) < THRESHOLD) return;
       d.moved = true;
@@ -114,6 +131,7 @@ export class CanvasController {
       this.#lastPress = null; // a drag is not the first half of a double-click
       this.#apply(this.#editor.moveNode(d.id, d.pos.x, d.pos.y));
     }
+    if (d?.kind === 'resize' && d.moved && d.size) this.#apply(this.#editor.resizeNode(d.id, d.size.w, d.size.h));
     if (d?.kind === 'link' && d.moved) {
       const at = p ? toWorld(this.view, p.x, p.y) : d.cursor;
       const target = hitNode(this.#editor.state().flow.nodes, at.x, at.y);

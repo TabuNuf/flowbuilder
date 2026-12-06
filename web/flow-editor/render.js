@@ -1,5 +1,5 @@
 // Draws the flow as SVG from a controller snapshot. Names go in as text content, never as markup.
-import { halfExtents, handlePoint, fitLabel, HANDLE_RADIUS } from './geometry.js';
+import { halfExtents, handlePoint, resizePoint, fitLabel, HANDLE_RADIUS } from './geometry.js';
 import { linkCurve, curvePoint, isCurved, linkLabel } from './links.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -45,6 +45,10 @@ function drawNode(node, snap) {
   }
   const h = handlePoint(node);
   g.append(svgEl('circle', { class: 'handle', cx: h.x, cy: h.y, r: HANDLE_RADIUS }));
+  if (selected && node.type === 'screen') {
+    const c = resizePoint(node);
+    g.append(svgEl('rect', { class: 'resize-handle', x: c.x - 5, y: c.y - 5, width: 10, height: 10 }));
+  }
   return g;
 }
 

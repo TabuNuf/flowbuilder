@@ -179,6 +179,7 @@ body {
 .node .start-marker { fill: var(--accent); }
 .node .handle { fill: var(--accent); opacity: 0; cursor: crosshair; }
 .node:hover .handle, .node.selected .handle { opacity: 1; }
+.node .resize-handle { fill: var(--surface); stroke: var(--accent); stroke-width: 2; cursor: nwse-resize; }
 .flow-edit {
   position: absolute;
   padding: 4px 8px;

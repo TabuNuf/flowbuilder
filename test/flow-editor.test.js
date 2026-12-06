@@ -317,3 +317,32 @@ test('fit centres a loaded flow', () => {
   near(c.y, 300);
   assert.ok(editor);
 });
+
+test('dragging the corner of a selected screen resizes it in one undo step, never below 120 x 48', () => {
+  const { editor, controller } = setup();
+  const id = editor.addNode('screen', { x: 0, y: 0, name: 'Home' }).id;
+  controller.pointerDown(toScreen(controller.view, 0, 0)); // select
+  controller.pointerUp(toScreen(controller.view, 0, 0));
+  const corner = toScreen(controller.view, 80, 32);
+  controller.pointerDown(corner);
+  controller.pointerMove(toScreen(controller.view, 130, 52));
+  assert.equal(controller.snapshot().nodes[0].w, 260);
+  controller.pointerUp(toScreen(controller.view, 130, 52));
+  const node = () => editor.state().flow.nodes.find((n) => n.id === id);
+  assert.deepEqual([node().w, node().h], [260, 104]);
+  assert.deepEqual([node().x, node().y], [0, 0]);
+  controller.pointerDown(toScreen(controller.view, 130, 52));
+  controller.pointerMove(toScreen(controller.view, 10, 5));
+  controller.pointerUp(toScreen(controller.view, 10, 5));
+  assert.deepEqual([node().w, node().h], [120, 48]);
+  editor.undo();
+  assert.deepEqual([node().w, node().h], [260, 104]);
+});
+
+test('actions show no resize handle and geometry reads a screen size', () => {
+  const screen = { type: 'screen', x: 0, y: 0, w: 200, h: 100 };
+  assert.deepEqual(halfExtents(screen), { hw: 100, hh: 50 });
+  assert.ok(contains(screen, 99, 49) && !contains(screen, 101, 0));
+  assert.deepEqual(handlePoint(screen), { x: 100, y: 0 });
+  assert.equal(edgePoint(screen, 1000, 0).x, 100);
+});
