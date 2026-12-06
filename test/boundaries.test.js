@@ -70,12 +70,12 @@ export function violationsIn(file, specs) {
     if (targetModule && targetModule !== moduleOf(file) && !/\/index\.js$/.test(target)) {
       bad('other modules are imported through their index.js only');
     }
-    // Page modules at the same level never import each other; only the lower-level wireframe module is shared.
-    if (tier === 'web' && targetTier === 'web' && targetModule && moduleOf(file) && targetModule !== moduleOf(file) && targetModule !== 'web/wireframe') {
-      bad('page modules do not import each other (only web/wireframe is shared)');
+    // Page modules at the same level never import each other; only the lower-level wireframe and viewport modules are shared.
+    if (tier === 'web' && targetTier === 'web' && targetModule && moduleOf(file) && targetModule !== moduleOf(file) && targetModule !== 'web/wireframe' && targetModule !== 'web/viewport') {
+      bad('page modules do not import each other (only web/wireframe and web/viewport are shared)');
     }
-    if (tier === 'web' && moduleOf(file) === 'web/wireframe' && targetTier === 'web' && targetModule !== 'web/wireframe') {
-      bad('web/wireframe is the lowest page module and imports no other');
+    if (tier === 'web' && ['web/wireframe', 'web/viewport'].includes(moduleOf(file)) && targetTier === 'web' && targetModule !== moduleOf(file)) {
+      bad('web/wireframe and web/viewport are the lowest page modules and import no other');
     }
     if (tier === 'domain' && targetTier === 'domain' && targetModule !== moduleOf(file)) {
       // domain modules reference lower ones only: flow, screens, editor

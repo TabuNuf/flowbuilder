@@ -16,8 +16,6 @@ export function zoomAt(view, sx, sy, factor) {
   return { k, x: sx - w.x * k, y: sy - w.y * k };
 }
 
-export const wheelFactor = (deltaY) => Math.exp(-deltaY * 0.0015);
-
 // A view that shows every node, centred, never zoomed in past 1.
 export function fitView(nodes, width, height, margin = 60) {
   if (nodes.length === 0 || width <= 0 || height <= 0) return { x: 0, y: 0, k: 1 };
@@ -31,14 +29,4 @@ export function fitView(nodes, width, height, margin = 60) {
   }
   const k = clamp(Math.min(1, (width - 2 * margin) / (right - left), (height - 2 * margin) / (bottom - top)));
   return { k, x: width / 2 - ((left + right) / 2) * k, y: height / 2 - ((top + bottom) / 2) * k };
-}
-
-// Pans by (dx, dy) screen pixels.
-export const panBy = (view, dx, dy) => ({ ...view, x: view.x + dx, y: view.y + dy });
-
-// What a zoom key asks for with Cmd/Ctrl held: a factor, 'fit', or null for any other key.
-export function zoomKey(key) {
-  if (key === '=' || key === '+') return 1.25;
-  if (key === '-' || key === '_') return 1 / 1.25;
-  return key === '0' ? 'fit' : null;
 }

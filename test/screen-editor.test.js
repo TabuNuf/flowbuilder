@@ -449,7 +449,7 @@ test('leadsTo lists none and the other screens, shows a condition target greyed,
 });
 
 test('viewport: zoom stays within 25 % to 400 % of fit, zooms around a point, pans and fits', async () => {
-  const vp = await import('../web/screen-editor/viewport.js');
+  const vp = { ...(await import('../web/screen-editor/viewport.js')), ...(await import('../web/viewport/index.js')) };
   const fit = 0.5;
   const v = { x: 100, y: 50, k: 1 };
   assert.equal(vp.zoomAt(v, fit, 0, 0, 100).k, vp.MAX_ZOOM);

@@ -16,10 +16,3 @@ export function createZoomBar(parent, { onZoom, onFit }) {
   parent.append(bar);
   return { update: (value) => { percent.textContent = `${value}%`; } };
 }
-
-// A zoom key with Cmd or ctrl: the factor to zoom by, 'fit' for Cmd-0, or null for any other key.
-export function zoomKey(key) {
-  if (key === '=' || key === '+') return 1.25;
-  if (key === '-' || key === '_') return 1 / 1.25;
-  return key === '0' ? 'fit' : null;
-}

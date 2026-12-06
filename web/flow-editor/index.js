@@ -4,7 +4,7 @@ import { createCanvas } from './render.js';
 import { createToolbar, createEditBox, createContextMenu, createDropMenu } from './chrome.js';
 import { nodeProperties, createNodeProperties, createSelectionCount } from './properties.js';
 import { linkProperties, createLinkProperties } from './link-properties.js';
-import { zoomKey } from './viewport.js';
+import { zoomKey } from '../viewport/index.js';
 import { flowKey, runFlowKey } from './keys.js';
 
 // `conditionsPanel` is the root's shared conditions panel, drawn at the right of the canvas.

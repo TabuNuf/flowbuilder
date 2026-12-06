@@ -6,8 +6,8 @@ import { renderScreen } from '../wireframe/index.js';
 import { handlePoints } from './geometry.js';
 import { createLayers } from './layers.js';
 import { createElementMenu, elementMenuItems } from './element-menu.js';
-import { wheelFactor } from './viewport.js';
-import { createZoomBar, zoomKey } from './zoom-bar.js';
+import { wheelFactor, zoomKey } from '../viewport/index.js';
+import { createZoomBar } from './zoom-bar.js';
 import { createClipboard } from './clipboard.js';
 import { createPalette, createFoldState, DRAG_TYPE, parsePayload } from './palette.js';
 

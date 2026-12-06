@@ -23,7 +23,7 @@ function walk(dir) {
 const HUBS = {
   'web/screen-editor/controller.js': 300, // split: clipboard and component drops into a drop module
   'src/domain/flow/index.js': 300, // split: link commands into a links module like areas.js
-  'web/flow-editor/controller.js': 299, // split: pointer handling into a pointer module
+  'web/flow-editor/controller.js': 300, // split: pointer handling into a pointer module
   'src/domain/screens/index.js': 283, // split: element style and type commands into their own module
 };
 

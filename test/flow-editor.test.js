@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Editor } from '../src/domain/editor/index.js';
-import { toWorld, toScreen, zoomAt, fitView, wheelFactor, MIN_ZOOM, MAX_ZOOM } from '../web/flow-editor/viewport.js';
+import { toWorld, toScreen, zoomAt, fitView, MIN_ZOOM, MAX_ZOOM } from '../web/flow-editor/viewport.js';
+import { wheelFactor } from '../web/viewport/index.js';
 import { contains, hitNode, hitHandle, handlePoint, edgePoint, freeSpot, fitLabel, halfExtents } from '../web/flow-editor/geometry.js';
 import { wrapLabel, labelBox } from '../web/flow-editor/label.js';
 import { hitResize, dragSize } from '../web/flow-editor/geometry.js';

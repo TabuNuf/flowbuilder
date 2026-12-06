@@ -2,7 +2,8 @@
 // node-edits.js, areas in area-gestures.js. The page feeds it pointer positions in canvas pixels; it changes the flow only
 // through the Editor, so every change is recorded, and shows a refusal's reason through ui.notify. Selecting a screen tells
 // `selection`, the screen the modes share. ui: {changed(), notify(text), edit(spec), menu(point, items, pick), drop(point, {items, reason}, pick)}.
-import { toWorld, zoomAt, wheelFactor, fitView, panBy } from './viewport.js';
+import { toWorld, zoomAt, fitView } from './viewport.js';
+import { wheelFactor, panBy } from '../viewport/index.js';
 import { hitNode, hitHandle, hitResize, dragSize, topLeft, snapDelta } from './geometry.js';
 import { hitLink, nextExit } from './links.js';
 import { contextItems } from './actions.js';
