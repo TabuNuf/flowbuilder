@@ -8,13 +8,15 @@ Flow Builder is built from modules wired in one composition root. The general ru
 |---|---|---|---|
 | Domain | `src/domain/` (`flow`, `screens`, `history`), also loaded by the page | lower domain modules only; no `node:` built-ins, no DOM | the store, the server, `web/` |
 | Adapters | `src/store/` (flow files) | the domain, `node:fs`, `node:path`, `node:os` | the server, `web/` |
-| Interface | `src/server/`, `web/` (shell, flow editor, screen editor, play) | the domain's facades; `web/` talks to the server over HTTP only | the store, each other's internals |
+| Interface | `src/server/`, `web/` (shell, flow editor, screen editor, play) | the Editor facade for every change of state; pure functions and frozen constants from a domain module's `index.js`; `web/` talks to the server over HTTP only | the store, each other's internals |
 | Desktop shell | `electron/` (window, app life, save dialog) | `src/root.js` and the `electron` package; `web/` only as the URL it loads | the domain, the store and the server directly |
 | Composition root | `src/root.js`, `bin/server.js`, `electron/main.js`, `web/main.js` | everything | |
 
 Module order, low to high: flow → screens → history → store → server, web → root → electron. Inside `web/`, `wireframe` is the one page module below the others: the screen editor and Play both import it, and it imports no other page module. Every other page module is wired by the root and imports no sibling.
 
 Only `electron/` may import the `electron` package. `src/` and `web/` import no package at all, so the server runs the same under `npm start`, under the tests and inside the app.
+
+Page modules change the flow and screens only through the Editor's named commands. They may also import pure functions and frozen constants from a domain module's `index.js` (navigation, condition lists, file name checks, the component and pattern catalogues), so the page and the server share one copy of each rule. Decided by Tabu at the EPIC-002 close, 2026-12-06.
 
 The domain is plain ES modules with no Node or browser APIs, so the server serves `src/domain/` to the page and both run the same rules.
 
