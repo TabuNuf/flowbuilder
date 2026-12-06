@@ -57,9 +57,8 @@
 }
 .se-delete:disabled { opacity: 0.5; cursor: not-allowed; }
 .se-stage { position: relative; display: flex; min-width: 0; min-height: 0; }
-.se-canvas-wrap { flex: 1; min-width: 0; overflow: auto; padding: 16px; background: var(--surface-raised); border: 1px solid var(--border); border-radius: 6px; }
-.se-sizer { margin: 0 auto; }
-.se-canvas { position: relative; transform-origin: 0 0; overflow: hidden; background: var(--paper); outline: 2px solid var(--border); outline-offset: -2px; touch-action: none; user-select: none; }
+.se-canvas-wrap { position: relative; flex: 1; min-width: 0; overflow: hidden; background: var(--surface-raised); border: 1px solid var(--border); border-radius: 6px; }
+.se-canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; background: var(--paper); outline: 2px solid var(--border); outline-offset: -2px; touch-action: none; user-select: none; }
 .se-canvas > * { pointer-events: none; }
 .se-handle { position: absolute; width: calc(10px * var(--k)); height: calc(10px * var(--k)); transform: translate(-50%, -50%); background: var(--accent); border: 1px solid var(--surface); }
 .se-insert { position: absolute; background: var(--accent); }
@@ -86,3 +85,8 @@
 .se-piece:hover { background: var(--surface-raised); }
 .se-thumb { position: relative; flex: none; width: 40px; height: 24px; overflow: hidden; background: var(--paper); border: 1px solid var(--border); border-radius: 3px; pointer-events: none; }
 .se-thumb-art { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+/* The zoom bar over the canvas's bottom right. */
+.se-zoom { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; box-shadow: 0 2px 6px var(--shadow); }
+.se-zoom button { min-width: 28px; padding: 3px 8px; color: var(--text); background: none; border: 0; font: inherit; cursor: pointer; }
+.se-zoom button:hover { background: var(--surface-raised); }
+.se-zoom .se-zoom-percent { min-width: 52px; }

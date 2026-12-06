@@ -447,3 +447,59 @@ test('leadsTo lists none and the other screens, shows a condition target greyed,
   assert.ok(propertiesModel({ screenId: 's1', props }).sections.includes('leads'));
   assert.ok(!propertiesModel({ screenId: 's1', props: { ...props, leads: null } }).sections.includes('leads'));
 });
+
+test('viewport: zoom stays within 25 % to 400 % of fit, zooms around a point, pans and fits', async () => {
+  const vp = await import('../web/screen-editor/viewport.js');
+  const fit = 0.5;
+  const v = { x: 100, y: 50, k: 1 };
+  assert.equal(vp.zoomAt(v, fit, 0, 0, 100).k, vp.MAX_ZOOM);
+  assert.equal(vp.zoomAt(v, fit, 0, 0, 0.001).k, vp.MIN_ZOOM);
+  const z = vp.zoomAt(v, fit, 300, 200, 2);
+  assert.equal(z.k, 2);
+  const before = { x: (300 - v.x) / (fit * v.k), y: (200 - v.y) / (fit * v.k) };
+  const after = { x: (300 - z.x) / (fit * z.k), y: (200 - z.y) / (fit * z.k) };
+  assert.deepEqual(after, before, 'the canvas point under the pointer stays under it');
+  assert.deepEqual(vp.panBy(v, 5, -7), { x: 105, y: 43, k: 1 });
+  assert.deepEqual(vp.fitView({ w: 800, h: 400 }, { w: 1000, h: 500 }, 1), { x: 100, y: 50, k: 1 });
+  assert.ok(vp.wheelFactor(100) < 1 && vp.wheelFactor(-100) > 1);
+});
+
+test('the open screen opens fitted, zooms and pans, and hits stay right after a zoom', () => {
+  const { controller, play, box, selection, editor, screen } = setup();
+  assert.equal(controller.snapshot().zoom.k, 1);
+  assert.equal(controller.snapshot().zoom.percent, 50);
+  const fitScaleNow = controller.scale;
+  assert.equal(fitScaleNow, 0.5);
+  controller.view.zoomCentre(2);
+  assert.equal(controller.scale, 1);
+  assert.equal(controller.snapshot().zoom.percent, 100);
+  // Canvas units do not change with the zoom: the same canvas point still hits the same element.
+  const b = box(play().id);
+  click(controller, { x: b.x + 5, y: b.y + 5 });
+  assert.deepEqual(controller.selected, [play().id]);
+  // The handle reach is 7 page pixels; at 100 % that is 7 canvas units.
+  const sel = controller.overlay().handles;
+  controller.pointerUp();
+  controller.pointerDown({ x: sel.x + sel.w + 5, y: sel.y + sel.h + 5 });
+  assert.deepEqual(controller.selected, [], 'five canvas units off a corner is outside the reach at 100 %');
+  controller.pointerUp();
+  controller.view.pan(-30, -40);
+  const moved = controller.snapshot().zoom;
+  controller.view.pan(-10, 0);
+  assert.equal(controller.snapshot().zoom.x, moved.x + 10);
+  controller.view.fit();
+  assert.equal(controller.scale, 0.5);
+  controller.view.zoomCentre(2);
+  const other = editor.addNode('screen', { name: 'Other', x: 0, y: 200 }).id;
+  selection.select(other);
+  assert.equal(controller.scale, 0.5, 'another screen opens fitted');
+  selection.select(screen);
+  assert.equal(controller.scale, 0.5, 'and so does coming back');
+});
+
+test('a wheel zooms with Cmd or ctrl held (a pinch arrives as ctrl), and pans otherwise', async () => {
+  const { isZoomWheel } = await import('../web/shell/index.js');
+  assert.equal(isZoomWheel({ metaKey: true, ctrlKey: false }, 'MacIntel'), true);
+  assert.equal(isZoomWheel({ metaKey: false, ctrlKey: true }, 'MacIntel'), true);
+  assert.equal(isZoomWheel({ metaKey: false, ctrlKey: false }, 'MacIntel'), false);
+});

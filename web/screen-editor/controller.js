@@ -9,6 +9,7 @@ import { pickAt, stepIn, dropTarget } from './hits.js';
 import { elementProps, leadsTo } from './props-model.js';
 import { createClipboard } from './clipboard.js';
 import { elementCommand } from './element-commands.js';
+import { ScreenView, areaOf } from './viewport.js';
 import { startGesture, arrowCommand, previewTree } from './drag.js';
 
 const THRESHOLD = 3; // page pixels a press must travel before it is a drag
@@ -26,6 +27,7 @@ export class ScreenController {
   #boxes = {};
   #press = null; // { start, moved, gesture } while the pointer is down
   #lastPress = null; // { id, p, time } of the last plain press on an element, for the double press
+  #view = new ScreenView(() => ({ screenId: this.screenId, size: this.screen?.size ?? null, area: areaOf(this.#getSize()), fit: this.screen ? fitScale(this.screen.size, this.#getSize()) : 1 }));
   #paletteTarget = null; // the drop place under a palette drag, from dragOver
   selected = []; // the selected element's id, or empty; never the screen root
 
@@ -49,7 +51,8 @@ export class ScreenController {
 
   get screen() { return this.screenId ? this.#editor.state().screens[this.screenId] ?? null : null; }
 
-  get scale() { return this.screen ? fitScale(this.screen.size, this.#getSize()) : 1; }
+  get view() { return this.#view; } // the pan and zoom (viewport.js); the page changes it and redraws
+  get scale() { return this.screen ? this.#view.scale : 1; }
 
   get selectedId() { return this.selected[0] ?? null; }
 
@@ -81,6 +84,7 @@ export class ScreenController {
       size: screen?.size ?? null,
       sizes: SIZE_PRESETS,
       scale: this.scale,
+      zoom: { ...this.#view.view, percent: this.#view.percent },
       root,
       selected: [...this.selected],
       dragging: Boolean(this.#press?.moved),

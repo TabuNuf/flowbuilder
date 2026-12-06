@@ -1,6 +1,6 @@
 // Page composition root: creates the modules and wires them.
 import { Editor } from '/domain/editor/index.js';
-import { createShell, isMod, isTyping } from './shell/index.js';
+import { createShell, isMod, isTyping, isZoomWheel } from './shell/index.js';
 import { createFiles } from './files/index.js';
 import { createFlowEditor } from './flow-editor/index.js';
 import { createSelection } from './selection/index.js';
@@ -20,7 +20,7 @@ const conditionsPanel = createConditionsPanel(); // Flow and Play show the same 
 const selection = createSelection({ editor }); // the screen the modes share
 const shell = createShell({
   container: document.getElementById('app'),
-  modes: [createFlowEditor({ selection, conditionsPanel, isTyping, notify }), createScreenEditor({ selection, isTyping, isMod, notify }), createPlayMode({ selection, conditionsPanel })],
+  modes: [createFlowEditor({ selection, conditionsPanel, isTyping, notify }), createScreenEditor({ selection, isTyping, isMod, isZoomWheel, notify }), createPlayMode({ selection, conditionsPanel })],
   panels: [createHistoryPanel(), createBinPanel()],
   editor,
 });

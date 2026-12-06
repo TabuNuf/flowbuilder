@@ -3,6 +3,11 @@ export function isMod(event, platform = globalThis.navigator?.platform ?? '') {
   return /^Mac/i.test(platform) ? event.metaKey : event.ctrlKey;
 }
 
+// A wheel event that zooms: Cmd (Ctrl elsewhere) held, or a trackpad pinch, which browsers send as a wheel with ctrlKey set.
+export function isZoomWheel(event, platform) {
+  return isMod(event, platform) || event.ctrlKey === true;
+}
+
 // 'undo' for Mod-Z, 'redo' for Shift-Mod-Z, otherwise null.
 export function historyShortcut(event, platform) {
   if (!isMod(event, platform) || event.altKey || String(event.key).toLowerCase() !== 'z') return null;

@@ -6,10 +6,12 @@ import { renderScreen } from '../wireframe/index.js';
 import { handlePoints } from './geometry.js';
 import { createLayers } from './layers.js';
 import { createElementMenu, elementMenuItems } from './element-menu.js';
+import { wheelFactor } from './viewport.js';
+import { createZoomBar, zoomKey } from './zoom-bar.js';
 import { createClipboard } from './clipboard.js';
 import { createPalette, createFoldState, DRAG_TYPE, parsePayload } from './palette.js';
 
-export function createScreenEditor({ selection, isTyping, isMod, notify }) {
+export function createScreenEditor({ selection, isTyping, isMod, isZoomWheel, notify }) {
   let teardown = null;
   const clipboard = createClipboard(); // the copy lasts for the session, across screens and mounts
   const fold = createFoldState(); // palette folds last for the session, across mounts
@@ -25,14 +27,11 @@ export function createScreenEditor({ selection, isTyping, isMod, notify }) {
       stage.className = 'se-stage';
       const wrap = document.createElement('div');
       wrap.className = 'se-canvas-wrap';
-      const sizer = document.createElement('div');
-      sizer.className = 'se-sizer';
       const canvas = document.createElement('div');
       canvas.className = 'se-canvas';
       const aside = document.createElement('aside');
       aside.className = 'se-side se-right';
-      sizer.append(canvas);
-      wrap.append(sizer);
+      wrap.append(canvas);
       stage.append(wrap);
       root.append(side, stage, aside);
       container.append(root);
@@ -51,6 +50,7 @@ export function createScreenEditor({ selection, isTyping, isMod, notify }) {
       const list = createScreenList(side, { onPick: (id) => controller.selectScreen(id) });
       const layers = createLayers(side, { onSelect: (id) => controller.select(id), onMove: (id, parentId, index) => controller.moveElement(id, parentId, index), onContext: openMenu });
       createPalette(side, { onAddComponent: (type) => controller.addComponent(type), onAddPattern: (id) => controller.addPattern(id), fold });
+      const zoomBar = createZoomBar(stage, { onZoom: (f) => { controller.view.zoomCentre(f); draw(); }, onFit: () => { controller.view.fit(); draw(); } });
       const props = createProperties(aside, {
         onSize: (v) => controller.setSize(v),
         onLabel: (id, text) => controller.setLabel(id, text),
@@ -65,13 +65,12 @@ export function createScreenEditor({ selection, isTyping, isMod, notify }) {
         const snap = controller.snapshot();
         list.update(snap);
         layers.update(snap);
-        if (!snap.size) { props.update(snap); canvas.replaceChildren(); sizer.style.width = sizer.style.height = '0px'; return; }
+        if (!snap.size) { props.update(snap); canvas.replaceChildren(); return; }
         const k = snap.scale;
-        sizer.style.width = `${snap.size.w * k}px`;
-        sizer.style.height = `${snap.size.h * k}px`;
         canvas.style.width = `${snap.size.w}px`;
         canvas.style.height = `${snap.size.h}px`;
-        canvas.style.transform = `scale(${k})`;
+        canvas.style.transform = `translate(${snap.zoom.x}px, ${snap.zoom.y}px) scale(${k})`;
+        zoomBar.update(snap.zoom.percent);
         const tree = renderScreen(document, snap.root, { showLinkMark: true, editing: true });
         canvas.replaceChildren(tree);
         for (const id of snap.selected) canvas.querySelector(`[data-id="${CSS.escape(id)}"]`)?.classList.add('selected');
@@ -144,9 +143,18 @@ export function createScreenEditor({ selection, isTyping, isMod, notify }) {
           if (piece.kind === 'component') controller.addComponent(piece.id, point(e));
           else controller.addPattern(piece.id, point(e));
         }),
+        on(wrap, 'wheel', (e) => {
+          e.preventDefault();
+          // Pinch and Cmd-wheel zoom around the pointer; a plain wheel or two-finger scroll pans.
+          if (isZoomWheel(e)) { const r = wrap.getBoundingClientRect(); controller.view.zoom(e.clientX - r.left, e.clientY - r.top, wheelFactor(e.deltaY)); }
+          else controller.view.pan(e.deltaX, e.deltaY);
+          draw();
+        }),
         on(window, 'resize', draw),
         on(document, 'keydown', (e) => {
           if (isTyping(e)) return;
+          const zoom = isMod(e) && !e.altKey ? zoomKey(e.key) : null;
+          if (zoom) { if (zoom === 'fit') controller.view.fit(); else controller.view.zoomCentre(zoom); draw(); e.preventDefault(); return; }
           const name = isMod(e) && !e.altKey ? { c: 'copy', v: 'paste', d: 'duplicate' }[e.key.toLowerCase()] : null;
           if (name) { controller.command(name); e.preventDefault(); return; }
           if (controller.key(e.key, { shift: e.shiftKey })) e.preventDefault();
