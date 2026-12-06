@@ -74,13 +74,13 @@ Numbers in brackets are the triage points of the session.
 
 ## Tasks
 
-- [ ] T-007.1 Pick the font for flow canvas labels (done when: the chosen font, and whether wireframes change too, is a comment on this task)
-- [ ] T-007.2 Setting an element to relative clears its offsets (done when: a test sets an absolute element with left and top to relative and finds no offsets stored or drawn; npm test passes)
-- [ ] T-007.3 Copy, paste and duplicate elements in Screens (done when: tests cover copying a subtree, pasting after the selection and into another screen, duplicating, and a generated element pasted as plain; npm test passes)
-- [ ] T-007.4 Right-click menu on elements in Screens (done when: a DOM-free menu model test lists the items per selection; npm test passes)
-- [ ] T-007.5 Defaults per element type, set from the element menu (done when: tests show a new element and a generated button start with the stored default, placed ones stay, reset clears, and defaults round-trip through the file; npm test passes)
-- [ ] T-007.6 Leads to: link a clickable element to a screen from Screens (done when: tests show picking a screen on a plain button adds one action and no second button, picking another moves the link, none removes the action, all one undo step each; npm test passes)
-- [ ] T-007.7 Deleting a generated element in Screens deletes its action (done when: tests show deleting a generated element, or a parent of one, removes the actions too and one undo brings all back; npm test passes)
+- [x] T-007.1 Pick the font for flow canvas labels (done when: the chosen font, and whether wireframes change too, is a comment on this task)
+- [x] T-007.2 Setting an element to relative clears its offsets (done when: a test sets an absolute element with left and top to relative and finds no offsets stored or drawn; npm test passes)
+- [x] T-007.3 Copy, paste and duplicate elements in Screens (done when: tests cover copying a subtree, pasting after the selection and into another screen, duplicating, and a generated element pasted as plain; npm test passes)
+- [x] T-007.4 Right-click menu on elements in Screens (done when: a DOM-free menu model test lists the items per selection; npm test passes)
+- [x] T-007.5 Defaults per element type, set from the element menu (done when: tests show a new element and a generated button start with the stored default, placed ones stay, reset clears, and defaults round-trip through the file; npm test passes)
+- [x] T-007.6 Leads to: link a clickable element to a screen from Screens (done when: tests show picking a screen on a plain button adds one action and no second button, picking another moves the link, none removes the action, all one undo step each; npm test passes)
+- [x] T-007.7 Deleting a generated element in Screens deletes its action (done when: tests show deleting a generated element, or a parent of one, removes the actions too and one undo brings all back; npm test passes)
 - [ ] T-007.8 Zoom and pan the Screens canvas (done when: viewport tests cover zoom limits, zoom around a point and fit; hits stay right after a zoom in a controller test; npm test passes)
 - [ ] T-007.9 Dotted paper on the screen in Screens (done when: the screen shows dots in Screens and none in Play, seen in the browser at 100 % and zoomed; npm test passes)
 - [ ] T-007.10 Thinner strokes on the flow canvas (done when: web/styles.css holds the new widths; npm test passes)
