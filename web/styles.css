@@ -48,7 +48,7 @@ body {
 .file-slot { display: flex; align-items: center; gap: 12px; }
 .doc-name { color: var(--text-muted); }
 .file-menu[data-open="false"] ul { display: none; }
-.mode-container { flex: 1; min-height: 0; padding: 16px; }
+.mode-container { position: relative; flex: 1; min-height: 0; padding: 16px; }
 
 .dialog {
   min-width: 320px;
@@ -94,4 +94,67 @@ body {
   background: var(--accent);
   border-radius: 6px;
   box-shadow: 0 4px 12px var(--shadow);
+}
+
+.flow-editor { position: absolute; inset: 16px; display: flex; flex-direction: column; gap: 8px; }
+.flow-toolbar { display: flex; gap: 8px; }
+.flow-toolbar button, .flow-menu button {
+  padding: 4px 12px;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+.flow-toolbar button:hover, .flow-menu button:hover { background: var(--surface-raised); }
+.flow-canvas-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.flow-canvas { display: block; width: 100%; height: 100%; touch-action: none; user-select: none; cursor: grab; }
+.node { cursor: move; }
+.node .shape { fill: var(--wire-fill); stroke: var(--wire-stroke); stroke-width: 2; }
+.node.selected .shape { stroke: var(--accent); stroke-width: 4; }
+.node text { fill: var(--text); font: 14px system-ui, sans-serif; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.node text.sub { fill: var(--text-muted); font-size: 11px; }
+.node .start-marker { fill: var(--accent); }
+.node .handle { fill: var(--accent); opacity: 0; cursor: crosshair; }
+.node:hover .handle, .node.selected .handle { opacity: 1; }
+.flow-edit {
+  position: absolute;
+  padding: 4px 8px;
+  color: var(--text);
+  background: var(--bg);
+  border: 2px solid var(--accent);
+  border-radius: 6px;
+  font: inherit;
+  text-align: center;
+}
+.flow-menu {
+  position: absolute;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px var(--shadow);
+}
+.flow-menu button { display: block; width: 100%; border-color: transparent; text-align: left; }
+.flow-notice {
+  position: absolute;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  max-width: 80%;
+  padding: 8px 14px;
+  color: var(--accent-text);
+  background: var(--accent);
+  border-radius: 6px;
 }

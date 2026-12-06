@@ -1,0 +1,186 @@
+// The flow canvas's behaviour with no DOM: pointer gestures, selection, adding, renaming and deleting nodes.
+// The page feeds it pointer positions in canvas pixels; it changes the flow only through the Editor, so every change is
+// recorded, and shows a refusal's reason through ui.notify. ui: {changed(), notify(text), edit(spec), menu(point, items, pick)}.
+import { toWorld, toScreen, zoomAt, wheelFactor, fitView } from './viewport.js';
+import { hitNode, halfExtents, freeSpot } from './geometry.js';
+import { contextItems } from './actions.js';
+
+const THRESHOLD = 3; // pixels a press must travel before it is a drag
+
+export class CanvasController {
+  #editor;
+  #ui;
+  #getSize;
+  #drag = null;
+  view;
+  selection = null;
+
+  constructor({ editor, ui, getSize, view = { x: 0, y: 0, k: 1 } }) {
+    this.#editor = editor;
+    this.#ui = ui;
+    this.#getSize = getSize;
+    this.view = view;
+  }
+
+  // What to draw: the flow with a node being dragged shown where it would land.
+  snapshot() {
+    const flow = this.#editor.state().flow;
+    const d = this.#drag;
+    const nodes = flow.nodes.map((n) => (d?.kind === 'node' && d.moved && d.id === n.id ? { ...n, ...d.pos } : n));
+    return { nodes, links: flow.links, startScreenId: flow.startScreenId, selection: this.selection, view: this.view };
+  }
+
+  fit() {
+    const { w, h } = this.#getSize();
+    this.view = fitView(this.#editor.state().flow.nodes, w, h);
+    this.#ui.changed();
+  }
+
+  // Drops a selection whose node is gone (undo, a new flow).
+  onModelChanged() {
+    if (this.selection && !this.#editor.state().flow.nodes.some((n) => n.id === this.selection.id)) this.selection = null;
+  }
+
+  pointerDown(p) {
+    const w = toWorld(this.view, p.x, p.y);
+    const node = hitNode(this.#editor.state().flow.nodes, w.x, w.y);
+    if (node) {
+      this.selection = { kind: 'node', id: node.id };
+      this.#drag = { kind: 'node', id: node.id, start: p, origin: { x: node.x, y: node.y }, pos: { x: node.x, y: node.y }, moved: false };
+    } else {
+      this.selection = null;
+      this.#drag = { kind: 'pan', start: p, view: { ...this.view } };
+    }
+    this.#ui.changed();
+  }
+
+  pointerMove(p) {
+    const d = this.#drag;
+    if (!d) return;
+    const dx = p.x - d.start.x;
+    const dy = p.y - d.start.y;
+    if (d.kind === 'pan') {
+      this.view = { ...d.view, x: d.view.x + dx, y: d.view.y + dy };
+    } else {
+      if (!d.moved && Math.hypot(dx, dy) < THRESHOLD) return;
+      d.moved = true;
+      d.pos = { x: Math.round(d.origin.x + dx / this.view.k), y: Math.round(d.origin.y + dy / this.view.k) };
+    }
+    this.#ui.changed();
+  }
+
+  pointerUp() {
+    const d = this.#drag;
+    this.#drag = null;
+    if (d?.kind === 'node' && d.moved) this.#apply(this.#editor.moveNode(d.id, d.pos.x, d.pos.y));
+    this.#ui.changed();
+  }
+
+  wheel(p, deltaY) {
+    this.view = zoomAt(this.view, p.x, p.y, wheelFactor(deltaY));
+    this.#ui.changed();
+  }
+
+  doubleClick(p) {
+    const w = toWorld(this.view, p.x, p.y);
+    const node = hitNode(this.#editor.state().flow.nodes, w.x, w.y);
+    if (node) this.startRename(node.id);
+  }
+
+  contextMenu(p) {
+    const w = toWorld(this.view, p.x, p.y);
+    const flow = this.#editor.state().flow;
+    const node = hitNode(flow.nodes, w.x, w.y);
+    if (!node) return;
+    this.selection = { kind: 'node', id: node.id };
+    this.#ui.changed();
+    const target = { ...this.selection };
+    this.#ui.menu(p, contextItems(flow, target), (action) => this.runAction(action, target));
+  }
+
+  runAction(action, target) {
+    if (action === 'start') this.#apply(this.#editor.setStartScreen(target.id));
+    else if (action === 'rename') this.startRename(target.id);
+    else if (action === 'condition') this.startEditCondition(target.id);
+    else if (action === 'delete') this.removeNode(target.id);
+  }
+
+  // The toolbar: ask for a name where the node will land (the view centre), then add it.
+  startAdd(type) {
+    const { w, h } = this.#getSize();
+    const c = toWorld(this.view, w / 2, h / 2);
+    const spot = freeSpot(this.#editor.state().flow.nodes, Math.round(c.x), Math.round(c.y));
+    const at = toScreen(this.view, spot.x, spot.y);
+    this.#ui.edit({
+      x: at.x, y: at.y, width: halfExtents({ type }).hw * 2 * this.view.k, initial: '',
+      placeholder: `Name this ${type}`, label: `Name of the new ${type}`,
+      commit: (text) => this.commitAdd(type, text, spot),
+    });
+  }
+
+  // An empty name keeps the domain's default name for the type.
+  commitAdd(type, text, spot) {
+    const name = text.trim();
+    const res = this.#apply(this.#editor.addNode(type, { x: spot.x, y: spot.y, ...(name ? { name } : {}) }));
+    if (res?.ok) this.selection = { kind: 'node', id: res.id };
+    this.#ui.changed();
+  }
+
+  startRename(id) {
+    const node = this.#editor.state().flow.nodes.find((n) => n.id === id);
+    if (!node) return;
+    this.#edit(node, node.name, 'Node name', (text) => this.commitRename(id, text));
+  }
+
+  // A condition node that tests its own name keeps doing so when renamed, in one history entry.
+  commitRename(id, text) {
+    const name = text.trim();
+    const node = this.#editor.state().flow.nodes.find((n) => n.id === id);
+    if (!node || !name || name === node.name) return;
+    if (node.type === 'condition' && node.condition === node.name) {
+      this.#apply(this.#editor.run(`Rename "${node.name}" to "${name}"`, ({ flow }) => {
+        const res = flow.renameNode(id, name);
+        return res.ok ? flow.setNodeCondition(id, name) : res;
+      }));
+    } else {
+      this.#apply(this.#editor.renameNode(id, name));
+    }
+  }
+
+  startEditCondition(id) {
+    const node = this.#editor.state().flow.nodes.find((n) => n.id === id);
+    if (node?.type === 'condition') this.#edit(node, node.condition, 'Condition name', (text) => this.commitCondition(id, text));
+  }
+
+  commitCondition(id, text) {
+    const name = text.trim();
+    const node = this.#editor.state().flow.nodes.find((n) => n.id === id);
+    if (node && name && name !== node.condition) this.#apply(this.#editor.setNodeCondition(id, name));
+  }
+
+  removeSelection() {
+    if (this.selection?.kind === 'node') this.removeNode(this.selection.id);
+  }
+
+  removeNode(id) {
+    const node = this.#editor.state().flow.nodes.find((n) => n.id === id);
+    if (!node) return;
+    const res = this.#apply(this.#editor.removeNode(id));
+    if (res?.ok) {
+      this.selection = null;
+      if (node.type === 'screen') this.#ui.notify(`"${node.name}" is in the bin`);
+    }
+    this.#ui.changed();
+  }
+
+  #edit(node, initial, label, commit) {
+    const at = toScreen(this.view, node.x, node.y);
+    this.#ui.edit({ x: at.x, y: at.y, width: halfExtents(node).hw * 2 * this.view.k, initial, label, commit });
+  }
+
+  // Shows a refusal's reason; returns the result so callers can read ok and the new id.
+  #apply(result) {
+    if (result && result.ok === false) this.#ui.notify(result.reason);
+    return result;
+  }
+}

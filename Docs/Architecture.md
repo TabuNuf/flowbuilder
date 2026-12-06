@@ -36,7 +36,8 @@ Filled by the build tasks: one line per module, its job, its public surface, wha
 | `web/shell/` | Top bar (a slot for the File menu, Flow, Screens, Play), mode switching, `isMod` shortcut helper | `createShell({container, modes, editor, events})` → `select(name)`, `fileSlot`; `isMod(event)` (from `keys.js`); emits `mode-changed {mode, screenId}` | container, modes, editor, events |
 | `web/files/` | The File menu: new, open, save (Cmd-S), export, the flow's name with an unsaved dot; talks to `/api/flows` and the Editor only | `createFiles({editor, isMod})` → `mount(container)`, `unmount()`, `controller` | the editor, `isMod` |
 | `web/events/` | Event bus carrying facts between page modules | `createEvents()` → `on`, `emit` | |
-| `web/flow/`, `web/screens/`, `web/play/` | The three modes, placeholders until built | `createFlowMode()` etc. → `{name, mount(container, editor), unmount()}` | |
+| `web/flow-editor/` | Flow mode: the SVG node canvas. Add (toolbar), drag, rename in place, delete, make start screen, pan and zoom. Pure parts (`geometry.js`, `viewport.js`, `actions.js`) and a DOM-free `CanvasController`; `render.js` and `chrome.js` are thin DOM | `createFlowEditor()` → `{name: 'flow', mount(container, editor), unmount()}` | |
+| `web/screens/`, `web/play/` | The other two modes, placeholders until built | `createScreensMode()` etc. → `{name, mount(container, editor), unmount()}` | |
 | `web/main.js` | Page composition root | | |
 | `electron/` | Desktop shell: single instance, one window on the server URL, the save dialog for an exported flow (`will-download`), closes the server on quit | `electron/main.js` (composition root, nothing imports it) | |
 | `src/root.js` | Server composition root | `start({port, flowsDir})` → `{url, close()}`; `FLOWBUILDER_FLOWS` overrides `flowsDir` | |
@@ -111,13 +112,26 @@ classDiagram
     }
     FileController --> Editor : reads, loads, resets
     FileController ..> Server : HTTP /api/flows
+    class CanvasController {
+        +pointerDown(p)
+        +pointerMove(p)
+        +pointerUp()
+        +wheel(p, deltaY)
+        +startAdd(type)
+        +startRename(id)
+        +removeSelection()
+        +snapshot() object
+    }
+    Mode <|.. FlowEditor
+    FlowEditor --> CanvasController : creates
+    CanvasController --> Editor : every change through it
     class Events {
         +on(name, handler)
         +emit(name, data)
     }
     WebMain --> Shell : creates
     WebMain --> Events : creates
-    WebMain --> Mode : creates flow, screens, play
+    WebMain --> Mode : creates flow editor, screens, play
     WebMain --> Editor : creates
     WebMain --> FileController : creates via createFiles
     Shell --> Mode : mounts one

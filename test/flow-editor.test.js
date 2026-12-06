@@ -1,0 +1,279 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Editor } from '../src/domain/history/index.js';
+import { toWorld, toScreen, zoomAt, fitView, wheelFactor, MIN_ZOOM, MAX_ZOOM } from '../web/flow-editor/viewport.js';
+import { contains, hitNode, hitHandle, handlePoint, edgePoint, freeSpot, fitLabel, halfExtents } from '../web/flow-editor/geometry.js';
+import { contextItems } from '../web/flow-editor/actions.js';
+import { CanvasController } from '../web/flow-editor/controller.js';
+
+const near = (a, b, eps = 1e-9) => assert.ok(Math.abs(a - b) < eps, `${a} is not ${b}`);
+
+test('zoom keeps the world point under the pointer where it is, and stays within limits', () => {
+  const view = { x: 40, y: 20, k: 1 };
+  const before = toWorld(view, 300, 200);
+  const zoomed = zoomAt(view, 300, 200, 1.5);
+  const after = toWorld(zoomed, 300, 200);
+  near(after.x, before.x);
+  near(after.y, before.y);
+  assert.equal(zoomAt(view, 0, 0, 1000).k, MAX_ZOOM);
+  assert.equal(zoomAt(view, 0, 0, 0.0001).k, MIN_ZOOM);
+  const s = toScreen(zoomed, before.x, before.y);
+  near(s.x, 300);
+  assert.ok(wheelFactor(-100) > 1 && wheelFactor(100) < 1);
+});
+
+test('fit shows every node centred and never zooms in past 1', () => {
+  assert.deepEqual(fitView([], 800, 600), { x: 0, y: 0, k: 1 });
+  const one = fitView([{ type: 'screen', x: 0, y: 0 }], 800, 600);
+  assert.equal(one.k, 1);
+  const c = toScreen(one, 0, 0);
+  near(c.x, 400);
+  near(c.y, 300);
+  const far = fitView([{ type: 'screen', x: 0, y: 0 }, { type: 'screen', x: 4000, y: 0 }], 800, 600);
+  assert.ok(far.k < 0.25 && far.k >= MIN_ZOOM);
+});
+
+test('hit testing follows each shape', () => {
+  const circle = { type: 'action', x: 0, y: 0 };
+  const rect = { type: 'screen', x: 0, y: 0 };
+  const diamond = { type: 'condition', x: 0, y: 0 };
+  assert.equal(contains(circle, 30, 30), false); // inside the square, outside the circle
+  assert.equal(contains(circle, 20, 20), true);
+  assert.equal(contains(rect, 79, 31), true);
+  assert.equal(contains(rect, 81, 0), false);
+  assert.equal(contains(diamond, 70, 30), false); // inside the box, outside the diamond
+  assert.equal(contains(diamond, 40, 20), true);
+  const a = { id: 'a', type: 'screen', x: 0, y: 0 };
+  const b = { id: 'b', type: 'screen', x: 20, y: 0 };
+  assert.equal(hitNode([a, b], 10, 0).id, 'b', 'the later node is on top');
+  assert.equal(hitNode([a, b], 500, 0), null);
+});
+
+test('the edge handle is hit near the right edge, more generously when zoomed out', () => {
+  const n = { id: 'a', type: 'screen', x: 0, y: 0 };
+  assert.deepEqual(handlePoint(n), { x: 80, y: 0 });
+  assert.equal(hitHandle([n], 84, 0, 1)?.id, 'a');
+  assert.equal(hitHandle([n], 100, 0, 1), null);
+  assert.equal(hitHandle([n], 100, 0, 0.25)?.id, 'a');
+});
+
+test('arrows meet the outline of each shape', () => {
+  const c = edgePoint({ type: 'action', x: 0, y: 0 }, 100, 0);
+  assert.deepEqual(c, { x: 40, y: 0 });
+  const r = edgePoint({ type: 'screen', x: 0, y: 0 }, 0, 100);
+  assert.deepEqual(r, { x: 0, y: 32 });
+  const d = edgePoint({ type: 'condition', x: 0, y: 0 }, 0, -100);
+  near(d.x, 0);
+  near(d.y, -55, 1e-6);
+  const diag = edgePoint({ type: 'screen', x: 0, y: 0 }, 160, 64);
+  assert.ok(contains({ type: 'screen', x: 0, y: 0 }, diag.x - 0.001, diag.y - 0.001));
+  assert.deepEqual(edgePoint({ type: 'screen', x: 5, y: 5 }, 5, 5), { x: 5, y: 5 });
+  assert.equal(halfExtents({ type: 'action' }).hw, 40);
+});
+
+test('a new node does not land on another, and long names are cut', () => {
+  const nodes = [{ x: 0, y: 0 }, { x: 32, y: 32 }];
+  assert.deepEqual(freeSpot(nodes, 0, 0), { x: 64, y: 64 });
+  assert.deepEqual(freeSpot([], 7, 9), { x: 7, y: 9 });
+  assert.equal(fitLabel('Main menu', 22), 'Main menu');
+  assert.equal(fitLabel('A very long screen name indeed', 10), 'A very lo…');
+});
+
+function setup() {
+  const editor = new Editor();
+  const notes = [];
+  const edits = [];
+  const menus = [];
+  let changed = 0;
+  const controller = new CanvasController({
+    editor,
+    getSize: () => ({ w: 800, h: 600 }),
+    ui: { changed: () => { changed++; }, notify: (t) => notes.push(t), edit: (s) => edits.push(s), menu: (p, items, pick) => menus.push({ p, items, pick }) },
+  });
+  return { editor, controller, notes, edits, menus, changes: () => changed };
+}
+
+test('the toolbar asks for a name at the view centre, then adds the node with a readable history label', () => {
+  const { editor, controller, edits } = setup();
+  controller.startAdd('screen');
+  assert.equal(edits.length, 1);
+  assert.equal(edits[0].x, 400);
+  assert.equal(edits[0].y, 300);
+  edits[0].commit('Main menu');
+  const [node] = editor.state().flow.nodes;
+  assert.deepEqual([node.type, node.name, node.x, node.y], ['screen', 'Main menu', 400, 300]);
+  assert.deepEqual(controller.selection, { kind: 'node', id: node.id });
+  assert.equal(editor.entries().at(-1), 'Add screen "Main menu"');
+
+  controller.startAdd('action');
+  edits[1].commit('   ');
+  const action = editor.state().flow.nodes[1];
+  assert.equal(action.name, 'New action', 'an empty name keeps the default');
+  assert.notDeepEqual([action.x, action.y], [node.x, node.y], 'it does not land on the first node');
+  controller.startAdd('condition');
+  edits[2].commit('Developer mode');
+  const cond = editor.state().flow.nodes[2];
+  assert.deepEqual([cond.type, cond.condition], ['condition', 'Developer mode']);
+});
+
+test('a new node lands at the view centre of the panned and zoomed view', () => {
+  const { editor, controller, edits } = setup();
+  controller.view = { x: -400, y: -300, k: 2 }; // world (400, 300) is at the screen centre
+  controller.startAdd('screen');
+  edits[0].commit('A');
+  const n = editor.state().flow.nodes[0];
+  assert.deepEqual([n.x, n.y], [400, 300]);
+});
+
+function withNode() {
+  const s = setup();
+  s.editor.addNode('screen', { name: 'Main menu', x: 200, y: 150 });
+  const id = s.editor.state().flow.nodes[0].id;
+  return { ...s, id };
+}
+
+test('dragging a node records one move; a plain click selects without recording', () => {
+  const { editor, controller, id } = withNode();
+  const before = editor.entries().length;
+  controller.pointerDown({ x: 200, y: 150 });
+  controller.pointerUp({ x: 200, y: 150 });
+  assert.deepEqual(controller.selection, { kind: 'node', id });
+  assert.equal(editor.entries().length, before);
+
+  controller.pointerDown({ x: 200, y: 150 });
+  controller.pointerMove({ x: 230, y: 170 });
+  const mid = controller.snapshot().nodes[0];
+  assert.deepEqual([mid.x, mid.y], [230, 170]);
+  assert.equal(editor.state().flow.nodes[0].x, 200, 'the model moves only on release');
+  controller.pointerMove({ x: 260, y: 190 });
+  controller.pointerUp();
+  assert.deepEqual([editor.state().flow.nodes[0].x, editor.state().flow.nodes[0].y], [260, 190]);
+  assert.equal(editor.entries().length, before + 1);
+  assert.equal(editor.entries().at(-1), 'Move "Main menu"');
+  editor.undo();
+  assert.equal(editor.state().flow.nodes[0].x, 200);
+});
+
+test('a drag at another zoom moves by world distance', () => {
+  const { editor, controller } = withNode();
+  controller.view = { x: 0, y: 0, k: 2 };
+  controller.pointerDown({ x: 400, y: 300 });
+  controller.pointerMove({ x: 440, y: 300 });
+  controller.pointerUp();
+  assert.equal(editor.state().flow.nodes[0].x, 220);
+});
+
+test('dragging empty space pans and wheel zooms around the pointer', () => {
+  const { controller, editor } = withNode();
+  const before = editor.entries().length;
+  controller.pointerDown({ x: 600, y: 500 });
+  controller.pointerMove({ x: 650, y: 480 });
+  controller.pointerUp();
+  assert.deepEqual(controller.view, { x: 50, y: -20, k: 1 });
+  assert.equal(controller.selection, null);
+  assert.equal(editor.entries().length, before, 'panning is not a change');
+  const w = toWorld(controller.view, 300, 300);
+  controller.wheel({ x: 300, y: 300 }, -200);
+  assert.ok(controller.view.k > 1);
+  const after = toWorld(controller.view, 300, 300);
+  near(after.x, w.x);
+  near(after.y, w.y);
+});
+
+test('rename in place goes through the editor; an empty or unchanged name does nothing', () => {
+  const { editor, controller, edits, id } = withNode();
+  controller.doubleClick({ x: 200, y: 150 });
+  assert.equal(edits[0].initial, 'Main menu');
+  const count = editor.entries().length;
+  edits[0].commit('  ');
+  edits[0].commit('Main menu');
+  assert.equal(editor.entries().length, count);
+  edits[0].commit('Title screen');
+  assert.equal(editor.state().flow.nodes[0].name, 'Title screen');
+  assert.equal(editor.entries().at(-1), 'Rename "Main menu" to "Title screen"');
+  controller.doubleClick({ x: 700, y: 500 });
+  assert.equal(edits.length, 1, 'double-click on empty space edits nothing');
+  assert.ok(id);
+});
+
+test('a condition node edits its condition name, and renaming keeps a matching condition in one entry', () => {
+  const { editor, controller, edits } = setup();
+  controller.startAdd('condition');
+  edits[0].commit('Developer mode');
+  const id = editor.state().flow.nodes[0].id;
+  controller.startEditCondition(id);
+  assert.equal(edits[1].initial, 'Developer mode');
+  edits[1].commit('Debug build');
+  assert.equal(editor.state().flow.nodes[0].condition, 'Debug build');
+  assert.equal(editor.state().flow.nodes[0].name, 'Developer mode');
+
+  const second = setup();
+  second.controller.startAdd('condition');
+  second.edits[0].commit('Is admin');
+  const count = second.editor.entries().length;
+  second.controller.startRename(second.editor.state().flow.nodes[0].id);
+  second.edits[1].commit('Admin check');
+  const n = second.editor.state().flow.nodes[0];
+  assert.deepEqual([n.name, n.condition], ['Admin check', 'Admin check']);
+  assert.equal(second.editor.entries().length, count + 1);
+  second.editor.undo();
+  assert.deepEqual([second.editor.state().flow.nodes[0].name, second.editor.state().flow.nodes[0].condition], ['Is admin', 'Is admin']);
+});
+
+test('delete removes the selection, and a deleted screen is reported as binned', () => {
+  const { editor, controller, notes } = withNode();
+  controller.removeSelection();
+  assert.equal(editor.state().flow.nodes.length, 1, 'nothing is selected yet');
+  controller.pointerDown({ x: 200, y: 150 });
+  controller.pointerUp();
+  controller.removeSelection();
+  assert.equal(editor.state().flow.nodes.length, 0);
+  assert.equal(editor.state().flow.bin.length, 1);
+  assert.equal(controller.selection, null);
+  assert.deepEqual(notes, ['"Main menu" is in the bin']);
+  assert.equal(editor.entries().at(-1), 'Delete "Main menu"');
+});
+
+test('undo drops a selection whose node is gone', () => {
+  const { editor, controller, edits } = setup();
+  controller.startAdd('screen');
+  edits[0].commit('A');
+  assert.ok(controller.selection);
+  editor.undo();
+  controller.onModelChanged();
+  assert.equal(controller.selection, null);
+});
+
+test('the context menu offers start screen only on a screen that is not the start, and a refusal shows its reason', () => {
+  const { editor, controller, menus, notes } = setup();
+  editor.addNode('screen', { name: 'One', x: 100, y: 100 });
+  editor.addNode('screen', { name: 'Two', x: 400, y: 100 });
+  editor.addNode('action', { name: 'Go', x: 250, y: 300 });
+  const [one, two, go] = editor.state().flow.nodes;
+  controller.contextMenu({ x: 100, y: 100 });
+  assert.deepEqual(menus[0].items.map((i) => i.id), ['rename', 'delete'], 'One is already the start');
+  controller.contextMenu({ x: 400, y: 100 });
+  assert.deepEqual(menus[1].items.map((i) => i.id), ['start', 'rename', 'delete']);
+  menus[1].pick('start');
+  assert.equal(editor.state().flow.startScreenId, two.id);
+  assert.equal(editor.entries().at(-1), 'Make "Two" the start screen');
+  controller.runAction('start', { kind: 'node', id: go.id });
+  assert.deepEqual(notes, ['The start must be a screen']);
+  assert.ok(one);
+  controller.contextMenu({ x: 700, y: 550 });
+  assert.equal(menus.length, 2, 'no menu on empty space');
+  const flow = editor.state().flow;
+  assert.deepEqual(contextItems(flow, { kind: 'node', id: go.id }).map((i) => i.id), ['rename', 'delete']);
+  editor.addNode('condition', { name: 'C' });
+  const cond = editor.state().flow.nodes.at(-1);
+  assert.ok(contextItems(editor.state().flow, { kind: 'node', id: cond.id }).some((i) => i.id === 'condition'));
+});
+
+test('fit centres a loaded flow', () => {
+  const { editor, controller } = withNode();
+  controller.fit();
+  const c = toScreen(controller.view, 200, 150);
+  near(c.x, 400);
+  near(c.y, 300);
+  assert.ok(editor);
+});

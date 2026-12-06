@@ -3,7 +3,7 @@ import { Editor } from '/domain/history/index.js';
 import { createEvents } from './events/index.js';
 import { createShell, isMod } from './shell/index.js';
 import { createFiles } from './files/index.js';
-import { createFlowMode } from './flow/index.js';
+import { createFlowEditor } from './flow-editor/index.js';
 import { createScreensMode } from './screens/index.js';
 import { createPlayMode } from './play/index.js';
 
@@ -12,7 +12,7 @@ const editor = new Editor();
 editor.selectedScreenId = null; // the screen the modes share; the shell passes it between them
 const shell = createShell({
   container: document.getElementById('app'),
-  modes: [createFlowMode(), createScreensMode(), createPlayMode()],
+  modes: [createFlowEditor(), createScreensMode(), createPlayMode()],
   editor,
   events,
 });

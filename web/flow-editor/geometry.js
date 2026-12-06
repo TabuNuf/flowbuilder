@@ -1,0 +1,69 @@
+// Node shapes and hit testing in world coordinates, with no DOM. A node's x and y are its centre.
+const HALF = {
+  screen: { hw: 80, hh: 32 },
+  action: { hw: 40, hh: 40 },
+  condition: { hw: 85, hh: 55 },
+};
+
+export const HANDLE_RADIUS = 7;
+
+export function halfExtents(node) {
+  return HALF[node.type];
+}
+
+export function contains(node, x, y) {
+  const dx = x - node.x;
+  const dy = y - node.y;
+  const { hw, hh } = HALF[node.type];
+  if (node.type === 'action') return dx * dx + dy * dy <= hw * hw;
+  if (node.type === 'condition') return Math.abs(dx) / hw + Math.abs(dy) / hh <= 1;
+  return Math.abs(dx) <= hw && Math.abs(dy) <= hh;
+}
+
+// The topmost node (later in the list is drawn on top) under the point, or null.
+export function hitNode(nodes, x, y) {
+  for (let i = nodes.length - 1; i >= 0; i--) if (contains(nodes[i], x, y)) return nodes[i];
+  return null;
+}
+
+// Where a link leaves a node: the middle of its right edge.
+export function handlePoint(node) {
+  return { x: node.x + HALF[node.type].hw, y: node.y };
+}
+
+// The node whose edge handle is under the point. `k` is the zoom, so the target stays about 11 screen pixels wide.
+export function hitHandle(nodes, x, y, k) {
+  const reach = (HANDLE_RADIUS + 4) / k;
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const h = handlePoint(nodes[i]);
+    if (Math.hypot(x - h.x, y - h.y) <= reach) return nodes[i];
+  }
+  return null;
+}
+
+// The point on a node's outline in the direction of (tx, ty): where an arrow meets the node.
+export function edgePoint(node, tx, ty) {
+  const dx = tx - node.x;
+  const dy = ty - node.y;
+  if (dx === 0 && dy === 0) return { x: node.x, y: node.y };
+  const { hw, hh } = HALF[node.type];
+  let t;
+  if (node.type === 'action') t = hw / Math.hypot(dx, dy);
+  else if (node.type === 'condition') t = 1 / (Math.abs(dx) / hw + Math.abs(dy) / hh);
+  else t = Math.min(dx === 0 ? Infinity : hw / Math.abs(dx), dy === 0 ? Infinity : hh / Math.abs(dy));
+  return { x: node.x + dx * t, y: node.y + dy * t };
+}
+
+export function fitLabel(text, max) {
+  const s = String(text);
+  return s.length <= max ? s : s.slice(0, Math.max(1, max - 1)) + '…';
+}
+
+// A position near (x, y) where no node sits on top of another: steps down and right until it is free.
+export function freeSpot(nodes, x, y, step = 32) {
+  let at = { x, y };
+  for (let i = 0; i < 50 && nodes.some((n) => Math.abs(n.x - at.x) < step && Math.abs(n.y - at.y) < step); i++) {
+    at = { x: at.x + step, y: at.y + step };
+  }
+  return at;
+}

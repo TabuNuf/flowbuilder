@@ -1,0 +1,78 @@
+// Flow mode: the node canvas. Wires the controller to the page: pointer events in, SVG out.
+import { CanvasController } from './controller.js';
+import { createCanvas } from './render.js';
+import { createToolbar, createEditBox, createContextMenu, createNotice } from './chrome.js';
+
+export function createFlowEditor() {
+  let savedView = null; // the view survives a trip to another mode
+  let teardown = null;
+
+  return {
+    name: 'flow',
+    mount(container, editor) {
+      const root = document.createElement('div');
+      root.className = 'flow-editor';
+      const wrap = document.createElement('div');
+      wrap.className = 'flow-canvas-wrap';
+      const canvas = createCanvas();
+      const edit = createEditBox(wrap);
+      const menu = createContextMenu(wrap);
+      const notify = createNotice(wrap);
+      const { svg } = canvas;
+      const getSize = () => { const r = wrap.getBoundingClientRect(); return { w: r.width, h: r.height }; };
+      const render = () => canvas.draw(controller.snapshot());
+      const controller = new CanvasController({
+        editor,
+        getSize,
+        view: savedView ?? undefined,
+        ui: { changed: render, notify, edit: (spec) => edit.open(spec), menu: (p, items, pick) => menu.show(p, items, pick) },
+      });
+      const toolbar = createToolbar({ onAdd: (type) => controller.startAdd(type), onFit: () => controller.fit() });
+      wrap.append(svg);
+      root.append(toolbar, wrap);
+      container.append(root);
+
+      const point = (e) => { const r = svg.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+      const on = (target, type, fn, options) => { target.addEventListener(type, fn, options); return () => target.removeEventListener(type, fn, options); };
+      const offs = [
+        on(svg, 'pointerdown', (e) => {
+          if (e.button !== 0) return;
+          menu.hide();
+          svg.setPointerCapture(e.pointerId);
+          controller.pointerDown(point(e));
+        }),
+        on(svg, 'pointermove', (e) => controller.pointerMove(point(e))),
+        on(svg, 'pointerup', () => controller.pointerUp()),
+        on(svg, 'pointercancel', () => controller.pointerUp()),
+        on(svg, 'dblclick', (e) => controller.doubleClick(point(e))),
+        on(svg, 'contextmenu', (e) => { e.preventDefault(); controller.contextMenu(point(e)); }),
+        on(svg, 'wheel', (e) => { e.preventDefault(); controller.wheel(point(e), e.deltaY); }, { passive: false }),
+        on(document, 'keydown', (e) => {
+          if (/^(input|textarea)$/i.test(e.target?.tagName ?? '') || document.querySelector('dialog[open]')) return;
+          if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); controller.removeSelection(); }
+          else if (e.key === 'Escape') { menu.hide(); edit.close(); }
+        }),
+      ];
+      const unsubscribe = editor.onChanged(({ kind }) => {
+        controller.onModelChanged();
+        if (kind === 'load') controller.fit();
+        else render();
+      });
+
+      if (!savedView) controller.fit();
+      else render();
+
+      teardown = () => {
+        savedView = controller.view;
+        unsubscribe();
+        for (const off of offs) off();
+        edit.close();
+        root.remove();
+      };
+    },
+    unmount() {
+      teardown?.();
+      teardown = null;
+    },
+  };
+}
