@@ -58,7 +58,7 @@ Decisions and deviations, newest first.
 - Development: 325 pass, 0 fail. Audit category: no tests yet (0 run).
 - Architecture: test/size.test.js and test/boundaries.test.js pass; no file in src, web, electron or bin over 300 lines; no duplicated helper left of the two named.
 - Page walk (ProjectStandards, Checking the page): Flow add and name, Screens, Play, Cmd-Z work; ten stylesheets load; no console errors.
-- Found, not caused here: Play and Screens show a 2px horizontal scrollbar under the canvas, because web/play/index.js and web/screen-editor/index.js size the canvas from getBoundingClientRect, which counts the pane's border. A rolling bug for EPIC-001, not a conformance item.
+- Found, not caused here: Play and Screens show a 2px horizontal scrollbar under the canvas, because web/play/index.js and web/screen-editor/index.js size the canvas from getBoundingClientRect, which counts the pane's border. A rolling bug for EPIC-001, not a conformance item.  Fixed as T-001.3.
 
 ## For the standard
 
