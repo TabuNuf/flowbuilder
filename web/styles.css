@@ -1,0 +1,49 @@
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.4 system-ui, sans-serif;
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.topbar button {
+  padding: 4px 12px;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+.topbar button:hover { background: var(--surface-raised); }
+.topbar button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.modes { display: flex; gap: 4px; margin-left: 16px; }
+.file-menu { position: relative; }
+.file-menu ul {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  min-width: 160px;
+  margin: 4px 0 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px var(--shadow);
+}
+.file-menu li { padding: 4px 8px; color: var(--text-muted); }
+.file-menu[data-open="false"] ul { display: none; }
+.mode-container { flex: 1; min-height: 0; padding: 16px; }

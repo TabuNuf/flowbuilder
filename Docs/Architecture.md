@@ -29,6 +29,10 @@ Filled by the build tasks: one line per module, its job, its public surface, wha
 | Module | Job | Public surface | Given by the root |
 |---|---|---|---|
 | `src/server/` | Serves `web/` at `/` and the domain at `/domain/` on 127.0.0.1; refuses writes with a foreign Host or Origin | `createServer({webDir, domainDir, flowsDir})` returning `listen(port)` → `{url, close()}` | the three folders |
+| `web/shell/` | Top bar (File menu placeholder, Flow, Screens, Play), mode switching, `isMod` shortcut helper | `createShell({container, modes, editor, events})` → `select(name)`; `keys.js` `isMod(event)`; emits `mode-changed {mode, screenId}` | container, modes, editor, events |
+| `web/events/` | Event bus carrying facts between page modules | `createEvents()` → `on`, `emit` | |
+| `web/flow/`, `web/screens/`, `web/play/` | The three modes, placeholders until built | `createFlowMode()` etc. → `{name, mount(container, editor), unmount()}` | |
+| `web/main.js` | Page composition root | | |
 | `electron/` | Desktop shell: single instance, one window on the server URL, closes the server on quit | `electron/main.js` (composition root, nothing imports it) | |
 | `src/root.js` | Server composition root | `start({port, flowsDir})` → `{url, close()}` | |
 
@@ -47,6 +51,23 @@ classDiagram
         +url
         +close()
     }
+    class Shell {
+        +select(mode)
+    }
+    class Mode {
+        <<interface>>
+        +mount(container, editor)
+        +unmount()
+    }
+    class Events {
+        +on(name, handler)
+        +emit(name, data)
+    }
+    WebMain --> Shell : creates
+    WebMain --> Events : creates
+    WebMain --> Mode : creates flow, screens, play
+    Shell --> Mode : mounts one
+    Shell --> Events : emits mode-changed
     class ElectronMain {
         -openWindow(url)
     }
