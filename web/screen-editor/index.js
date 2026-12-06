@@ -5,6 +5,7 @@ import { createScreenList, createProperties } from './panels.js';
 import { renderScreen } from '../wireframe/index.js';
 import { handlePoints } from './geometry.js';
 import { createLayers } from './layers.js';
+import { createElementMenu, elementMenuItems } from './element-menu.js';
 import { createClipboard } from './clipboard.js';
 import { createPalette, createFoldState, DRAG_TYPE, parsePayload } from './palette.js';
 
@@ -38,8 +39,16 @@ export function createScreenEditor({ selection, isTyping, isMod, notify }) {
 
       const getSize = () => ({ w: Math.max(wrap.clientWidth - 32, 1), h: Math.max(wrap.clientHeight - 32, 1) }); // inside the border, less the padding
       const controller = new ScreenController({ editor, selection, getSize, clipboard, ui: { changed: () => draw(), notify } });
+      const menu = createElementMenu(document);
+      // A right-click selects the element, then offers the same commands as the keys.
+      const openMenu = (id, e) => {
+        controller.select(id);
+        if (controller.selectedId !== id) return;
+        const items = elementMenuItems({ canPaste: clipboard.filled, linked: controller.properties()?.linked });
+        menu.open(e.clientX, e.clientY, items, (pick) => (pick === 'delete' ? controller.removeSelection() : controller.command(pick)));
+      };
       const list = createScreenList(side, { onPick: (id) => controller.selectScreen(id) });
-      const layers = createLayers(side, { onSelect: (id) => controller.select(id), onMove: (id, parentId, index) => controller.moveElement(id, parentId, index) });
+      const layers = createLayers(side, { onSelect: (id) => controller.select(id), onMove: (id, parentId, index) => controller.moveElement(id, parentId, index), onContext: openMenu });
       createPalette(side, { onAddComponent: (type) => controller.addComponent(type), onAddPattern: (id) => controller.addPattern(id), fold });
       const props = createProperties(aside, {
         onSize: (v) => controller.setSize(v),
@@ -111,6 +120,11 @@ export function createScreenEditor({ selection, isTyping, isMod, notify }) {
           canvas.setPointerCapture(e.pointerId);
           controller.pointerDown(point(e), e.timeStamp);
         }),
+        on(canvas, 'contextmenu', (e) => {
+          const id = e.target.closest?.('[data-id]')?.dataset.id;
+          e.preventDefault();
+          if (id && id !== 'root') openMenu(id, e);
+        }),
         on(canvas, 'pointermove', (e) => controller.pointerMove(point(e))),
         on(canvas, 'pointerup', () => controller.pointerUp()),
         on(canvas, 'pointercancel', () => controller.pointerUp()),
@@ -143,6 +157,7 @@ export function createScreenEditor({ selection, isTyping, isMod, notify }) {
 
       teardown = () => {
         unsubscribe();
+        menu.close();
         for (const off of offs) off();
         root.remove();
       };

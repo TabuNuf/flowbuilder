@@ -17,3 +17,18 @@ body {
 /* The shell mounts into #app, which must fill the window for the mode container to have height. */
 #app { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 :root { --z-dock: 5; --z-topbar: 10; }
+/* The right-click menu on an element in Screens. */
+.element-menu {
+  position: fixed;
+  z-index: 30;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px var(--shadow);
+}
+.element-menu button { display: block; width: 100%; min-width: 120px; padding: 4px 10px; border: 1px solid transparent; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.element-menu button:hover:not(:disabled) { background: var(--surface-raised); }
+.element-menu button:disabled { color: var(--text-muted); cursor: default; }

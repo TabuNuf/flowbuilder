@@ -50,8 +50,9 @@ function locate(node, id, parent = null) {
   return null;
 }
 
-// Thin DOM. onSelect(id | null) for a click (the root row passes null); onMove(id, parentId, index) for a row drag.
-export function createLayers(host, { onSelect, onMove }) {
+// Thin DOM. onSelect(id | null) for a click (the root row passes null); onMove(id, parentId, index) for a row drag;
+// onContext(id, event) for a right-click on an element's row (not the root's).
+export function createLayers(host, { onSelect, onMove, onContext }) {
   const list = document.createElement('ul');
   list.className = 'se-layers';
   const heading = document.createElement('h3');
@@ -93,6 +94,7 @@ export function createLayers(host, { onSelect, onMove }) {
           li.append(mark);
         }
         li.addEventListener('click', () => onSelect(row.id === ROOT_ID ? null : row.id));
+        li.addEventListener('contextmenu', (e) => { if (row.id === ROOT_ID) return; e.preventDefault(); onContext?.(row.id, e); });
         li.addEventListener('dragstart', (e) => {
           dragged = row.id;
           e.dataTransfer.setData(LAYER_DRAG_TYPE, row.id);

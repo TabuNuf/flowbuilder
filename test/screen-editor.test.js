@@ -411,3 +411,12 @@ test('copy, paste and duplicate through the controller: after the selection, int
   assert.equal(pasted.actionId, undefined, 'a generated element pastes plain');
   assert.equal(pasted.type, 'button');
 });
+
+test('the element menu lists Copy, Paste, Duplicate and Delete, with Paste grey until something is copied and Delete grey on a generated element', async () => {
+  const { elementMenuItems } = await import('../web/screen-editor/element-menu.js');
+  const state = (items) => items.map((i) => `${i.id}:${i.enabled}`);
+  assert.deepEqual(elementMenuItems().map((i) => i.label), ['Copy', 'Paste', 'Duplicate', 'Delete']);
+  assert.deepEqual(state(elementMenuItems({ canPaste: false })), ['copy:true', 'paste:false', 'duplicate:true', 'delete:true']);
+  assert.deepEqual(state(elementMenuItems({ canPaste: true })), ['copy:true', 'paste:true', 'duplicate:true', 'delete:true']);
+  assert.deepEqual(state(elementMenuItems({ canPaste: true, linked: true })), ['copy:true', 'paste:true', 'duplicate:true', 'delete:false']);
+});
