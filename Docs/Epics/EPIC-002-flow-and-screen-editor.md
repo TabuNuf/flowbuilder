@@ -3,7 +3,7 @@
 In short: Tabu can build a full user flow, open its generated screens, add wireframe components, and click through the flow, switching between flow and screens at will.
 Why it exists: Asked for by Tabu on 2026-12-06 in the interview that scoped the tool; it replaces drawing flows and wireframes separately. The UI Toolkit export is a later epic.
 
-Status: Planned
+Status: Active
 Design: Design.md, all sections
 Source: interview brief, 2026-12-06
 
@@ -15,12 +15,12 @@ Source: interview brief, 2026-12-06
    - Decided: circle = user action, rectangle = screen, diamond = condition. An action leaves one screen and leads to one screen or condition. Nodes are added, dragged, renamed, connected and deleted on a canvas that pans and zooms.
 3. `[design]` **Flow generates the screens** `Decided`
    - Decided: each screen node has a screen; each action leaving it puts a button labelled with the action's name on it. The button can be moved, restyled and changed; removing the action removes it.
-4. `[design]` **Generated element type and deletion** `Proposed`
-   - Proposed: a generated element can change to another clickable type (button, positive, negative, toggle, checkbox, list item, card) but cannot be deleted while its action exists; renaming the action renames it.
+4. `[design]` **Generated element type and deletion** `Decided`
+   - Decided: a generated element can change to another clickable type (button, positive, negative, toggle, checkbox, list item, card) but cannot be deleted while its action exists; renaming the action renames it.
 5. `[design]` **Component palette and patterns** `Decided`
    - Decided: low-fidelity grey components (button, positive, negative, toggle, checkbox, dropdown and the other basics in Design.md, Screens) and patterns (popup and the others listed there), dragged onto a screen, moved, resized, relabelled, deleted.
-6. `[design]` **Canvas size presets** `Proposed`
-   - Proposed: per screen, 1920 × 1080 by default, also 1280 × 720 and 390 × 844.
+6. `[design]` **Canvas size presets** `Decided`
+   - Decided: per screen, 1920 × 1080 by default, also 1280 × 720 and 390 × 844.
 7. `[design]` **Conditions as named true/false states** `Decided`
    - Decided: values set by hand in play are saved with the flow until changed; an action can set conditions to true when clicked; a diamond follows its true or false exit by the current value.
 8. `[design]` **Play mode and switching** `Decided`
@@ -28,9 +28,9 @@ Source: interview brief, 2026-12-06
 9. `[design]` **Bin for deleted screens** `Decided`
    - Decided: a deleted screen goes to a bin with its layout and outgoing actions and can be restored; links to nodes that no longer exist are dropped.
 10. `[design]` **History and undo** `Decided`
-    - Decided: every change is recorded; undo and redo, and a history panel listing changes by name. Kept for the session only (proposed: not saved in the file).
+    - Decided: every change is recorded; undo and redo, and a history panel listing changes by name. Kept for the session only, not saved in the file.
 11. `[design]` **Flow files** `Decided`
-    - Decided: new, save, open, export. One JSON file per flow in `Flow Builder` in the user's Documents folder (folder proposed); export saves a copy through the system save dialog. The file names everything plainly so a later export can produce a framework Claude maps onto a project's UI Toolkit components.
+    - Decided: new, save, open, export. One JSON file per flow in `Flow Builder` in the user's Documents folder; export saves a copy through the system save dialog. The file names everything plainly so a later export can produce a framework Claude maps onto a project's UI Toolkit components.
 12. `[design]` **Windows build** `Decided`
     - Decided: `npm run dist:win` builds an unsigned Windows 10 and 11 installer of the same app, on the Mac. Shortcuts use Ctrl on Windows where macOS uses Cmd, and flow file names refuse what Windows refuses.
 
@@ -70,6 +70,8 @@ Added with `doit add`, never by hand (`01-Tasks.md`, The board): a short title, 
 ## Notes
 
 Decisions and deviations, newest first.
+
+- 2026-12-06: Tabu accepted findings 4 and 6, the session-only history in 10 and the flows folder in 11 as written; set Active beside the rolling bug epic EPIC-001 (no tasks) on Tabu's yes. Standard up to date at 9e61abb.
 
 - 2026-12-06: Electron chosen over Tauri, for macOS and Windows, on Tabu's decision. The Node server moves into Electron unchanged; Tauri would need it rewritten in Rust or shipped as a sidecar. Finding 1, T-002.1, .2, .3, .7, .8, .14 and .17 changed; T-002.18 added and ordered after .2.
 
