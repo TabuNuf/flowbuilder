@@ -109,7 +109,13 @@ export function createScreenEditor({ selection, isTyping }) {
         on(canvas, 'pointermove', (e) => controller.pointerMove(point(e))),
         on(canvas, 'pointerup', () => controller.pointerUp()),
         on(canvas, 'pointercancel', () => controller.pointerUp()),
-        on(canvas, 'dragover', (e) => { if (e.dataTransfer?.types.includes(DRAG_TYPE)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } }),
+        on(canvas, 'dragover', (e) => {
+          if (!e.dataTransfer?.types.includes(DRAG_TYPE)) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'copy';
+          controller.dragOver(point(e));
+        }),
+        on(canvas, 'dragleave', (e) => { if (!canvas.contains(e.relatedTarget)) controller.dragLeave(); }),
         on(canvas, 'drop', (e) => {
           const piece = parsePayload(e.dataTransfer?.getData(DRAG_TYPE));
           if (!piece) return;

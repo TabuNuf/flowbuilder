@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import './helpers/web.js';
 import { Editor } from '../src/domain/history/index.js';
-import { COMPONENTS } from '../src/domain/screens/index.js';
+import { COMPONENTS, PATTERNS, flatten } from '../src/domain/screens/index.js';
+import { layoutBoxes } from './helpers/boxes.js';
 
 const { RENDERERS, describeElement } = await import('../web/wireframe/index.js');
 const { GROUPS, paletteGroups, dragPayload, parsePayload } = await import('../web/screen-editor/palette.js');
@@ -76,13 +77,20 @@ test('drag payloads round trip and refuse anything else', () => {
 function setup() {
   const editor = new Editor();
   const selection = createSelection({ editor, events: createEvents() });
-  const controller = new ScreenController({ editor, selection, getSize: () => ({ w: 960, h: 540 }), ui: { changed() {}, notify() {} } });
+  let boxes = {};
+  const draw = () => {
+    const snap = controller.snapshot();
+    boxes = snap.root ? layoutBoxes(snap.root, snap.size) : {};
+    controller.setBoxes(boxes);
+  };
+  const controller = new ScreenController({ editor, selection, getSize: () => ({ w: 960, h: 540 }), ui: { changed: draw, notify() {} } });
+  editor.onChanged(() => controller.onModelChanged());
   const screen = editor.addNode('screen', { name: 'Main', x: 0, y: 0 }).id;
-  return { editor, controller, screen, elements: () => editor.state().screens[screen].elements };
+  const root = () => editor.state().screens[screen].root;
+  return { editor, controller, screen, root, elements: () => flatten(root()), box: (id) => boxes[id] };
 }
 
-// Skipped in T-005.1: the controller still reads the flat x, y model; T-005.8 restores it on the tree.
-test.skip('every palette component can be added by a drop, relabelled and deleted, each as one history entry', () => {
+test('every palette component can be added by a drop, relabelled and deleted, each as one history entry', () => {
   const { editor, controller, elements } = setup();
   for (const type of paletteGroups().flatMap((g) => g.entries.map((e) => e.type))) {
     const before = editor.entries().length;
@@ -99,21 +107,42 @@ test.skip('every palette component can be added by a drop, relabelled and delete
   }
 });
 
-// Skipped in T-005.1: the controller still reads the flat x, y model; T-005.8 restores it on the tree.
-test.skip('a drop centres the piece on the pointer and snaps; a click adds at the screen centre; neither leaves the canvas', () => {
-  const { controller, elements } = setup();
-  const add = (...args) => { const id = controller.addComponent(...args); return elements().find((e) => e.id === id); };
-  const dropped = add('button', { x: 500, y: 300 });
-  assert.deepEqual([dropped.x, dropped.y], [400, 280]);
-  const clicked = add('panel');
-  assert.deepEqual([clicked.x, clicked.y], [760, 392]);
-  const corner = add('panel', { x: -50, y: 5000 });
-  assert.deepEqual([corner.x, corner.y], [0, 780]);
+test('a click with nothing selected adds to the root; with a selection it nests inside it', () => {
+  const { editor, controller, root } = setup();
+  const start = editor.entries().length;
+  const a = controller.addComponent('panel');
+  controller.select(null);
+  const b = controller.addComponent('button');
+  assert.deepEqual(root().children.map((c) => c.id), [a, b]);
+  const c = controller.addComponent('label');
+  assert.deepEqual(root().children[1].children.map((x) => x.id), [c], 'inside the selected button');
+  assert.deepEqual(controller.selected, [c]);
+  assert.equal(editor.entries().length, start + 3, 'one entry each');
+});
+
+test('a drop puts the piece before or after a sibling by the insertion point and shows a line while over', () => {
+  const { editor, controller, root, box } = setup();
+  const a = controller.addComponent('panel');
+  controller.select(null);
+  const b = controller.addComponent('panel');
+  controller.select(null);
+  const at = { x: box(a).x + 100, y: box(a).y + 2 };
+  controller.dragOver(at);
+  assert.equal(controller.overlay().insertion.y, box(a).y, 'the line sits at the top of a');
+  const entries = editor.entries().length;
+  const c = controller.addComponent('button', at);
+  assert.deepEqual(root().children.map((x) => x.id), [c, a, b]);
+  assert.equal(editor.entries().length, entries + 1);
+  assert.equal(controller.overlay().insertion, null, 'the line goes after the drop');
+  controller.dragOver({ x: 100, y: 100 });
+  controller.dragLeave();
+  assert.equal(controller.overlay().insertion, null);
+  editor.undo();
+  assert.deepEqual(root().children.map((x) => x.id), [a, b]);
   assert.equal(controller.addComponent('nope'), null);
 });
 
-// Skipped in T-005.1: the controller still reads the flat x, y model; T-005.8 restores it on the tree.
-test.skip('items of a multi-item component are edited as lines', () => {
+test('items of a multi-item component are edited as lines', () => {
   const { controller, elements } = setup();
   const id = controller.addComponent('radioGroup');
   assert.equal(controller.properties().items.length, 3);
@@ -141,9 +170,9 @@ test('the palette has a thumbnail plan for every component and pattern, fitted i
     const plan = thumbnailPlan(kind, id);
     assert.ok(plan && plan.elements.length > 0, `${kind} ${id}`);
     assert.ok(plan.w * plan.scale <= THUMB.w + 1e-9 && plan.h * plan.scale <= THUMB.h + 1e-9, `${kind} ${id} fits`);
-    for (const e of plan.elements) assert.ok(describeElement(e).children !== undefined);
   }
   assert.equal(thumbnailPlan('pattern', 'popup').elements.length, 6);
+  assert.equal(thumbnailPlan('pattern', 'popup').root.children[0].id, PATTERNS.popup.root.id, 'a pattern is drawn from its tree');
   assert.equal(thumbnailPlan('component', 'nope'), null);
 });
 

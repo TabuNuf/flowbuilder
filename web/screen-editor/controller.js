@@ -4,8 +4,8 @@
 // The page feeds pointer positions in canvas units (page pixels divided by the scale) and, after each render, every
 // element's measured box (setBoxes). ui: {changed(), notify(text)}.
 import { COMPONENTS, CLICKABLE_TYPES, SIZE_PRESETS, PATTERNS, flatten } from '/domain/screens/index.js';
-import { fitScale, centredAt, clampTo, hitHandle } from './geometry.js';
-import { pickAt, stepIn } from './hits.js';
+import { fitScale, hitHandle } from './geometry.js';
+import { pickAt, stepIn, dropTarget } from './hits.js';
 import { startGesture, arrowCommand, previewTree } from './drag.js';
 
 const THRESHOLD = 3; // page pixels a press must travel before it is a drag
@@ -22,6 +22,7 @@ export class ScreenController {
   #boxes = {};
   #press = null; // { start, moved, gesture } while the pointer is down
   #lastPress = null; // { id, p, time } of the last plain press on an element, for the double press
+  #paletteTarget = null; // the drop place under a palette drag, from dragOver
   selected = []; // the selected element's id, or empty; never the screen root
 
   // getSize() is the room the canvas has, in page pixels.
@@ -80,7 +81,7 @@ export class ScreenController {
   // insertion line ({x, y, w, h}, w or h 0).
   overlay() {
     const d = this.#press;
-    return { handles: this.#boxes[this.selectedId] ?? null, insertion: (d?.moved && d.gesture?.insertion()) || null };
+    return { handles: this.#boxes[this.selectedId] ?? null, insertion: (d?.moved && d.gesture?.insertion()) || this.#paletteTarget?.line || null };
   }
 
   // The properties panel's content for the selection; null when nothing is selected.
@@ -206,24 +207,38 @@ export class ScreenController {
     this.#ui.changed();
   }
 
-  // Adds a component centred on a canvas point (the drop), or on the screen's centre (a click); selects it.
+  // Adds a component at a canvas point (a drop: the insertion point under it) or, with no point, as the last child of the
+  // selection or the root (a click); selects it.
   addComponent(type, at = null) {
-    const size = this.screen?.size;
-    const def = COMPONENTS[type];
-    if (!size || !def) return null;
-    const pos = clampTo(size, centredAt(at ?? { x: size.w / 2, y: size.h / 2 }, def.w, def.h), def.w, def.h);
-    const res = this.#apply(this.#editor.addElement(this.screenId, type, pos));
-    if (res?.ok) this.selected = [res.id];
-    this.#ui.changed();
-    return res?.ok ? res.id : null;
+    if (!COMPONENTS[type]) return null;
+    return this.#putPiece(at, (to) => this.#editor.addElement(this.screenId, type, to));
   }
 
-  // Adds a pattern as one element with children, in one history entry named "Add pattern <name>"; selects it.
+  // Adds a pattern the same way: one subtree, one history entry named "Add pattern <name>"; selects its root.
   addPattern(patternId, at = null) {
-    const size = this.screen?.size;
-    const pattern = PATTERNS[patternId];
-    if (!size || !pattern) return null;
-    const res = this.#apply(this.#editor.insertPattern(this.screenId, patternId, {}));
+    if (!PATTERNS[patternId]) return null;
+    return this.#putPiece(at, (to) => this.#editor.insertPattern(this.screenId, patternId, to));
+  }
+
+  // A palette piece is being dragged over the canvas at p: the insertion line shows where a drop would land.
+  dragOver(p) {
+    const root = this.screen?.root;
+    this.#paletteTarget = root ? dropTarget(root, this.#boxes, p) : null;
+    this.#ui.changed();
+  }
+
+  dragLeave() {
+    if (!this.#paletteTarget) return;
+    this.#paletteTarget = null;
+    this.#ui.changed();
+  }
+
+  #putPiece(at, run) {
+    const root = this.screen?.root;
+    if (!root) return null;
+    const to = (at && dropTarget(root, this.#boxes, at)) || { parentId: this.selectedId ?? root.id };
+    this.#paletteTarget = null;
+    const res = this.#apply(run({ parentId: to.parentId, index: to.index }));
     if (res?.ok) this.selected = [res.id];
     this.#ui.changed();
     return res?.ok ? res.id : null;

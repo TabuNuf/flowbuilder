@@ -40,23 +40,21 @@ test('the palette lists every pattern of the catalogue, in its order', () => {
   assert.deepEqual(parsePayload(dragPayload('pattern', 'toast')), { kind: 'pattern', id: 'toast' });
 });
 
-// Skipped in T-005.1: the controller still reads the flat x, y model; T-005.8 restores it on the tree.
-test.skip('every pattern inserts its pieces in one undo step named for it, sharing a group', () => {
+test('every pattern inserts its subtree in one undo step named for it, as the last child of the root', () => {
   for (const [id, pattern] of Object.entries(PATTERNS)) {
-    const { editor, controller, elements } = setup();
+    const { editor, controller, elements, root } = setup();
     const before = editor.entries().length;
-    const ids = controller.addPattern(id, { x: 900, y: 500 });
-    assert.equal(ids.length, pattern.parts.length, id);
+    const rootId = controller.addPattern(id);
+    assert.ok(rootId, id);
     assert.equal(editor.entries().length, before + 1, `${id} is one entry`);
     assert.equal(editor.entries().at(-1), `Add pattern ${pattern.name}`);
-    const added = elements();
-    assert.equal(new Set(added.map((e) => e.groupId)).size, 1);
-    assert.ok(added[0].groupId);
-    assert.deepEqual(controller.selected, ids);
+    assert.equal(elements().length, flatten(pattern.root).length + 1, id);
+    assert.equal(root().children.at(-1).id, rootId);
+    assert.deepEqual(controller.selected, [rootId]);
     editor.undo();
     assert.equal(elements().length, 0, `${id} undoes in one step`);
     editor.redo();
-    assert.equal(elements().length, pattern.parts.length);
+    assert.equal(elements().length, flatten(pattern.root).length + 1);
   }
 });
 
@@ -69,21 +67,21 @@ test('the popup is a group holding a backdrop and a panel with title, body text 
   assert.equal(describeElement({ id: 'x', type: 'group', label: 'G', x: 0, y: 0, w: 1, h: 1 }).children.length, 0, 'a group draws nothing of its own');
 });
 
-// Skipped in T-005.1: the controller still reads the flat x, y model; T-005.8 restores it on the tree.
-test.skip('a drop centres the pattern on the pointer, on the grid and inside the canvas; a click uses the centre', () => {
-  const { controller, elements } = setup();
-  controller.addPattern('confirmDialog', { x: 960, y: 540 });
-  const panel = elements()[0];
-  assert.deepEqual([panel.x, panel.y], [720, 424]);
-  controller.addPattern('toast', { x: 5000, y: 5000 });
-  const toast = elements().at(-2);
-  assert.deepEqual([toast.x, toast.y], [1920 - 320, 1080 - 56]);
+test('a pattern dropped at an insertion point goes there; unknown patterns add nothing', () => {
+  const { editor, controller, root, box } = setup();
+  const row = controller.addPattern('settingsRow');
+  controller.select(null);
+  const entries = editor.entries().length;
+  const toast = controller.addPattern('toast', { x: box(row).x + 100, y: box(row).y + 2 });
+  assert.deepEqual(root().children.map((c) => c.id), [toast, row]);
+  assert.equal(editor.entries().length, entries + 1);
   assert.equal(controller.addPattern('nope'), null);
 });
 
 test('dragging a pattern moves it with all its pieces in one entry', () => {
   const { editor, controller, root, box } = setup();
   const row = controller.addPattern('settingsRow');
+  controller.select(null);
   const toast = controller.addPattern('toast');
   const pieces = root().children[1].children.map((c) => c.id);
   const entries = editor.entries().length;
