@@ -22,8 +22,8 @@ Related: EPIC-005 Flex layout for screens (it built the group and the layout pan
 
 ## Tasks
 
-- [ ] T-006.1 Group becomes visual element, with a background colour style (done when: Domain and render tests find visualElement in the catalogue, patterns and reflow, a saved group loaded as visualElement, backgroundColor set, refused and cleared, and drawn inline; npm test passes)
-- [ ] T-006.2 Screen properties apart from the selected element, and the colour field (done when: Panel tests show only element properties with an element selected, the screen properties (canvas size, root layout) with the screen or nothing selected, and a colour picker with None for a visual element, each change one undo step; npm test passes)
+- [x] T-006.1 Group becomes visual element, with a background colour style (done when: Domain and render tests find visualElement in the catalogue, patterns and reflow, a saved group loaded as visualElement, backgroundColor set, refused and cleared, and drawn inline; npm test passes)
+- [x] T-006.2 Screen properties apart from the selected element, and the colour field (done when: Panel tests show only element properties with an element selected, the screen properties (canvas size, root layout) with the screen or nothing selected, and a colour picker with None for a visual element, each change one undo step; npm test passes)
 - [ ] T-006.3 Check in play (done when: Every check is confirmed, or its failure is a task in this epic)
 
 Added with `doit add`, never by hand (`01-Tasks.md`, The board). The last one is "Check in play" for Tabu; the last build task blocks it.
