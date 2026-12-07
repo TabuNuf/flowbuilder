@@ -45,3 +45,11 @@ export function dropRelativeOffsets(node) {
   node.children.forEach(dropRelativeOffsets);
   return node;
 }
+
+// Puts `element` among `children` at `index`; undefined means last. Refuses an index outside 0..length.
+export function insertAt(children, element, index) {
+  const at = index === undefined ? children.length : index;
+  if (!Number.isInteger(at) || at < 0 || at > children.length) return { ok: false, reason: `An index is a whole number from 0 to ${children.length}` };
+  children.splice(at, 0, element);
+  return { ok: true };
+}

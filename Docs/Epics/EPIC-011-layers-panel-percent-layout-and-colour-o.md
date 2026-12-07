@@ -3,7 +3,7 @@
 In short: Screens lays out with percent shares that fill their container and split by dragging, colours take an opacity, and Layers is its own box that folds and docks left or right.
 Why it exists: Tabu's narrated session of the built app, 2026-12-07, laying out the Hangar Menu with visual elements; today sizes mix px and %, a new visual element is a 320 × 200 px box, colours are opaque, and the layer tree sits unfolded inside the screen list's box.
 
-Status: Planned
+Status: Active
 Design: Design.md, sections Screens, Flow (Colours), Files (Settings)
 Order: after EPIC-010
 Source: recording `~/Documents/ScreenCaptures/Bandicam_20261207_071346.mp4` with its transcript `~/Downloads/Bandicam_20261207_071346_1796624251205_1796624251315.txt`; frames in `~/Documents/ScreenCaptures/Bandicam_20261207_071346_frames/`
@@ -35,7 +35,7 @@ Source: recording `~/Documents/ScreenCaptures/Bandicam_20261207_071346.mp4` with
 
 ## Tasks
 
-- [ ] T-011.1 Split ScreenSet before it grows (done when: src/domain/screens/index.js is under 230 lines with no behaviour change; npm test passes)
+- [x] T-011.1 Split ScreenSet before it grows (done when: src/domain/screens/index.js is under 230 lines with no behaviour change; npm test passes)
 - [ ] T-011.2 Colours keep an opacity in the model and the wireframe (done when: tests show #rrggbbaa accepted, lower-cased, ff alpha stored as #rrggbb, refused when malformed, round-tripped, and drawn with its alpha in Screens and Flow; npm test passes)
 - [ ] T-011.3 Colour rows get an opacity field (done when: tests show colourField splitting #rrggbbaa into picker hex and opacity percent, and a picked hex with an opacity combined into one value; npm test passes)
 - [ ] T-011.4 A px or % unit on each element (done when: domain tests show the unit saved, kept by copy, paste, duplicate and type defaults, cleaned on load, a switch converting width and height from a given box in one step, and a new relative visual element in %; npm test passes)

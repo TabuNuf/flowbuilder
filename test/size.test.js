@@ -21,7 +21,6 @@ function walk(dir) {
 // Files at the line, each with its allowed length and the split the next change makes first.
 // A file that grows past its entry fails; the split is named in Docs/Architecture.md, Known hubs.
 const HUBS = {
-  'src/domain/screens/index.js': 283, // split: element style and type commands into their own module
 };
 
 const lines = (f) => fs.readFileSync(path.join(root, f), 'utf8').split('\n').length - 1;
