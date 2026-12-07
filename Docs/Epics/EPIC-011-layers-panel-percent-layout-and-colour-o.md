@@ -36,7 +36,7 @@ Source: recording `~/Documents/ScreenCaptures/Bandicam_20261207_071346.mp4` with
 ## Tasks
 
 - [x] T-011.1 Split ScreenSet before it grows (done when: src/domain/screens/index.js is under 230 lines with no behaviour change; npm test passes)
-- [ ] T-011.2 Colours keep an opacity in the model and the wireframe (done when: tests show #rrggbbaa accepted, lower-cased, ff alpha stored as #rrggbb, refused when malformed, round-tripped, and drawn with its alpha in Screens and Flow; npm test passes)
+- [x] T-011.2 Colours keep an opacity in the model and the wireframe (done when: tests show #rrggbbaa accepted, lower-cased, ff alpha stored as #rrggbb, refused when malformed, round-tripped, and drawn with its alpha in Screens and Flow; npm test passes)
 - [ ] T-011.3 Colour rows get an opacity field (done when: tests show colourField splitting #rrggbbaa into picker hex and opacity percent, and a picked hex with an opacity combined into one value; npm test passes)
 - [ ] T-011.4 A px or % unit on each element (done when: domain tests show the unit saved, kept by copy, paste, duplicate and type defaults, cleaned on load, a switch converting width and height from a given box in one step, and a new relative visual element in %; npm test passes)
 - [ ] T-011.5 Unit setting in the panel; corner handles write in it (done when: tests show the panel model with a Unit field and a corner resize of a % element writing percentages of its parent's content box; npm test passes)
