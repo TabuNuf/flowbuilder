@@ -10,6 +10,7 @@ import { actionScreenOf, checkLink } from './linkrules.js';
 import { Areas } from './areas.js';
 import { LinkList } from './links.js';
 import { applyColours } from './colours.js';
+export { cleanColour } from './colours.js';
 import { TYPES, makeNode, copiedNode, applyName, applyMove, applyResize, applyCondition, applySets, checkNodes } from './nodes.js';
 
 const refuse = (reason) => ({ ok: false, reason });

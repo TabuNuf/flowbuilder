@@ -1,5 +1,6 @@
 // The layout settings of an element, named and valued as UI Toolkit names them, so the export maps one to one.
 // Only values that differ from the default are stored; an element without a key has UI Toolkit's default.
+import { cleanColour } from '../flow/index.js';
 
 const deepFreeze = (value) => {
   if (value && typeof value === 'object') Object.values(value).forEach(deepFreeze);
@@ -86,7 +87,8 @@ export function checkStyle(key, value) {
     return spec.values.includes(value) ? ok(value) : refuse(`${spec.name} is one of ${spec.values.join(', ')}`);
   }
   if (spec.kind === 'color') {
-    return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? ok(value.toLowerCase()) : refuse(`${spec.name} colour is a #rrggbb value`);
+    const colour = typeof value === 'string' ? cleanColour(value) : undefined;
+    return colour ? ok(colour) : refuse(`${spec.name} colour is a #rrggbb value`);
   }
   if (spec.kind === 'number') {
     const n = typeof value === 'string' && NUMBER.test(value.trim()) ? Number(value) : value;

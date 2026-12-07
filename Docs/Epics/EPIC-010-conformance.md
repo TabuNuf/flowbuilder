@@ -18,7 +18,7 @@ Design: none (Architecture.md, Docs/ProjectStandards.md)
 ## Tasks
 
 - [x] T-010.1 Colour field owns its stylesheet (done when: web/colour-field/colour-field.css styles the colour rows and no colour-field or flow-editor code uses an se- class; npm test passes)
-- [ ] T-010.2 Screens reuses the flow domain's colour check (done when: src/domain/screens/layout.js holds no #rrggbb check of its own and imports cleanColour from the flow domain; npm test passes)
+- [x] T-010.2 Screens reuses the flow domain's colour check (done when: src/domain/screens/layout.js holds no #rrggbb check of its own and imports cleanColour from the flow domain; npm test passes)
 
 ## Test plan
 
