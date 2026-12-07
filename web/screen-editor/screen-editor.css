@@ -1,6 +1,5 @@
 .screen-editor { position: absolute; inset: 16px; display: grid; grid-template-columns: 220px minmax(0, 1fr) 260px; gap: 12px; }
 .se-side { min-height: 0; overflow-y: auto; padding: 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
-.se-heading { margin: 4px 0 8px; font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .se-layers { margin: 0 0 12px; padding: 0; list-style: none; max-height: 220px; overflow: auto; }
 .se-layer { display: flex; align-items: center; gap: 6px; padding: 3px 6px 3px calc(6px + var(--depth, 0) * 12px); border-radius: 4px; font-size: 12px; cursor: pointer; border-top: 2px solid transparent; border-bottom: 2px solid transparent; }
 .se-layer:hover { background: var(--surface-raised); }
@@ -27,22 +26,9 @@
 }
 .se-list button:hover { background: var(--surface-raised); }
 .se-list button[aria-pressed="true"] { color: var(--accent-text); background: var(--accent); }
-.se-empty, .se-note, .se-geometry { margin: 8px 0; color: var(--text-muted); font-size: 12px; }
 .se-subheading { margin: 10px 0 4px; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .se-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
-.se-grid .se-field { min-width: 0; margin-bottom: 6px; }
-.se-field .is-default { color: var(--text-muted); }
-.se-field { display: block; margin: 0 0 10px; }
-.se-field-label { display: block; margin-bottom: 2px; color: var(--text-muted); font-size: 12px; }
-.se-field input, .se-field select, .se-field textarea {
-  width: 100%;
-  padding: 4px 6px;
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font: inherit;
-}
+.se-grid .panel-field { min-width: 0; margin-bottom: 6px; }
 .se-delete {
   padding: 4px 12px;
   color: var(--text);

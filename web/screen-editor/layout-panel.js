@@ -48,8 +48,8 @@ export function renderLayout(model, onChange) {
   for (const g of model) {
     const grid = el('div', 'se-grid');
     for (const f of g.fields) {
-      const wrap = el('label', 'se-field');
-      wrap.append(el('span', 'se-field-label', f.name));
+      const wrap = el('label', 'panel-field');
+      wrap.append(el('span', 'panel-field-label', f.name));
       let control;
       if (f.kind === 'enum') {
         control = el('select');

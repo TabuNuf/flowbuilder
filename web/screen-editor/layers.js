@@ -57,7 +57,7 @@ export function createLayers(host, { onSelect, onMove, onContext }) {
   const list = document.createElement('ul');
   list.className = 'se-layers';
   const heading = document.createElement('h3');
-  heading.className = 'se-heading';
+  heading.className = 'panel-heading';
   heading.textContent = 'Layers';
   host.append(heading, list);
   let last = '';

@@ -12,7 +12,7 @@ export function createHistoryPanel() {
       const root = document.createElement('section');
       root.className = 'dock-panel history-panel';
       const heading = document.createElement('h3');
-      heading.className = 'se-heading';
+      heading.className = 'panel-heading';
       heading.textContent = 'History';
       const list = document.createElement('ol');
       list.className = 'dock-list';

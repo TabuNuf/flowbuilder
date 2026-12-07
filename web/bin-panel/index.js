@@ -12,12 +12,12 @@ export function createBinPanel() {
       const root = document.createElement('section');
       root.className = 'dock-panel bin-panel';
       const heading = document.createElement('h3');
-      heading.className = 'se-heading';
+      heading.className = 'panel-heading';
       heading.textContent = 'Bin';
       const list = document.createElement('ul');
       list.className = 'dock-list';
       const note = document.createElement('p');
-      note.className = 'se-note';
+      note.className = 'panel-note';
       note.setAttribute('role', 'status');
       root.append(heading, list, note);
       container.append(root);
@@ -26,7 +26,7 @@ export function createBinPanel() {
         const rows = binRows(editor.state().flow);
         if (rows.length === 0) {
           const empty = document.createElement('li');
-          empty.className = 'se-empty';
+          empty.className = 'panel-empty';
           empty.textContent = 'The bin is empty';
           list.replaceChildren(empty);
           return;

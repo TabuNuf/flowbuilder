@@ -41,11 +41,11 @@ export function createNodeProperties(host, { onRename, onToggle, isMod = () => f
   root.className = 'flow-properties';
   root.hidden = true;
   const heading = document.createElement('h3');
-  heading.className = 'se-heading';
+  heading.className = 'panel-heading';
   const field = document.createElement('label');
-  field.className = 'se-field';
+  field.className = 'panel-field';
   const caption = document.createElement('span');
-  caption.className = 'se-field-label';
+  caption.className = 'panel-field-label';
   caption.textContent = 'Name';
   const line = document.createElement('input');
   line.type = 'text';
@@ -82,13 +82,13 @@ export function createNodeProperties(host, { onRename, onToggle, isMod = () => f
     drawnList = key;
     if (!model.options) { checklist.replaceChildren(); return; }
     const legend = document.createElement('p');
-    legend.className = 'se-note';
+    legend.className = 'panel-note';
     legend.textContent = 'Sets to true when clicked';
     const list = document.createElement('ul');
     list.className = 'dock-list cond-list';
     if (model.options.length === 0) {
       const empty = document.createElement('li');
-      empty.className = 'se-empty';
+      empty.className = 'panel-empty';
       empty.textContent = 'Add a condition node to have a condition to set';
       list.append(empty);
     }

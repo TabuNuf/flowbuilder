@@ -14,8 +14,8 @@ function el(tag, className, text) {
 // A labelled control; `key` names it for the panel's focus (panel-focus.js).
 function field(labelText, control, key) {
   if (key) control.dataset.field = key;
-  const wrap = el('label', 'se-field');
-  wrap.append(el('span', 'se-field-label', labelText), control);
+  const wrap = el('label', 'panel-field');
+  wrap.append(el('span', 'panel-field-label', labelText), control);
   return wrap;
 }
 
@@ -34,7 +34,7 @@ function select(options, value, onPick) {
 
 export function createScreenList(host, { onPick }) {
   const list = el('ul', 'se-list');
-  host.append(el('h3', 'se-heading', 'Screens'), list);
+  host.append(el('h3', 'panel-heading', 'Screens'), list);
   return {
     update({ screens, screenId }) {
       list.replaceChildren(...screens.map((s) => {
@@ -46,7 +46,7 @@ export function createScreenList(host, { onPick }) {
         item.append(b);
         return item;
       }));
-      if (!screens.length) list.append(el('li', 'se-empty', 'No screens yet. Add one in Flow mode.'));
+      if (!screens.length) list.append(el('li', 'panel-empty', 'No screens yet. Add one in Flow mode.'));
     },
   };
 }
@@ -72,7 +72,7 @@ export function createProperties(host, { onSize, onLabel, onType, onItems, onSty
     update({ size, sizes, props, screenId, layout }) {
       const model = propertiesModel({ screenId, props });
       focus.before();
-      box.replaceChildren(el('h3', 'se-heading', model.heading));
+      box.replaceChildren(el('h3', 'panel-heading', model.heading));
       const layoutSection = () => layout && box.append(renderLayout(layoutModel(layout.style, { isRoot: layout.isRoot, mixed: layout.mixed }), (partial) => onStyle(layout.id, partial)));
       const draw = {
         size: () => {
@@ -99,7 +99,7 @@ export function createProperties(host, { onSize, onLabel, onType, onItems, onSty
         layout: layoutSection,
         colour: () => box.append(...colourControls(props, onStyle)),
         delete: () => {
-          if (props.linked) box.append(el('p', 'se-note', `\u2197 Deleting it also deletes the action ${props.label} from the flow.`));
+          if (props.linked) box.append(el('p', 'panel-note', `\u2197 Deleting it also deletes the action ${props.label} from the flow.`));
           const del = el('button', 'se-delete', 'Delete');
           del.type = 'button';
         del.dataset.field = 'delete';

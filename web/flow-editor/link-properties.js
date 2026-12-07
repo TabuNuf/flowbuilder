@@ -20,9 +20,9 @@ export function stylePatch(control, value) {
 
 function select(label, control, options, onPick) {
   const field = document.createElement('label');
-  field.className = 'se-field';
+  field.className = 'panel-field';
   const caption = document.createElement('span');
-  caption.className = 'se-field-label';
+  caption.className = 'panel-field-label';
   caption.textContent = label;
   const box = document.createElement('select');
   box.setAttribute('aria-label', label);
@@ -42,12 +42,12 @@ export function createLinkProperties(host, { onStyle, onFlip }) {
   root.className = 'flow-properties link-properties';
   root.hidden = true;
   const heading = document.createElement('h3');
-  heading.className = 'se-heading';
+  heading.className = 'panel-heading';
   heading.textContent = 'Link';
   const label = document.createElement('label');
-  label.className = 'se-field';
+  label.className = 'panel-field';
   const caption = document.createElement('span');
-  caption.className = 'se-field-label';
+  caption.className = 'panel-field-label';
   caption.textContent = 'Label';
   const text = document.createElement('input');
   text.type = 'text';
@@ -68,7 +68,7 @@ export function createLinkProperties(host, { onStyle, onFlip }) {
   const line = select('Line', 'line', LINES, (c, v) => onStyle(current.id, stylePatch(c, v)));
   const weight = select('Weight', 'weight', WEIGHTS, (c, v) => onStyle(current.id, stylePatch(c, v)));
   const animateField = document.createElement('label');
-  animateField.className = 'se-field link-animate';
+  animateField.className = 'panel-field link-animate';
   const animate = document.createElement('input');
   animate.type = 'checkbox';
   animate.setAttribute('aria-label', 'Animate');

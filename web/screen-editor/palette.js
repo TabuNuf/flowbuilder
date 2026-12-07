@@ -67,7 +67,7 @@ function entry(label, payload, onClick, kind, id) {
 function group(id, title, entries, fold) {
   const section = document.createElement('section');
   const heading = document.createElement('h3');
-  heading.className = 'se-heading';
+  heading.className = 'panel-heading';
   const toggle = document.createElement('button');
   toggle.type = 'button';
   toggle.className = 'se-fold';

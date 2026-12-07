@@ -12,7 +12,7 @@ export function createConditionsPanel() {
       const root = document.createElement('section');
       root.className = 'conditions-panel';
       const heading = document.createElement('h3');
-      heading.className = 'se-heading';
+      heading.className = 'panel-heading';
       heading.textContent = 'Conditions';
       const list = document.createElement('ul');
       list.className = 'dock-list cond-list';
@@ -23,7 +23,7 @@ export function createConditionsPanel() {
         const rows = conditionRows(editor.state().flow);
         if (rows.length === 0) {
           const empty = document.createElement('li');
-          empty.className = 'se-empty';
+          empty.className = 'panel-empty';
           empty.textContent = 'No condition is used yet';
           list.replaceChildren(empty);
           return;
