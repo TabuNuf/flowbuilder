@@ -4,7 +4,7 @@ import { ScreenController } from './controller.js';
 import { createScreenList, createProperties } from './panels.js';
 import { renderScreen } from '../wireframe/index.js';
 import { handlePoints } from './geometry.js';
-import { createLayers } from './layers.js';
+import { createLayers, createLayerFolds } from './layers.js';
 import { createElementMenu, elementMenuItems } from './element-menu.js';
 import { wheelFactor, zoomKey } from '../viewport/index.js';
 import { createZoomBar } from './zoom-bar.js';
@@ -15,6 +15,7 @@ export function createScreenEditor({ selection, isTyping, isMod, isZoomWheel, no
   let teardown = null;
   const clipboard = createClipboard(); // the copy lasts for the session, across screens and mounts
   const fold = createFoldState(); // palette folds last for the session, across mounts
+  const layerFolds = createLayerFolds(); // so do the folded layer rows
 
   return {
     name: 'screens',
@@ -48,7 +49,7 @@ export function createScreenEditor({ selection, isTyping, isMod, isZoomWheel, no
         menu.open(e.clientX, e.clientY, items, (pick) => (pick === 'delete' ? controller.removeSelection() : controller.command(pick)));
       };
       const list = createScreenList(side, { onPick: (id) => controller.selectScreen(id) });
-      const layers = createLayers(side, { onSelect: (id, mods) => controller.select(id, mods), onMove: (id, parentId, index) => controller.moveElement(id, parentId, index), onContext: openMenu });
+      const layers = createLayers(side, { onSelect: (id, mods) => controller.select(id, mods), onMove: (id, parentId, index) => controller.moveElement(id, parentId, index), onContext: openMenu, fold: layerFolds });
       createPalette(side, { onAddComponent: (type) => controller.addComponent(type), onAddPattern: (id) => controller.addPattern(id), fold });
       const zoomBar = createZoomBar(stage, { onZoom: (f) => { controller.view.zoomCentre(f); draw(); }, onFit: () => { controller.view.fit(); draw(); } });
       const props = createProperties(aside, {

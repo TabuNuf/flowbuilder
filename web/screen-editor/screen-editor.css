@@ -4,6 +4,10 @@
 .se-layer { display: flex; align-items: center; gap: 6px; padding: 3px 6px 3px calc(6px + var(--depth, 0) * 12px); border-radius: 4px; font-size: 12px; cursor: pointer; border-top: 2px solid transparent; border-bottom: 2px solid transparent; }
 .se-layer:hover { background: var(--surface-raised); }
 .se-layer[aria-selected="true"] { color: var(--accent-text); background: var(--accent); }
+.se-layer-arrow { flex: none; width: 10px; height: 10px; position: relative; }
+.se-layer-arrow[data-folded] { cursor: pointer; }
+.se-layer-arrow[data-folded]::before { content: ""; position: absolute; left: 1px; top: 1px; width: 5px; height: 5px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }
+.se-layer-arrow[data-folded="true"]::before { transform: rotate(-45deg); }
 .se-layer-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .se-layer-mark { font-size: 10px; color: var(--text-muted); }
 .se-layer-mark.absolute { font-weight: 600; }

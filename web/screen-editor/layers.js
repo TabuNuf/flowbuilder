@@ -6,10 +6,11 @@ export const LAYER_DRAG_TYPE = 'application/x-flowbuilder-layer';
 
 // One row per element, the screen root first (depth 0), then each element under its parent. `position` is the mark:
 // 'absolute' or 'relative'. `selected` is an id or a list of ids; the root row is selected while nothing else is.
-export function layerRows(root, selected = null) {
+// `folded` is a set of ids whose descendants are left out; each row says whether it has children and is folded.
+export function layerRows(root, selected = null, folded = new Set()) {
   if (!root) return [];
   const chosen = new Set([selected ?? []].flat());
-  const rows = [{ id: ROOT_ID, label: 'Screen', type: null, depth: 0, position: null, selected: chosen.size === 0 }];
+  const rows = [{ id: ROOT_ID, label: 'Screen', type: null, depth: 0, position: null, selected: chosen.size === 0, hasChildren: false, folded: false }];
   const walk = (node, depth) => {
     for (const child of node.children ?? []) {
       rows.push({
@@ -19,12 +20,39 @@ export function layerRows(root, selected = null) {
         depth,
         position: child.style?.position === 'absolute' ? 'absolute' : 'relative',
         selected: chosen.has(child.id),
+        hasChildren: (child.children?.length ?? 0) > 0,
+        folded: folded.has(child.id) && (child.children?.length ?? 0) > 0,
       });
-      walk(child, depth + 1);
+      if (!folded.has(child.id)) walk(child, depth + 1);
     }
   };
   walk(root, 1);
   return rows;
+}
+
+// The ids above an element, root excluded, outermost first; [] when it is not in the tree.
+export function ancestorIds(root, id) {
+  const path = [];
+  const find = (node) => {
+    for (const child of node.children ?? []) {
+      if (child.id === id) return true;
+      path.push(child.id);
+      if (find(child)) return true;
+      path.pop();
+    }
+    return false;
+  };
+  return root && find(root) ? path : [];
+}
+
+// The session's folded layer rows, like the palette's fold state: kept by the screen editor across screens and mounts.
+export function createLayerFolds() {
+  const folded = new Set();
+  return {
+    folded,
+    toggle(id) { if (!folded.delete(id)) folded.add(id); },
+    open(ids) { for (const id of ids) folded.delete(id); },
+  };
 }
 
 // Where a row drag lands: dropped on the upper third of a row it goes before it, on the lower third after it, in the
@@ -53,7 +81,7 @@ function locate(node, id, parent = null) {
 
 // Thin DOM. onSelect(id | null, {toggle}) for a click (the root row passes null; Shift toggles); onMove(id, parentId, index) for a row drag;
 // onContext(id, event) for a right-click on an element's row (not the root's).
-export function createLayers(host, { onSelect, onMove, onContext }) {
+export function createLayers(host, { onSelect, onMove, onContext, fold = createLayerFolds() }) {
   const list = document.createElement('ul');
   list.className = 'se-layers';
   const heading = document.createElement('h3');
@@ -63,6 +91,7 @@ export function createLayers(host, { onSelect, onMove, onContext }) {
   let last = '';
   let model = { root: null };
   let dragged = null;
+  let seen = null; // the selection last drawn, to open the ancestors only when it changes
 
   const clearMarks = () => { for (const li of list.querySelectorAll('[data-drop]')) delete li.dataset.drop; };
   const zone = (e, li) => {
@@ -70,10 +99,16 @@ export function createLayers(host, { onSelect, onMove, onContext }) {
     return r.height ? (e.clientY - r.top) / r.height : 0.5;
   };
 
-  return {
+  const api = {
     update({ root, selected }) {
-      model = { root };
-      const rows = layerRows(root, selected);
+      model = { root, state: { root, selected } };
+      const ids = [selected ?? []].flat();
+      const now = ids.join(',');
+      if (now !== seen) {
+        seen = now;
+        for (const id of ids) fold.open(ancestorIds(root, id));
+      }
+      const rows = layerRows(root, selected, fold.folded);
       const key = JSON.stringify(rows);
       if (key === last) return;
       last = key;
@@ -84,10 +119,21 @@ export function createLayers(host, { onSelect, onMove, onContext }) {
         li.style.setProperty('--depth', String(row.depth));
         li.setAttribute('aria-selected', String(row.selected));
         li.draggable = row.id !== ROOT_ID;
+        const arrow = document.createElement('span');
+        arrow.className = 'se-layer-arrow';
+        if (row.hasChildren) {
+          arrow.dataset.folded = String(row.folded);
+          arrow.addEventListener('click', (e) => {
+            e.stopPropagation(); // folds without selecting
+            fold.toggle(row.id);
+            last = '';
+            api.update(model.state);
+          });
+        }
         const name = document.createElement('span');
         name.className = 'se-layer-name';
         name.textContent = row.label;
-        li.append(name);
+        li.append(arrow, name);
         if (row.position) {
           const mark = document.createElement('span');
           mark.className = `se-layer-mark ${row.position}`;
@@ -122,4 +168,5 @@ export function createLayers(host, { onSelect, onMove, onContext }) {
       }));
     },
   };
+  return api;
 }

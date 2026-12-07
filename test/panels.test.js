@@ -333,3 +333,20 @@ test('colour field splits #rrggbbaa into picker hex and opacity percent, and com
   assert.equal(colourField('#aabbcc80', '#fdfbf6').shown, '#aabbcc');
   assert.equal(combineColour(splitColour('#aabbcc33').hex, splitColour('#aabbcc33').opacity), '#aabbcc33');
 });
+
+test('a folded layer row hides its descendants, only rows with children show an arrow, and a selection unfolds its ancestors', async () => {
+  const { layerRows, ancestorIds, createLayerFolds } = await import('../web/screen-editor/layers.js');
+  const { root, box, inner, other } = layerSetup();
+  const rows = layerRows(root(), null, new Set([box]));
+  assert.deepEqual(rows.map((r) => r.id).slice(1), [box, other], 'the folded row keeps itself, loses its child');
+  assert.deepEqual(rows.map((r) => r.hasChildren), [false, true, false]);
+  assert.deepEqual(rows.map((r) => r.folded), [false, true, false]);
+  assert.equal(layerRows(root(), null, new Set([other])).find((r) => r.id === other).folded, false, 'no children, nothing to fold');
+  assert.deepEqual(ancestorIds(root(), inner), [box]);
+  assert.deepEqual(ancestorIds(root(), box), []);
+  const folds = createLayerFolds();
+  folds.toggle(box);
+  assert.ok(folds.folded.has(box));
+  folds.open(ancestorIds(root(), inner));
+  assert.equal(layerRows(root(), inner, folds.folded).length, 4, 'selecting the hidden element opens its row');
+});
