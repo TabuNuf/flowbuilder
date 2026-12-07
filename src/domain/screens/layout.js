@@ -88,7 +88,7 @@ export function checkStyle(key, value) {
   }
   if (spec.kind === 'color') {
     const colour = typeof value === 'string' ? cleanColour(value) : undefined;
-    return colour ? ok(colour) : refuse(`${spec.name} colour is a #rrggbb value`);
+    return colour ? ok(colour) : refuse(`${spec.name} colour is #rrggbb, #rrggbbaa or none`);
   }
   if (spec.kind === 'number') {
     const n = typeof value === 'string' && NUMBER.test(value.trim()) ? Number(value) : value;

@@ -507,3 +507,25 @@ test('a type default is used by a new element and a generated button; placed one
   assert.equal('defaults' in screens.toJSON(), false);
   assert.equal(el(screens, main, screens.addElement(main, 'button').id).style.width, COMPONENTS.button.style.width);
 });
+
+test('colours take #rrggbbaa: lower-cased, ff alpha stored as #rrggbb, malformed refused, kept as given for drawing', async () => {
+  const { cleanColour } = await import('../src/domain/flow/index.js');
+  const { applyColours } = await import('../src/domain/flow/colours.js');
+  assert.equal(cleanColour('#AABBCC80'), '#aabbcc80');
+  assert.equal(cleanColour('#AABBCCFF'), '#aabbcc');
+  assert.equal(cleanColour('#aabbcc00'), '#aabbcc00');
+  assert.equal(cleanColour(null), null);
+  for (const bad of ['#aabbc', '#aabbcc8', '#aabbcc800', '#gggggggg', 5, 'red']) assert.equal(cleanColour(bad), undefined, String(bad));
+  assert.match(applyColours({}, { fill: '#abcd' }).reason, /#rrggbb, #rrggbbaa or none/);
+  const { screens, main } = setup();
+  const id = screens.addElement(main, 'visualElement').id;
+  assert.equal(screens.setElementStyle(main, id, { backgroundColor: '#11223380' }).ok, true);
+  assert.equal(el(screens, main, id).style.backgroundColor, '#11223380');
+  assert.equal(screens.setElementStyle(main, id, { backgroundColor: '#112233FF' }).ok, true);
+  assert.equal(el(screens, main, id).style.backgroundColor, '#112233');
+  assert.equal(screens.setElementStyle(main, id, { backgroundColor: '#1122' }).ok, false);
+  const flow = new FlowGraph();
+  const n = flow.addNode('screen', { name: 'A' }).id;
+  assert.equal(flow.setNodeColors(n, { fill: '#aabbcc80' }).ok, true);
+  assert.equal(flow.nodes().find((x) => x.id === n).fill, '#aabbcc80');
+});

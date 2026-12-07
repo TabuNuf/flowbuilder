@@ -123,7 +123,7 @@ export function applyLinkStyle(link, style) {
   if ('weight' in style && !WEIGHTS.includes(style.weight)) return refuse('A weight is normal or bold');
   if ('label' in style && style.label !== null && typeof style.label !== 'string') return refuse('A label is text');
   if ('animate' in style && typeof style.animate !== 'boolean') return refuse('Animate is true or false');
-  if ('color' in style && cleanColour(style.color) === undefined) return refuse('A colour is #rrggbb or none');
+  if ('color' in style && cleanColour(style.color) === undefined) return refuse('A colour is #rrggbb, #rrggbbaa or none');
   const values = { ...style };
   if ('label' in values) values.label = String(values.label ?? '').trim() || null;
   if ('color' in values) values.color = cleanColour(values.color);
