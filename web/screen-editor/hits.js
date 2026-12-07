@@ -112,3 +112,14 @@ function insertion(target, boxes, p, draggedId) {
   const line = row ? { x: at, y: c0, w: 0, h: clen } : { x: c0, y: at, w: clen, h: 0 };
   return { index, line };
 }
+
+// The content box of an element's parent (its box minus the parent's px padding) as {w, h} in canvas units; null for the
+// root or when the parent was not measured.
+export function parentContent(root, boxes, id) {
+  const path = pathTo(root, id);
+  const parent = path && path.length > 1 ? path.at(-2) : null;
+  const b = parent ? boxes[parent.id] : null;
+  if (!b) return null;
+  const pad = (k) => (typeof parent.style?.[k] === 'number' ? parent.style[k] : 0);
+  return { w: b.w - pad('paddingLeft') - pad('paddingRight'), h: b.h - pad('paddingTop') - pad('paddingBottom') };
+}

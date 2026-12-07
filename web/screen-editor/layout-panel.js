@@ -13,14 +13,16 @@ const GROUPS = [
 // Groups in panel order, each with its fields: {key, name, kind, value, isDefault, options?}. `value` is the text shown:
 // the stored value, else the default. The offsets show only for an absolute element; the root takes container settings
 // and padding only. A key in `mixed` (several elements whose values differ) shows blank, with `mixed: true`.
-export function layoutModel(style = {}, { isRoot = false, mixed = [] } = {}) {
+export function layoutModel(style = {}, { isRoot = false, mixed = [], unit = 'px', mixedUnit = false } = {}) {
   const resolved = resolveStyle(style);
   const keys = Object.keys(STYLE).filter((k) => (!isRoot || ROOT_STYLE_KEYS.includes(k))
     && (STYLE[k].group !== 'position' || k === 'position' || resolved.position === 'absolute'));
+  // The Unit setting is Flow Builder's own, not a style key: first in Size, blank when the selection's units differ.
+  const unitField = { key: 'unit', name: 'Unit', kind: 'enum', value: mixedUnit ? '' : unit, isDefault: false, options: ['px', '%'], ...(mixedUnit ? { mixed: true } : {}) };
   return GROUPS.map((g) => ({
     id: g.id,
     name: g.name,
-    fields: keys.filter((k) => STYLE[k].group === g.id).map((key) => ({
+    fields: [...(g.id === 'size' && !isRoot ? [unitField] : []), ...keys.filter((k) => STYLE[k].group === g.id).map((key) => ({
       key,
       name: STYLE[key].name,
       kind: STYLE[key].kind,
@@ -28,12 +30,12 @@ export function layoutModel(style = {}, { isRoot = false, mixed = [] } = {}) {
       isDefault: !mixed.includes(key) && !Object.hasOwn(style, key),
       ...(mixed.includes(key) ? { mixed: true } : {}),
       ...(STYLE[key].kind === 'enum' ? { options: [...STYLE[key].values] } : {}),
-    })),
+    }))],
   })).filter((g) => g.fields.length > 0);
 }
 
 // The setting a committed field makes: an empty field clears it back to the default (null); the domain reads the rest.
-export const styleChange = (key, text) => ({ [key]: String(text).trim() === '' ? null : text });
+export const styleChange = (key, text) => (key === 'unit' ? { unit: text } : { [key]: String(text).trim() === '' ? null : text });
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -42,7 +44,7 @@ function el(tag, className, text) {
   return node;
 }
 
-// The section's DOM. onChange(partialStyle) runs when a field commits (Enter, leaving the field, or picking an option).
+// The section's DOM. onChange(partialStyle) runs when a field commits ({unit} for the Unit field) (Enter, leaving the field, or picking an option).
 export function renderLayout(model, onChange) {
   const section = el('div', 'se-layout');
   for (const g of model) {

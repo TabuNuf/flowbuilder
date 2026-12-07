@@ -632,3 +632,34 @@ test('the Screens canvas draws the paper dots (16 px, the Flow dot colour) and P
   assert.match(se, /\.se-canvas \{[^}]*radial-gradient\([^)]*var\(--paper-dot\)[^}]*16px 16px/);
   assert.ok(!/paper-dot/.test(fs.readFileSync(new URL('../web/play/play.css', import.meta.url), 'utf8')));
 });
+
+test('the Unit field converts from the measured boxes in one entry, blank when units differ; a corner resize of a % element writes % of the parent', () => {
+  const t = setup();
+  const { editor, controller, play, box, elements, screen } = t;
+  const b = box(play().id);
+  controller.select(play().id);
+  assert.equal(controller.layout().unit, 'px');
+  const before = editor.entries().length;
+  controller.setUnit(play().id, '%');
+  assert.equal(play().unit, '%');
+  assert.equal(play().style.width, `${Math.round((b.w / 1920) * 10000) / 100}%`);
+  assert.equal(editor.entries().length, before + 1);
+  const other = editor.addElement(screen, 'label').id;
+  controller.onModelChanged();
+  controller.select(other);
+  controller.select(play().id, { toggle: true });
+  assert.deepEqual([controller.layout().unit, controller.layout().mixedUnit], [null, true]);
+  controller.setUnit([other, play().id], '%');
+  assert.equal(elements().find((e) => e.id === other).unit, '%');
+  assert.equal(controller.layout().mixedUnit, false);
+  controller.select(play().id);
+  editor.setElementStyle(screen, play().id, { width: '50%', height: '25%' });
+  controller.onModelChanged();
+  const r = box(play().id);
+  controller.pointerDown({ x: r.x + r.w, y: r.y + r.h });
+  controller.pointerMove({ x: r.x + r.w + 96, y: r.y + r.h + 50 });
+  assert.deepEqual([controller.snapshot().root.children[0].style.width, controller.snapshot().root.children[0].style.height], ['55%', '29.63%']);
+  controller.pointerUp();
+  assert.deepEqual([play().style.width, play().style.height], ['55%', '29.63%']);
+  assert.match(editor.entries().at(-1), /^Resize "Play"/);
+});

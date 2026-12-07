@@ -2,7 +2,7 @@
 // makes on release. A gesture reads the tree and the measured boxes it was started with; commands are [method, ...args]
 // after the screen id. Relative elements move in the flow (placeElement), absolute ones by left and top (moveElements).
 import { snap, resizeBox, nudgeStep } from './geometry.js';
-import { pathTo, dropTarget } from './hits.js';
+import { pathTo, dropTarget, parentContent } from './hits.js';
 
 const isAbsolute = (e) => e.style?.position === 'absolute';
 
@@ -25,7 +25,7 @@ export function startGesture(root, boxes, id, handle = null) {
   const parent = path.at(-2);
   const absolute = isAbsolute(element);
   const offset = absolute ? offsetOf(root, boxes, id) : null;
-  if (handle) return resizeGesture(element, boxes[id] ?? { w: 0, h: 0 }, handle, offset);
+  if (handle) return resizeGesture(element, boxes[id] ?? { w: 0, h: 0 }, handle, offset, element.unit === '%' ? parentContent(root, boxes, id) : null);
   return absolute ? offsetGesture(element, offset) : placeGesture(root, boxes, element, parent);
 }
 
@@ -60,8 +60,11 @@ function offsetGesture(element, origin) {
   };
 }
 
-// A corner: width and height in px on the grid; an absolute element dragged by a west or north corner keeps its far edge.
-function resizeGesture(element, box, handle, offset) {
+// A corner: width and height on the grid (in px; for an element in %, as a % of `content`, the parent's content box, to
+// two decimals); an absolute element dragged by a west or north corner keeps its far edge.
+function resizeGesture(element, box, handle, offset, content) {
+  const percent = (v, whole) => `${Math.round((v / whole) * 10000) / 100}%`;
+  const written = (v) => (content ? { width: percent(v.w, content.w), height: percent(v.h, content.h) } : { width: v.w, height: v.h });
   const origin = { w: Math.round(box.w), h: Math.round(box.h) };
   let to = { ...origin, ...(offset ?? {}) };
   return {
@@ -74,13 +77,14 @@ function resizeGesture(element, box, handle, offset) {
         to.top = handle.includes('n') ? offset.top + origin.h - size.h : offset.top;
       }
     },
-    style: () => ({ width: to.w, height: to.h, ...(offset ? { left: to.left, top: to.top } : {}) }),
+    style: () => ({ ...written(to), ...(offset ? { left: to.left, top: to.top } : {}) }),
     insertion: () => null,
     command() {
       const moved = offset && (to.left !== offset.left || to.top !== offset.top);
-      if (moved) return ['setElementRect', element.id, { x: to.left, y: to.top, w: to.w, h: to.h }];
+      const { width, height } = written(to);
+      if (moved) return ['setElementRect', element.id, { x: to.left, y: to.top, w: width, h: height }];
       if (to.w === origin.w && to.h === origin.h) return null;
-      return ['resizeElement', element.id, to.w, to.h];
+      return ['resizeElement', element.id, width, height];
     },
   };
 }

@@ -79,6 +79,11 @@ export const SCREEN_COMMANDS = {
     label: (m, screenId, id, unit) => `Set unit of ${quote(elementLabel(m, screenId, id))} to ${unit}`,
     act: ({ screens }, screenId, id, unit, measure) => screens.setElementUnit(screenId, id, unit, measure),
   },
+  // Several selected elements at once, as one entry; `items` is [{id, measure}].
+  setElementsUnit: {
+    label: (m, screenId, items, unit) => (items.length === 1 ? `Set unit of ${quote(elementLabel(m, screenId, items[0].id))} to ${unit}` : `Set unit of group to ${unit}`),
+    act: ({ screens }, screenId, items, unit) => each(items, (i) => screens.setElementUnit(screenId, i.id, unit, i.measure)),
+  },
   setTypeDefault: {
     label: (m, type) => `Use as default for ${COMPONENTS[type]?.name ?? type}`,
     act: ({ screens }, type, style) => screens.setTypeDefault(type, style),

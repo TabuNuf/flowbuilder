@@ -57,6 +57,7 @@ export function createScreenEditor({ selection, isTyping, isMod, isZoomWheel, no
         onType: (id, type) => controller.setType(id, type),
         onItems: (id, text) => controller.setItems(id, text),
         onStyle: (id, partial) => controller.setStyle(id, partial),
+        onUnit: (id, unit) => controller.setUnit(id, unit),
         onLeads: (id, targetId) => controller.command('linkTo', { id, targetId }),
         onDelete: () => controller.removeSelection(),
       });

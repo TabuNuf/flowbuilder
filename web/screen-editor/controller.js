@@ -4,13 +4,13 @@
 // element's measured box (setBoxes). ui: {changed(), notify(text)}.
 import { COMPONENTS, SIZE_PRESETS, PATTERNS, ROOT_ID, flatten } from '/domain/screens/index.js';
 import { fitScale } from '../wireframe/index.js';
-import { elementProps, leadsTo, groupProps, sharedStyle } from './props-model.js';
+import { elementProps, leadsTo, groupProps, sharedStyle, sharedUnit } from './props-model.js';
 import { createClipboard } from './clipboard.js';
 import { elementCommand } from './element-commands.js';
 import { ScreenView, areaOf } from './viewport.js';
 import { arrowCommandAll } from './drag.js';
 import { CanvasPointer } from './pointer.js';
-import { pathTo } from './hits.js';
+import { pathTo, parentContent } from './hits.js';
 import { PaletteDrops } from './drops.js';
 
 export class ScreenController {
@@ -120,10 +120,10 @@ export class ScreenController {
 
   // The layout section's content: the selection's style, or the screen root's with nothing selected.
   layout() {
-    if (this.selected.length > 1) return { id: [...this.selected], ...sharedStyle(this.#elements()), isRoot: false };
+    if (this.selected.length > 1) return { id: [...this.selected], ...sharedStyle(this.#elements()), ...sharedUnit(this.#elements()), isRoot: false };
     const e = this.#element(this.selectedId);
     const root = this.screen?.root;
-    return e ? { id: e.id, style: e.style ?? {}, isRoot: false } : root ? { id: ROOT_ID, style: root.style ?? {}, isRoot: true } : null;
+    return e ? { id: e.id, style: e.style ?? {}, unit: e.unit ?? 'px', isRoot: false } : root ? { id: ROOT_ID, style: root.style ?? {}, isRoot: true } : null;
   }
 
   // One layout field committed: a partial style for the element, the root, or a list of ids (several selected); one
@@ -131,6 +131,16 @@ export class ScreenController {
   setStyle(id, partial) {
     if (Array.isArray(id)) this.#apply(this.#editor.setElementsStyle(this.screenId, id.filter((x) => this.#element(x)), partial));
     else if (id === ROOT_ID || this.#element(id)) this.#apply(this.#editor.setElementStyle(this.screenId, id, partial));
+    this.#ui.changed();
+  }
+
+  // The Unit field committed on one element or a list of ids: width and height convert from the measured boxes, one entry.
+  setUnit(id, unit) {
+    const root = this.screen?.root;
+    const items = (Array.isArray(id) ? id : [id]).filter((x) => this.#element(x))
+      .map((x) => ({ id: x, measure: { box: this.#boxes[x], parent: parentContent(root, this.#boxes, x) } }));
+    if (items.length === 1) this.#apply(this.#editor.setElementUnit(this.screenId, items[0].id, unit, items[0].measure));
+    else if (items.length) this.#apply(this.#editor.setElementsUnit(this.screenId, items, unit));
     this.#ui.changed();
   }
 

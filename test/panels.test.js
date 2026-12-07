@@ -197,6 +197,13 @@ test('the layout model groups the settings in order, shows offsets only when abs
   assert.equal(root[1].fields.length, 4, 'padding only');
   assert.deepEqual(styleChange('width', ''), { width: null });
   assert.deepEqual(styleChange('width', '50%'), { width: '50%' });
+  assert.deepEqual(rel[1].fields.map((f) => f.key).slice(0, 2), ['unit', 'width'], 'the Unit select comes first in Size');
+  assert.deepEqual([rel[1].fields[0].value, rel[1].fields[0].options], ['px', ['px', '%']]);
+  assert.equal(layoutModel({}, { unit: '%' })[1].fields[0].value, '%');
+  const mixedUnit = layoutModel({}, { mixedUnit: true })[1].fields[0];
+  assert.deepEqual([mixedUnit.value, mixedUnit.mixed], ['', true]);
+  assert.equal(root[0].fields.some((f) => f.key === 'unit') || root.flatMap((g) => g.fields).some((f) => f.key === 'unit'), false, 'the screen root has no unit');
+  assert.deepEqual(styleChange('unit', '%'), { unit: '%' });
 });
 
 test('each layout change is one setElementStyle, an empty selection edits the root, and a bad length shows the reason', async () => {

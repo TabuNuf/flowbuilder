@@ -35,6 +35,12 @@ export function sharedStyle(elements) {
   return { style, mixed };
 }
 
+// The unit several elements share ('px' or '%'); `mixed` when they differ.
+export function sharedUnit(elements) {
+  const units = new Set(elements.map((e) => e.unit ?? 'px'));
+  return units.size === 1 ? { unit: [...units][0], mixedUnit: false } : { unit: null, mixedUnit: true };
+}
+
 // The "Leads to" list of a clickable element: none, then every other screen. An action that leads to a condition shows
 // that condition, greyed, as the current choice; Flow changes it. Null for an element that is not clickable.
 export function leadsTo(flow, screenId, e) {

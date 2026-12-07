@@ -132,7 +132,7 @@ export class ScreenSet {
     return e ? setStyle(e, partial) : refuse('No such element');
   }
 
-  // A corner handle's resize: width and height in px.
+  // A corner handle's resize: width and height in px, or 'n%' strings.
   resizeElement(screenId, elementId, w, h) {
     const size = this.#edit(screenId, elementId, () => checkSize(w, h));
     return size.ok ? this.setElementStyle(screenId, elementId, { width: w, height: h }) : size;

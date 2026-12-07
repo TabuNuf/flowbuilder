@@ -64,7 +64,7 @@ function colourControls(props, onStyle) {
   return COLOURS.map(({ key, name, rest }) => field(name, colourRow({ stored: props.colours?.[key], rest, key, onPick: (value) => onStyle(target, { [key]: value }) })));
 }
 
-export function createProperties(host, { onSize, onLabel, onType, onItems, onStyle, onDelete, onLeads }) {
+export function createProperties(host, { onSize, onLabel, onType, onItems, onStyle, onUnit, onDelete, onLeads }) {
   const box = el('div', 'se-props');
   host.append(box);
   const focus = createPanelFocus(box);
@@ -73,7 +73,7 @@ export function createProperties(host, { onSize, onLabel, onType, onItems, onSty
       const model = propertiesModel({ screenId, props });
       focus.before();
       box.replaceChildren(el('h3', 'panel-heading', model.heading));
-      const layoutSection = () => layout && box.append(renderLayout(layoutModel(layout.style, { isRoot: layout.isRoot, mixed: layout.mixed }), (partial) => onStyle(layout.id, partial)));
+      const layoutSection = () => layout && box.append(renderLayout(layoutModel(layout.style, { isRoot: layout.isRoot, mixed: layout.mixed, unit: layout.unit, mixedUnit: layout.mixedUnit }), (partial) => ('unit' in partial ? onUnit(layout.id, partial.unit) : onStyle(layout.id, partial))));
       const draw = {
         size: () => {
           const current = sizes.find((s) => s.w === size.w && s.h === size.h)?.id;

@@ -28,9 +28,10 @@ export function setStyle(e, partial) {
   return { ok: true };
 }
 
-// A corner handle's size, width and height in px.
+// A corner handle's size, width and height: px numbers, or 'n%' strings for an element in %.
 export function checkSize(w, h) {
-  if (!Number.isFinite(w) || !Number.isFinite(h) || w < MIN_SIZE || h < MIN_SIZE) return refuse(`A size is at least ${MIN_SIZE} wide and high`);
+  const good = (v) => (typeof v === 'string' ? /^\d+(\.\d+)?%$/.test(v) && parseFloat(v) > 0 : Number.isFinite(v) && v >= MIN_SIZE);
+  if (!good(w) || !good(h)) return refuse(`A size is at least ${MIN_SIZE} wide and high`);
   return { ok: true };
 }
 
