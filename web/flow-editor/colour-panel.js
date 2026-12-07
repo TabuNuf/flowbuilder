@@ -42,9 +42,9 @@ export function createColourPanel(host, { onColour }) {
       drawn = key;
       const rows = model.fields.map((f) => {
         const label = document.createElement('label');
-        label.className = 'se-field';
+        label.className = 'cf-field';
         const caption = document.createElement('span');
-        caption.className = 'se-field-label';
+        caption.className = 'cf-field-label';
         caption.textContent = f.name;
         label.append(caption, colourRow({ stored: f.stored, rest: f.rest, key: f.key, onPick: (value) => onColour(model.kind, model.id, f.key, value) }));
         return label;

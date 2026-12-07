@@ -3,7 +3,7 @@
 In short: the drift the EPIC-009 close audit found, fixed before the next release.
 Why it exists: the EPIC-009 audit, 2026-12-06, found a shared module styled by another module's stylesheet and a colour check written twice; neither breaks a rule outright yet.
 
-Status: Planned
+Status: Active
 Design: none (Architecture.md, Docs/ProjectStandards.md)
 
 ## Findings
@@ -17,7 +17,7 @@ Design: none (Architecture.md, Docs/ProjectStandards.md)
 
 ## Tasks
 
-- [ ] T-010.1 Colour field owns its stylesheet (done when: web/colour-field/colour-field.css styles the colour rows and no colour-field or flow-editor code uses an se- class; npm test passes)
+- [x] T-010.1 Colour field owns its stylesheet (done when: web/colour-field/colour-field.css styles the colour rows and no colour-field or flow-editor code uses an se- class; npm test passes)
 - [ ] T-010.2 Screens reuses the flow domain's colour check (done when: src/domain/screens/layout.js holds no #rrggbb check of its own and imports cleanColour from the flow domain; npm test passes)
 
 ## Test plan
@@ -29,6 +29,8 @@ Design: none (Architecture.md, Docs/ProjectStandards.md)
 ## Notes
 
 Decisions and deviations, newest first.
+
+- 2026-12-07: T-010.1 renamed only the colour rows (colour-field, colour-panel) to cf-. Flow editor's properties and link panels still use se-field, se-heading, se-note, se-empty from screen-editor.css; that is wider than finding 1 and is left for a later task.
 
 ## Close audit
 

@@ -30,7 +30,7 @@ export function tokenHex(token) {
 export function colourRow({ stored, rest, key, onPick }) {
   const f = colourField(stored ?? null, tokenHex(rest));
   const wrap = document.createElement('div');
-  wrap.className = 'se-colour';
+  wrap.className = 'cf-colour';
   const input = document.createElement('input');
   input.type = 'color';
   input.dataset.field = `colour:${key}`;
@@ -39,7 +39,7 @@ export function colourRow({ stored, rest, key, onPick }) {
   input.addEventListener('change', () => onPick(input.value));
   const none = document.createElement('button');
   none.type = 'button';
-  none.className = 'se-none';
+  none.className = 'cf-none';
   none.textContent = 'None';
   none.dataset.field = `colour-none:${key}`;
   none.disabled = f.isNone;
