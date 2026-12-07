@@ -577,3 +577,62 @@ test('a new relative visual element is in %, other elements in px, and a type de
   assert.equal(el(screens, main, w).unit, undefined);
   assert.equal(ScreenSet.fromJSON(screens.toJSON()).defaults().panel.unit, '%');
 });
+
+const shareOf = (screens, main, id, key = 'width') => el(screens, main, id).style[key];
+
+test('percent children share the main axis: one at 100 %, two at 50 %, three at 33.33/33.33/33.34, the cross axis at 100 %', () => {
+  const { screens, main } = setup();
+  const box = screens.addElement(main, 'visualElement').id;
+  screens.setElementStyle(main, box, { flexDirection: 'row' });
+  const a = screens.addElement(main, 'visualElement', { parentId: box }).id;
+  assert.deepEqual([shareOf(screens, main, a), shareOf(screens, main, a, 'height')], ['100%', '100%']);
+  const b = screens.addElement(main, 'visualElement', { parentId: box }).id;
+  assert.deepEqual([a, b].map((id) => shareOf(screens, main, id)), ['50%', '50%']);
+  const c = screens.addElement(main, 'visualElement', { parentId: box }).id;
+  assert.deepEqual([a, b, c].map((id) => shareOf(screens, main, id)), ['33.33%', '33.33%', '33.34%']);
+  assert.equal(shareOf(screens, main, c, 'height'), '100%');
+  const col = screens.addElement(main, 'visualElement').id;
+  const x = screens.addElement(main, 'visualElement', { parentId: col }).id;
+  screens.addElement(main, 'visualElement', { parentId: col });
+  assert.equal(shareOf(screens, main, x, 'height'), '50%', 'a column shares its height');
+});
+
+test('deleting stretches the rest in proportion; a move out and in does the same; px siblings and absolute children are left alone', () => {
+  const { screens, main } = setup();
+  const box = screens.addElement(main, 'visualElement').id;
+  screens.setElementStyle(main, box, { flexDirection: 'row' });
+  const [a, b, c] = [1, 2, 3].map(() => screens.addElement(main, 'visualElement', { parentId: box }).id);
+  const px = screens.addElement(main, 'button', { parentId: box }).id;
+  screens.setElementStyle(main, px, { width: 120 });
+  const abs = screens.addElement(main, 'visualElement', { parentId: box }).id;
+  screens.setElementStyle(main, abs, { position: 'absolute', width: '10%' });
+  screens.setElementStyle(main, a, { width: '20%' });
+  screens.setElementStyle(main, b, { width: '30%' });
+  screens.setElementStyle(main, c, { width: '50%' });
+  assert.equal(screens.removeElement(main, c).ok, true);
+  assert.deepEqual([a, b].map((id) => shareOf(screens, main, id)), ['40%', '60%']);
+  assert.equal(shareOf(screens, main, px), 120);
+  assert.equal(shareOf(screens, main, abs), '10%');
+  const other = screens.addElement(main, 'visualElement').id;
+  assert.equal(screens.placeElement(main, b, other).ok, true);
+  assert.equal(shareOf(screens, main, a), '100%');
+  assert.deepEqual([shareOf(screens, main, b), shareOf(screens, main, b, 'height')], ['100%', '100%']);
+  assert.equal(screens.removeElement(main, px).ok, true);
+  assert.equal(shareOf(screens, main, a), '100%', 'a px sibling going changes no share');
+  screens.placeElement(main, a, box, 0);
+  screens.duplicateElements(main, [a]);
+  assert.equal(kids(screens, main, box).filter((k) => k.unit === '%').length, 3);
+});
+
+test('a direction change between row and column swaps width and height of the percent children', () => {
+  const { screens, main } = setup();
+  const box = screens.addElement(main, 'visualElement').id;
+  const [a, b] = [1, 2].map(() => screens.addElement(main, 'visualElement', { parentId: box }).id);
+  screens.setElementStyle(main, b, { width: '80%' });
+  assert.deepEqual([shareOf(screens, main, a, 'height'), shareOf(screens, main, a)], ['50%', '100%']);
+  screens.setElementStyle(main, box, { flexDirection: 'row' });
+  assert.deepEqual([shareOf(screens, main, a), shareOf(screens, main, a, 'height')], ['50%', '100%']);
+  assert.equal(shareOf(screens, main, b, 'height'), '80%');
+  screens.setElementStyle(main, box, { flexDirection: 'row-reverse' });
+  assert.equal(shareOf(screens, main, b, 'height'), '80%', 'row to row-reverse swaps nothing');
+});

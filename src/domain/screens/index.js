@@ -3,6 +3,7 @@
 import { COMPONENTS, CLICKABLE_TYPES, SIZE_PRESETS, DEFAULT_SIZE, PATTERNS } from './catalogue.js';
 import { STYLE, STYLE_KEYS, ROOT_STYLE_KEYS, parseLength, checkStyle, styleDefault, resolveStyle } from './layout.js';
 import { refuse, linked, setStyle, checkSize, setLabel, setItems, setType, setAction, setUnit } from './elements.js';
+import { addShares, fillShares, swapShares, isRow, isShare } from './shares.js';
 import { loadScreen } from './migrate.js';
 import { reconcile } from './sync.js';
 import { TypeDefaults } from './defaults.js';
@@ -54,6 +55,7 @@ export class ScreenSet {
     if (!parent.ok) return parent;
     const element = this.#make(type, label ?? def.label, undefined, true);
     const placed = insertAt(parent.element.children, element, index);
+    if (placed.ok) addShares(parent.element, [element]);
     return placed.ok ? { ok: true, id: element.id } : placed;
   }
 
@@ -92,6 +94,7 @@ export class ScreenSet {
       if (!placed.ok) { children.splice(before); this.#seq = seq; return placed; }
       ids.push(element.id);
     }
+    addShares(parent.element, children.filter((c) => ids.includes(c.id)));
     return { ok: true, ids };
   }
 
@@ -101,12 +104,15 @@ export class ScreenSet {
     if (!screen) return refuse('No such screen');
     if (!Array.isArray(ids) || ids.length === 0 || ids.some((id) => id === ROOT_ID || !locate(screen.root, id))) return refuse('No such element');
     const seq = this.#seq;
+    const made = new Map(); // parent -> its new copies
     const copies = ids.map((id) => {
       const { element, parent } = locate(screen.root, id);
-      const made = this.#clone(element);
-      parent.children.splice(parent.children.indexOf(element) + 1, 0, made);
-      return made.id;
+      const twin = this.#clone(element);
+      parent.children.splice(parent.children.indexOf(element) + 1, 0, twin);
+      made.set(parent, [...(made.get(parent) ?? []), twin]);
+      return twin.id;
     });
+    made.forEach((joined, parent) => addShares(parent, joined, { cross: false }));
     return seq === this.#seq ? refuse('No such element') : { ok: true, ids: copies };
   }
 
@@ -123,13 +129,18 @@ export class ScreenSet {
     siblings.splice(from, 1);
     const placed = insertAt(target.element.children, found.element, index);
     if (!placed.ok) siblings.splice(from, 0, found.element);
+    else if (found.parent !== target.element) { if (isShare(found.element)) fillShares(found.parent); addShares(target.element, [found.element]); }
     return placed;
   }
 
   // The element's own fields change in elements.js; ScreenSet finds the element (the root takes style only).
   setElementStyle(screenId, elementId, partial) {
     const e = this.#find(screenId, elementId);
-    return e ? setStyle(e, partial) : refuse('No such element');
+    if (!e) return refuse('No such element');
+    const row = isRow(e);
+    const res = setStyle(e, partial);
+    if (res.ok && isRow(e) !== row) swapShares(e);
+    return res;
   }
 
   // A corner handle's resize: width and height in px, or 'n%' strings.
@@ -164,6 +175,7 @@ export class ScreenSet {
     if (!found) return refuse('No such element');
     const actionIds = [found.element, ...flatten(found.element)].filter(linked).map((e) => e.actionId);
     found.parent.children.splice(found.parent.children.indexOf(found.element), 1);
+    if (isShare(found.element)) fillShares(found.parent);
     return { ok: true, actionIds };
   }
 
@@ -191,12 +203,11 @@ export class ScreenSet {
   }
 
   // `withDefault`: a new element of its own, not a pattern piece or a copy, so it starts with the type's default.
-  // A visual element with no default starts in %, filling its container (T-011.6's share rule then splits it).
+  // A visual element with no default starts in %; the share rule (shares.js) gives it its size.
   #make(type, label, items = COMPONENTS[type].items, withDefault = false) {
     const { unit, ...own } = (withDefault ? this.#defaults.get(type) : undefined) ?? {};
     const style = { ...COMPONENTS[type].style, ...own };
     const fresh = withDefault && type === 'visualElement' && this.#defaults.get(type) === undefined;
-    if (fresh) Object.assign(style, { width: '100%', height: '100%' });
     return { id: `e${++this.#seq}`, type, label, ...(items ? { items: [...items] } : {}), ...(unit === '%' || fresh ? { unit: '%' } : {}), style, children: [] };
   }
 
