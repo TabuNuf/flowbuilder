@@ -12,7 +12,7 @@ Flow Builder is built from modules wired in one composition root. The general ru
 | Desktop shell | `electron/` (window, app life, save dialog) | `src/root.js` and the `electron` package; `web/` only as the URL it loads | the domain, the store and the server directly |
 | Composition root | `src/root.js`, `bin/server.js`, `electron/main.js`, `web/main.js` | everything | |
 
-Module order, low to high: flow → screens → editor → store → server, web → root → electron. Inside `web/`, `wireframe`, `viewport` and `colour-field` are the page modules below the others: `wireframe` is imported by the screen editor and Play, `viewport` and `colour-field` by the two editors, and none imports another page module. Every other page module is wired by the root and imports no sibling. Each page module owns its stylesheet (`web/<module>/<module>.css`, linked from `index.html`); `web/styles.css` holds only the page base.
+Module order, low to high: flow → screens → editor → store → server, web → root → electron. Inside `web/`, `wireframe`, `viewport`, `colour-field` and `panel` are the page modules below the others: `wireframe` is imported by the screen editor and Play, `viewport` and `colour-field` by the two editors, `panel` is a stylesheet only whose classes every panel uses, and none imports another page module. Every other page module is wired by the root and imports no sibling. Each page module owns its stylesheet (`web/<module>/<module>.css`, linked from `index.html`); `web/styles.css` holds only the page base.
 
 Only `electron/` may import the `electron` package. `src/` and `web/` import no package at all, so the server runs the same under `npm start`, under the tests and inside the app.
 

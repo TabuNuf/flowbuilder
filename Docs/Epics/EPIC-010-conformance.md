@@ -29,6 +29,7 @@ Design: none (Architecture.md, Docs/ProjectStandards.md)
 - Batch A: T-010.1 and .2 (web/colour-field, web/flow-editor, web/screen-editor, src/domain/screens): development
 - Performance: none
 - Check in play: none
+- Audit: npm run test:audit ran no tests (the project has no Audit tests yet); Development 432 of 432.
 
 ## Notes
 
@@ -39,4 +40,9 @@ Decisions and deviations, newest first.
 
 ## Close audit
 
+- Docs/Architecture.md, Layers: the list of low page modules did not name `web/panel/` (class diagram and docs must match the code). Fix now: fixed in the close commit.
+- Nothing else found: screens imports `cleanColour` from the flow domain's entry, which the module order allows; no class grew.
+
 ## For the standard
+
+- Page styles, shared classes: written into Docs/ProjectStandards.md (a class is styled by its own module or a lower one, with that module's prefix). Another project with page modules would need it too.

@@ -40,6 +40,8 @@ Why: a standard changed from inside each project slides, because every project s
 
 - Each page module owns its stylesheet beside its code (`web/<module>/<module>.css`), linked from `web/index.html`; `web/styles.css` holds only the page base and `web/tokens.css` the tokens.
   Why: in EPIC-003 one shared styles.css had grown to 380 lines across every mode, past the size limit, and a module could not be removed with its look.
+- A class a module's markup uses is styled by that module's own stylesheet or by a lower page module's (`web/panel/`, `web/colour-field/`), never by a sibling's; a shared class carries the lower module's prefix (`panel-`, `cf-`).
+  Why: in EPIC-010 five modules were found using the Screens editor's `se-` classes, so removing Screens would have unstyled every panel.
 
 ## Shared page code
 
@@ -67,3 +69,4 @@ Why: a standard changed from inside each project slides, because every project s
 - 2026-12-06: Shared page code, from EPIC-007.
 - 2026-12-06: Tests, from EPIC-008.
 - 2026-12-06: Page input names Play, from EPIC-009.
+- 2026-12-07: Page styles, shared classes, from EPIC-010.
