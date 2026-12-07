@@ -4,7 +4,7 @@ import { STYLE_KEYS, checkStyle, styleDefault } from './layout.js';
 const NOT_DEFAULTED = ['position', 'left', 'top', 'right', 'bottom'];
 const refuse = (reason) => ({ ok: false, reason });
 
-// A style without position and offsets; a default-valued setting is dropped, a bad one refuses the lot.
+// A style without position and offsets, with the unit when it is '%'; a default-valued setting is dropped, a bad one refuses the lot.
 function checkDefault(style) {
   if (!style || typeof style !== 'object') return refuse('A default is a set of layout settings');
   const out = {};
@@ -14,6 +14,7 @@ function checkDefault(style) {
     if (!res.ok) return res;
     if (res.value !== styleDefault(key)) out[key] = res.value;
   }
+  if (style.unit === '%') out.unit = '%';
   return { ok: true, style: out };
 }
 

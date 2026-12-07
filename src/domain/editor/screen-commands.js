@@ -74,6 +74,11 @@ export const SCREEN_COMMANDS = {
       return moved.ok ? screens.resizeElement(screenId, id, rect.w, rect.h) : moved;
     },
   },
+  // `measure` is {box, parent}: the element's measured size and its parent's content size, in screen px.
+  setElementUnit: {
+    label: (m, screenId, id, unit) => `Set unit of ${quote(elementLabel(m, screenId, id))} to ${unit}`,
+    act: ({ screens }, screenId, id, unit, measure) => screens.setElementUnit(screenId, id, unit, measure),
+  },
   setTypeDefault: {
     label: (m, type) => `Use as default for ${COMPONENTS[type]?.name ?? type}`,
     act: ({ screens }, type, style) => screens.setTypeDefault(type, style),

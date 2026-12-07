@@ -2,7 +2,7 @@
 // sync() keeps them in step with the flow without moving what the user placed.
 import { COMPONENTS, CLICKABLE_TYPES, SIZE_PRESETS, DEFAULT_SIZE, PATTERNS } from './catalogue.js';
 import { STYLE, STYLE_KEYS, ROOT_STYLE_KEYS, parseLength, checkStyle, styleDefault, resolveStyle } from './layout.js';
-import { refuse, linked, setStyle, checkSize, setLabel, setItems, setType, setAction } from './elements.js';
+import { refuse, linked, setStyle, checkSize, setLabel, setItems, setType, setAction, setUnit } from './elements.js';
 import { loadScreen } from './migrate.js';
 import { reconcile } from './sync.js';
 import { TypeDefaults } from './defaults.js';
@@ -138,6 +138,9 @@ export class ScreenSet {
     return size.ok ? this.setElementStyle(screenId, elementId, { width: w, height: h }) : size;
   }
 
+  // Switches an element between px and %, converting width and height from its measured box; `measure` is {box, parent}.
+  setElementUnit(screenId, elementId, unit, measure) { return this.#edit(screenId, elementId, (e) => setUnit(e, unit, measure)); }
+
   setElementLabel(screenId, elementId, label) { return this.#edit(screenId, elementId, (e) => setLabel(e, label)); }
   setElementItems(screenId, elementId, items) { return this.#edit(screenId, elementId, (e) => setItems(e, items)); }
   setElementType(screenId, elementId, type) { return this.#edit(screenId, elementId, (e) => setType(e, type)); }
@@ -146,6 +149,7 @@ export class ScreenSet {
   defaults() { return this.#defaults.list(); }
 
   // Stores `style` (all but position and offsets) as the default for `type`.
+  // `style.unit` may be '%'.
   setTypeDefault(type, style) {
     return COMPONENTS[type] ? this.#defaults.set(type, style) : refuse(`Unknown component type: ${type}`);
   }
@@ -187,15 +191,20 @@ export class ScreenSet {
   }
 
   // `withDefault`: a new element of its own, not a pattern piece or a copy, so it starts with the type's default.
+  // A visual element with no default starts in %, filling its container (T-011.6's share rule then splits it).
   #make(type, label, items = COMPONENTS[type].items, withDefault = false) {
-    const style = { ...COMPONENTS[type].style, ...(withDefault ? this.#defaults.get(type) : {}) };
-    return { id: `e${++this.#seq}`, type, label, ...(items ? { items: [...items] } : {}), style, children: [] };
+    const { unit, ...own } = (withDefault ? this.#defaults.get(type) : undefined) ?? {};
+    const style = { ...COMPONENTS[type].style, ...own };
+    const fresh = withDefault && type === 'visualElement' && this.#defaults.get(type) === undefined;
+    if (fresh) Object.assign(style, { width: '100%', height: '100%' });
+    return { id: `e${++this.#seq}`, type, label, ...(items ? { items: [...items] } : {}), ...(unit === '%' || fresh ? { unit: '%' } : {}), style, children: [] };
   }
 
   // A copy of a tree with new ids, a type that is plain (no action link) and nothing else of the original's identity.
   #clone(tree) {
     const element = this.#make(tree.type, tree.label ?? COMPONENTS[tree.type].label, tree.items ?? undefined);
     element.style = copy(tree.style ?? {});
+    if (tree.unit === '%') element.unit = '%'; else delete element.unit;
     element.children = (tree.children ?? []).map((c) => this.#clone(c));
     return element;
   }

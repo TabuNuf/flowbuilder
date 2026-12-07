@@ -529,3 +529,51 @@ test('colours take #rrggbbaa: lower-cased, ff alpha stored as #rrggbb, malformed
   assert.equal(flow.setNodeColors(n, { fill: '#aabbcc80' }).ok, true);
   assert.equal(flow.nodes().find((x) => x.id === n).fill, '#aabbcc80');
 });
+
+test('a unit is saved on the element, kept by copy, paste and duplicate, and dropped on load when it is not %', () => {
+  const { screens, main } = setup();
+  const id = screens.addElement(main, 'panel').id;
+  assert.equal(el(screens, main, id).unit, undefined);
+  screens.setElementStyle(main, id, { width: 200, height: 100 });
+  assert.equal(screens.setElementUnit(main, id, '%', { box: { w: 200, h: 100 }, parent: { w: 800, h: 400 } }).ok, true);
+  assert.equal(el(screens, main, id).unit, '%');
+  const dup = screens.duplicateElements(main, [id]).ids[0];
+  assert.equal(el(screens, main, dup).unit, '%');
+  const pasted = screens.pasteElements(main, [el(screens, main, id)]).ids[0];
+  assert.equal(el(screens, main, pasted).unit, '%');
+  const json = JSON.parse(JSON.stringify(screens.toJSON()));
+  json.screens[main].root.children[0].unit = 'em';
+  json.screens[main].root.children[1].unit = 'px';
+  const back = ScreenSet.fromJSON(json);
+  assert.equal(el(back, main, id).unit, undefined);
+  assert.equal(el(back, main, dup).unit, undefined);
+  assert.equal(el(back, main, pasted).unit, '%');
+});
+
+test('switching the unit converts width and height from the box in one step; auto stays auto', () => {
+  const { screens, main } = setup();
+  const id = screens.addElement(main, 'panel').id;
+  screens.setElementStyle(main, id, { width: 240, height: 'auto' });
+  const measure = { box: { w: 240, h: 99.6 }, parent: { w: 720, h: 300 } };
+  assert.equal(screens.setElementUnit(main, id, '%', measure).ok, true);
+  assert.equal(el(screens, main, id).style.width, '33.33%');
+  assert.equal(el(screens, main, id).style.height, undefined);
+  assert.equal(screens.setElementUnit(main, id, 'px', { box: { w: 360.4, h: 50 }, parent: measure.parent }).ok, true);
+  assert.equal(el(screens, main, id).style.width, 360);
+  assert.equal(el(screens, main, id).unit, undefined);
+  assert.equal(screens.setElementUnit(main, id, 'em', measure).ok, false);
+  assert.equal(screens.setElementUnit(main, id, '%', { box: { w: 0, h: 0 }, parent: measure.parent }).ok, false);
+});
+
+test('a new relative visual element is in %, other elements in px, and a type default keeps the unit', () => {
+  const { screens, main } = setup();
+  const v = screens.addElement(main, 'visualElement').id;
+  assert.equal(el(screens, main, v).unit, '%');
+  assert.equal(el(screens, main, screens.addElement(main, 'button').id).unit, undefined);
+  assert.equal(screens.setTypeDefault('panel', { width: 50, unit: '%' }).ok, true);
+  assert.equal(el(screens, main, screens.addElement(main, 'panel').id).unit, '%');
+  assert.equal(screens.setTypeDefault('visualElement', { width: 90 }).ok, true);
+  const w = screens.addElement(main, 'visualElement').id;
+  assert.equal(el(screens, main, w).unit, undefined);
+  assert.equal(ScreenSet.fromJSON(screens.toJSON()).defaults().panel.unit, '%');
+});

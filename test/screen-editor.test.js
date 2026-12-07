@@ -205,6 +205,7 @@ test('dragging a relative element shows the insertion line, then moves it into a
   const t = setup();
   const { editor, controller, screen, play, box, elements } = t;
   const group = editor.addElement(screen, 'visualElement').id;
+  editor.setElementStyle(screen, group, { width: 320, height: 200 });
   controller.onModelChanged();
   const b = box(play().id);
   const before = editor.entries().length;

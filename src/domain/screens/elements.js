@@ -34,6 +34,25 @@ export function checkSize(w, h) {
   return { ok: true };
 }
 
+const UNITS = ['px', '%'];
+const round = (n, places) => Math.round(n * 10 ** places) / 10 ** places;
+
+// Switches the unit width and height are written in and converts them from the element's measured `box` {w, h}
+// against its parent's content box `parent` {w, h}; auto stays auto. px is stored as no unit at all.
+export function setUnit(e, unit, { box, parent } = {}) {
+  if (!UNITS.includes(unit)) return refuse('A unit is px or %');
+  const sizes = [['width', 'w'], ['height', 'h']];
+  const convert = sizes.filter(([key]) => e.style[key] !== undefined && e.style[key] !== 'auto');
+  const good = (n) => Number.isFinite(n) && n > 0;
+  if (convert.some(([, axis]) => !good(box?.[axis]) || (unit === '%' && !good(parent?.[axis])))) return refuse('The element has no measured size to convert from');
+  const style = { ...e.style };
+  for (const [key, axis] of convert) style[key] = unit === '%' ? `${round(box[axis] / parent[axis] * 100, 2)}%` : Math.round(box[axis]);
+  e.style = Object.fromEntries(STYLE_KEYS.filter((k) => Object.hasOwn(style, k)).map((k) => [k, style[k]]));
+  if (unit === '%') e.unit = '%';
+  else delete e.unit;
+  return { ok: true };
+}
+
 // A generated element is named by its action, so its label changes through the action.
 export function setLabel(e, label) {
   if (linked(e)) return refuse('Rename the action to relabel this element');

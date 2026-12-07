@@ -29,12 +29,13 @@ export function isScreenTree(root) {
   return ok(root) && root.id === ROOT_ID;
 }
 
-// Fills in a missing style or children on every node, so later code never checks for them.
+// Fills in a missing style or children on every node, keeps a unit only when it is '%' (px is no unit), so later code never checks for them.
 // A `group` (saved before it was renamed) becomes a visual element.
 export function normalise(node) {
   if (node.type === 'group') node.type = 'visualElement';
   node.style ??= {};
   node.children ??= [];
+  if (node.unit !== '%') delete node.unit;
   node.children.forEach(normalise);
   return node;
 }
