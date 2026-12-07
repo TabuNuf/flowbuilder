@@ -56,6 +56,7 @@ Added with `doit add`, never by hand (`01-Tasks.md`, The board): a short title, 
 - Batch C: T-011.8 to .10 (web/screen-editor, src/store, src/server, web/settings): development
 - Performance: none
 - Check in play: T-011.11
+- Close run 2026-12-07: Development 449 of 449; npm run test:audit ran no tests (the project has none yet).
 
 ## Notes
 
@@ -66,4 +67,9 @@ Decisions and deviations, newest first.
 
 ## Close audit
 
+- web/screen-editor/controller.js, 277 lines, not among Known hubs (03-Design.md, class size). Fix before release: EPIC-012, T-012.1.
+- Nothing else found: the new files (screens/elements.js, screens/shares.js, screen-editor/split.js, columns.js) import only within their module or from the screens entry; layersDock reaches Screens from web/main.js, not by a sibling import; the class diagram names the new classes.
+
 ## For the standard
+
+nothing
