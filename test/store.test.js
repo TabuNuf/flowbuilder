@@ -209,19 +209,19 @@ test('rename moves a flow file, refuses a used, missing or bad name, and is chec
 });
 
 test('settings: GET gives System when nothing is stored, PUT round trips Light', async () => {
-  assert.deepEqual(JSON.parse((await request('GET', '/api/settings')).body), { appearance: 'system' });
-  const put = await request('PUT', '/api/settings', { body: JSON.stringify({ appearance: 'light' }), headers: { 'Content-Type': 'application/json' } });
+  assert.deepEqual(JSON.parse((await request('GET', '/api/settings')).body), { appearance: 'system', layersDock: 'left' });
+  const put = await request('PUT', '/api/settings', { body: JSON.stringify({ appearance: 'light', layersDock: 'left' }), headers: { 'Content-Type': 'application/json' } });
   assert.equal(put.status, 200);
-  assert.deepEqual(JSON.parse((await request('GET', '/api/settings')).body), { appearance: 'light' });
+  assert.deepEqual(JSON.parse((await request('GET', '/api/settings')).body), { appearance: 'light', layersDock: 'left' });
   assert.ok(fs.existsSync(path.join(dir, '.flowbuilder-settings.json')));
 });
 
 test('settings: a bad value or a bad body falls back to System, unknown keys are dropped', async () => {
   const put = (body) => request('PUT', '/api/settings', { body, headers: { 'Content-Type': 'application/json' } });
-  assert.deepEqual(JSON.parse((await put('{"appearance":"purple","extra":1}')).body), { appearance: 'system' });
-  assert.deepEqual(JSON.parse((await put('not json')).body), { appearance: 'system' });
+  assert.deepEqual(JSON.parse((await put('{"appearance":"purple","extra":1}')).body), { appearance: 'system', layersDock: 'left' });
+  assert.deepEqual(JSON.parse((await put('not json')).body), { appearance: 'system', layersDock: 'left' });
   await put('{"appearance":"dark"}');
-  assert.deepEqual(JSON.parse((await put('{"appearance":42}')).body), { appearance: 'system' });
+  assert.deepEqual(JSON.parse((await put('{"appearance":42}')).body), { appearance: 'system', layersDock: 'left' });
 });
 
 test('settings: a foreign Origin cannot write them', async () => {
@@ -233,4 +233,14 @@ test('settings: the settings file is never listed as a flow', async () => {
   await request('PUT', '/api/settings', { body: '{"appearance":"dark"}', headers: { 'Content-Type': 'application/json' } });
   assert.ok(fs.existsSync(path.join(dir, '.flowbuilder-settings.json')));
   assert.ok(!(await new FlowFolder(dir).list()).some((f) => f.name.includes('settings')));
+});
+
+test('settings: layersDock keeps left or right, defaults to left, and survives a PUT round trip', async () => {
+  const { cleanSettings } = await import('../src/store/settings.js');
+  assert.equal(cleanSettings({ layersDock: 'right' }).layersDock, 'right');
+  assert.equal(cleanSettings({ layersDock: 'left' }).layersDock, 'left');
+  assert.equal(cleanSettings({ layersDock: 'top' }).layersDock, 'left');
+  assert.equal(cleanSettings(null).layersDock, 'left');
+  const put = await request('PUT', '/api/settings', { body: '{"appearance":"dark","layersDock":"right"}', headers: { 'Content-Type': 'application/json' } });
+  assert.deepEqual(JSON.parse(put.body), { appearance: 'dark', layersDock: 'right' });
 });

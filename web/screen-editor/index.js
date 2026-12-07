@@ -12,7 +12,7 @@ import { createZoomBar } from './zoom-bar.js';
 import { createClipboard } from './clipboard.js';
 import { createPalette, createFoldState, DRAG_TYPE, parsePayload } from './palette.js';
 
-export function createScreenEditor({ selection, isTyping, isMod, isZoomWheel, notify }) {
+export function createScreenEditor({ selection, isTyping, isMod, isZoomWheel, notify, layersDock = { get: () => 'left', set() {} } }) {
   let teardown = null;
   const clipboard = createClipboard(); // the copy lasts for the session, across screens and mounts
   const fold = createFoldState(); // palette folds last for the session, across mounts
@@ -23,7 +23,7 @@ export function createScreenEditor({ selection, isTyping, isMod, isZoomWheel, no
     mount(container, editor) {
       const root = document.createElement('div');
       root.className = 'screen-editor';
-      const cols = createColumns(document);
+      const cols = createColumns(document, { dock: layersDock.get() });
       const stage = document.createElement('div');
       stage.className = 'se-stage';
       const wrap = document.createElement('div');
@@ -46,8 +46,9 @@ export function createScreenEditor({ selection, isTyping, isMod, isZoomWheel, no
         const items = elementMenuItems({ canPaste: clipboard.filled, typeName: p?.typeName, hasDefault: Object.hasOwn(editor.state().defaults ?? {}, p?.type) });
         menu.open(e.clientX, e.clientY, items, (pick) => (pick === 'delete' ? controller.removeSelection() : controller.command(pick)));
       };
+      const dockLayers = (side) => { cols.dock(side); layersDock.set(side); };
       const list = createScreenList(cols.list, { onPick: (id) => controller.selectScreen(id) });
-      const layers = createLayers(cols.layers, { onSelect: (id, mods) => controller.select(id, mods), onMove: (id, parentId, index) => controller.moveElement(id, parentId, index), onContext: openMenu, fold: layerFolds });
+      const layers = createLayers(cols.layers, { onSelect: (id, mods) => controller.select(id, mods), onMove: (id, parentId, index) => controller.moveElement(id, parentId, index), onContext: openMenu, fold: layerFolds, dock: { rects: cols.rects, mark: cols.mark, commit: dockLayers } });
       createPalette(cols.palette, { onAddComponent: (type) => controller.addComponent(type), onAddPattern: (id) => controller.addPattern(id), fold });
       const zoomBar = createZoomBar(stage, { onZoom: (f) => { controller.view.zoomCentre(f); draw(); }, onFit: () => { controller.view.fit(); draw(); } });
       const props = createProperties(cols.props, {

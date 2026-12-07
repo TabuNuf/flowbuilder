@@ -70,6 +70,14 @@ export function layerDrop(root, rowId, fraction, draggedId) {
   return { parentId: found.parent.id, index: siblings.findIndex((c) => c.id === rowId) + (fraction > 2 / 3 ? 1 : 0) };
 }
 
+// The column a point is over: 'left', 'right', or null anywhere else. `rects` are {x, y, w, h} for each column.
+export function dockSide(point, rects) {
+  const inside = (r) => r && point.x >= r.x && point.x <= r.x + r.w && point.y >= r.y && point.y <= r.y + r.h;
+  if (inside(rects.left)) return 'left';
+  if (inside(rects.right)) return 'right';
+  return null;
+}
+
 function locate(node, id, parent = null) {
   if (node.id === id) return parent ? { node, parent } : null;
   for (const child of node.children ?? []) {
@@ -81,13 +89,33 @@ function locate(node, id, parent = null) {
 
 // Thin DOM. onSelect(id | null, {toggle}) for a click (the root row passes null; Shift toggles); onMove(id, parentId, index) for a row drag;
 // onContext(id, event) for a right-click on an element's row (not the root's).
-export function createLayers(host, { onSelect, onMove, onContext, fold = createLayerFolds() }) {
+export function createLayers(host, { onSelect, onMove, onContext, fold = createLayerFolds(), dock = null }) {
   const list = document.createElement('ul');
   list.className = 'se-layers';
   const heading = document.createElement('h3');
   heading.className = 'panel-heading';
   heading.textContent = 'Layers';
   host.append(heading, list);
+  // Dragging the heading shows where the box would dock; releasing over a column docks it there, elsewhere leaves it.
+  if (dock) {
+    heading.classList.add('se-dockable');
+    let held = false;
+    const side = (e) => dockSide({ x: e.clientX, y: e.clientY }, dock.rects());
+    heading.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      held = true;
+      heading.setPointerCapture?.(e.pointerId);
+    });
+    heading.addEventListener('pointermove', (e) => { if (held) dock.mark(side(e)); });
+    heading.addEventListener('pointerup', (e) => {
+      if (!held) return;
+      held = false;
+      const to = side(e);
+      dock.mark(null);
+      if (to) dock.commit(to);
+    });
+    heading.addEventListener('pointercancel', () => { held = false; dock.mark(null); });
+  }
   let last = '';
   let model = { root: null };
   let dragged = null;

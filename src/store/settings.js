@@ -4,11 +4,15 @@ import path from 'node:path';
 
 export const SETTINGS_FILE = '.flowbuilder-settings.json';
 export const APPEARANCES = ['system', 'light', 'dark'];
+export const LAYERS_DOCKS = ['left', 'right'];
 
 // Keeps only the known keys with valid values.
 export function cleanSettings(data) {
-  const appearance = data && typeof data === 'object' ? data.appearance : undefined;
-  return { appearance: APPEARANCES.includes(appearance) ? appearance : 'system' };
+  const given = data && typeof data === 'object' ? data : {};
+  return {
+    appearance: APPEARANCES.includes(given.appearance) ? given.appearance : 'system',
+    layersDock: LAYERS_DOCKS.includes(given.layersDock) ? given.layersDock : 'left',
+  };
 }
 
 export class SettingsStore {

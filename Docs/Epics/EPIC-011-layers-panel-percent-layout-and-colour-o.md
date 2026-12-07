@@ -44,7 +44,7 @@ Source: recording `~/Documents/ScreenCaptures/Bandicam_20261207_071346.mp4` with
 - [x] T-011.7 Split handle between percent siblings (done when: tests show a hit on the shared edge of two % siblings, a drag changing both while their sum stays, the 5 % floor, whole-percent snap, and one undo step; npm test passes)
 - [x] T-011.8 Layer rows fold open and closed (done when: tests show layerRows hiding the children of a folded row, a fold arrow only on rows with children, and selecting a hidden element unfolding its ancestors; npm test passes)
 - [x] T-011.9 Layers in a box of its own (done when: the Screens left column shows the screen list, Layers and the palette as three separate boxes with the panel border; a test of the mount shows three se-box hosts; npm test passes)
-- [ ] T-011.10 Layers box docks left or right (done when: tests show cleanSettings keeping layersDock left or right and defaulting to left, and the dock rule picking a side from a drop point; the box moves on drag in the page; npm test passes)
+- [x] T-011.10 Layers box docks left or right (done when: tests show cleanSettings keeping layersDock left or right and defaulting to left, and the dock rule picking a side from a drop point; the box moves on drag in the page; npm test passes)
 - [ ] T-011.11 Check in play (done when: every check is confirmed, or its failure is a task in this epic)
 
 Added with `doit add`, never by hand (`01-Tasks.md`, The board): a short title, the spec in the description, a Claude task's agent, model and effort in its fields (Tasks, A task for Claude). The last one is "Check in play" for Tabu; the last build task blocks it.

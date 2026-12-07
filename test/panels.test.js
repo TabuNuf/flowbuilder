@@ -353,10 +353,30 @@ test('a folded layer row hides its descendants, only rows with children show an 
 
 test('the left column is three boxes (screen list, Layers, palette) and the right holds the properties box', async () => {
   const { createColumns } = await import('../web/screen-editor/columns.js');
-  const make = () => ({ children: [], className: '', append(...k) { this.children.push(...k); } });
+  const make = () => ({ children: [], className: '', append(...k) { this.children.push(...k); }, replaceChildren(...k) { this.children = k; } });
   const cols = createColumns({ createElement: make });
   assert.equal(cols.left.className, 'se-col', 'the column has no box of its own');
   assert.deepEqual(cols.left.children.map((b) => b.className.split(' ')[0]), ['se-box', 'se-box', 'se-box']);
   assert.deepEqual(cols.left.children, [cols.list, cols.layers, cols.palette]);
   assert.deepEqual(cols.right.children, [cols.props]);
+});
+
+test('the dock rule picks the column under the drop point, and the Layers box moves with a marker at its slot', async () => {
+  const { dockSide } = await import('../web/screen-editor/layers.js');
+  const { createColumns } = await import('../web/screen-editor/columns.js');
+  const rects = { left: { x: 0, y: 0, w: 220, h: 600 }, right: { x: 700, y: 0, w: 260, h: 600 } };
+  assert.equal(dockSide({ x: 100, y: 300 }, rects), 'left');
+  assert.equal(dockSide({ x: 800, y: 10 }, rects), 'right');
+  assert.equal(dockSide({ x: 400, y: 300 }, rects), null, 'the canvas leaves it in place');
+  const make = () => ({ children: [], className: '', append(...k) { this.children.push(...k); }, replaceChildren(...k) { this.children = k; } });
+  const cols = createColumns({ createElement: make });
+  assert.deepEqual(cols.left.children, [cols.list, cols.layers, cols.palette]);
+  cols.mark('right');
+  assert.equal(cols.right.children.at(-1).className, 'se-dock-marker', 'the marker sits below the properties box');
+  cols.dock('right');
+  assert.deepEqual(cols.right.children, [cols.props, cols.layers]);
+  assert.deepEqual(cols.left.children, [cols.list, cols.palette]);
+  cols.mark('left');
+  assert.deepEqual(cols.left.children.map((c) => c.className), ['se-box se-box-list', 'se-dock-marker', 'se-box se-box-palette'], 'between the list and the palette');
+  assert.equal(createColumns({ createElement: make }, { dock: 'right' }).docked, 'right', 'read on mount');
 });

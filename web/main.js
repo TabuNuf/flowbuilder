@@ -20,7 +20,7 @@ const conditionsPanel = createConditionsPanel(); // Flow and Play show the same 
 const selection = createSelection({ editor }); // the screen the modes share
 const shell = createShell({
   container: document.getElementById('app'),
-  modes: [createFlowEditor({ selection, conditionsPanel, isTyping, isMod, isZoomWheel, isFree, isModified: hasModifier, notify }), createScreenEditor({ selection, isTyping, isMod, isZoomWheel, notify }), createPlayMode({ selection, conditionsPanel, isTyping, isModified: hasModifier })],
+  modes: [createFlowEditor({ selection, conditionsPanel, isTyping, isMod, isZoomWheel, isFree, isModified: hasModifier, notify }), createScreenEditor({ selection, isTyping, isMod, isZoomWheel, notify, layersDock: settings.layersDock }), createPlayMode({ selection, conditionsPanel, isTyping, isModified: hasModifier })],
   panels: [createHistoryPanel(), createBinPanel()],
   editor,
 });
