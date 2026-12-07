@@ -350,3 +350,13 @@ test('a folded layer row hides its descendants, only rows with children show an 
   folds.open(ancestorIds(root(), inner));
   assert.equal(layerRows(root(), inner, folds.folded).length, 4, 'selecting the hidden element opens its row');
 });
+
+test('the left column is three boxes (screen list, Layers, palette) and the right holds the properties box', async () => {
+  const { createColumns } = await import('../web/screen-editor/columns.js');
+  const make = () => ({ children: [], className: '', append(...k) { this.children.push(...k); } });
+  const cols = createColumns({ createElement: make });
+  assert.equal(cols.left.className, 'se-col', 'the column has no box of its own');
+  assert.deepEqual(cols.left.children.map((b) => b.className.split(' ')[0]), ['se-box', 'se-box', 'se-box']);
+  assert.deepEqual(cols.left.children, [cols.list, cols.layers, cols.palette]);
+  assert.deepEqual(cols.right.children, [cols.props]);
+});

@@ -4,6 +4,7 @@ import { ScreenController } from './controller.js';
 import { createScreenList, createProperties } from './panels.js';
 import { renderScreen } from '../wireframe/index.js';
 import { handlePoints } from './geometry.js';
+import { createColumns } from './columns.js';
 import { createLayers, createLayerFolds } from './layers.js';
 import { createElementMenu, elementMenuItems } from './element-menu.js';
 import { wheelFactor, zoomKey } from '../viewport/index.js';
@@ -22,19 +23,16 @@ export function createScreenEditor({ selection, isTyping, isMod, isZoomWheel, no
     mount(container, editor) {
       const root = document.createElement('div');
       root.className = 'screen-editor';
-      const side = document.createElement('aside');
-      side.className = 'se-side';
+      const cols = createColumns(document);
       const stage = document.createElement('div');
       stage.className = 'se-stage';
       const wrap = document.createElement('div');
       wrap.className = 'se-canvas-wrap';
       const canvas = document.createElement('div');
       canvas.className = 'se-canvas';
-      const aside = document.createElement('aside');
-      aside.className = 'se-side se-right';
       wrap.append(canvas);
       stage.append(wrap);
-      root.append(side, stage, aside);
+      root.append(cols.left, stage, cols.right);
       container.append(root);
 
       const getSize = () => ({ w: Math.max(wrap.clientWidth - 32, 1), h: Math.max(wrap.clientHeight - 32, 1) }); // inside the border, less the padding
@@ -48,11 +46,11 @@ export function createScreenEditor({ selection, isTyping, isMod, isZoomWheel, no
         const items = elementMenuItems({ canPaste: clipboard.filled, typeName: p?.typeName, hasDefault: Object.hasOwn(editor.state().defaults ?? {}, p?.type) });
         menu.open(e.clientX, e.clientY, items, (pick) => (pick === 'delete' ? controller.removeSelection() : controller.command(pick)));
       };
-      const list = createScreenList(side, { onPick: (id) => controller.selectScreen(id) });
-      const layers = createLayers(side, { onSelect: (id, mods) => controller.select(id, mods), onMove: (id, parentId, index) => controller.moveElement(id, parentId, index), onContext: openMenu, fold: layerFolds });
-      createPalette(side, { onAddComponent: (type) => controller.addComponent(type), onAddPattern: (id) => controller.addPattern(id), fold });
+      const list = createScreenList(cols.list, { onPick: (id) => controller.selectScreen(id) });
+      const layers = createLayers(cols.layers, { onSelect: (id, mods) => controller.select(id, mods), onMove: (id, parentId, index) => controller.moveElement(id, parentId, index), onContext: openMenu, fold: layerFolds });
+      createPalette(cols.palette, { onAddComponent: (type) => controller.addComponent(type), onAddPattern: (id) => controller.addPattern(id), fold });
       const zoomBar = createZoomBar(stage, { onZoom: (f) => { controller.view.zoomCentre(f); draw(); }, onFit: () => { controller.view.fit(); draw(); } });
-      const props = createProperties(aside, {
+      const props = createProperties(cols.props, {
         onSize: (v) => controller.setSize(v),
         onLabel: (id, text) => controller.setLabel(id, text),
         onType: (id, type) => controller.setType(id, type),
