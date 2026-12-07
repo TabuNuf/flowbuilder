@@ -312,3 +312,17 @@ test('Tab and Shift-Tab step through the panel fields in reading order and stay 
   rebuild();
   assert.equal(doc.activeElement.dataset.field, 'type', 'a rebuild keeps the focused field (Enter commits)');
 });
+
+test('colour field splits #rrggbbaa into picker hex and opacity percent, and combines them back', async () => {
+  const { splitColour, combineColour, colourField } = await import('../web/colour-field/index.js');
+  assert.deepEqual(splitColour('#aabbcc'), { hex: '#aabbcc', opacity: 100 });
+  assert.deepEqual(splitColour('#aabbcc80'), { hex: '#aabbcc', opacity: 50 });
+  assert.deepEqual(splitColour('#aabbcc00'), { hex: '#aabbcc', opacity: 0 });
+  assert.deepEqual(splitColour(null), { hex: null, opacity: 100 });
+  assert.equal(combineColour('#AABBCC', 100), '#aabbcc');
+  assert.equal(combineColour('#aabbcc', 50), '#aabbcc7f');
+  assert.equal(combineColour('#aabbcc', 0), '#aabbcc00');
+  assert.equal(combineColour('#aabbcc', '40'), '#aabbcc66');
+  assert.equal(colourField('#aabbcc80', '#fdfbf6').shown, '#aabbcc');
+  assert.equal(combineColour(splitColour('#aabbcc33').hex, splitColour('#aabbcc33').opacity), '#aabbcc33');
+});
