@@ -65,6 +65,7 @@ const CASES = {
   placeElement: (c) => [c.main, c.label, 'root', 0],
   setElementUnit: (c) => [c.main, c.label, '%', { box: { w: 100, h: 40 }, parent: { w: 400, h: 200 } }],
   setElementsUnit: (c) => [c.main, [{ id: c.label, measure: { box: { w: 100, h: 40 }, parent: { w: 400, h: 200 } } }], '%'],
+  resizeSplit: (c) => [c.main, [{ id: c.label, style: { width: '40%' } }]],
   setElementStyle: (c) => [c.main, c.label, { flexGrow: 1, marginTop: 8 }],
   setElementsStyle: (c) => [c.main, [c.label, c.button], { flexGrow: 2 }],
   arrowElements: (c) => [c.main, [{ id: c.label, x: 3, y: 4 }, { id: c.ed.addElement(c.main, 'panel').id, parentId: 'root', index: 0 }]],

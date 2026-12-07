@@ -98,16 +98,16 @@ export class ScreenController {
       root,
       selected: [...this.selected],
       dragging: this.#pointer.dragging,
-      cursor: this.#pointer.panning ? 'grabbing' : this.#space ? 'grab' : null,
+      cursor: this.#pointer.panning ? 'grabbing' : this.#space ? 'grab' : this.#pointer.cursor,
       props: this.properties(),
       layout: this.layout(),
     };
   }
 
   // What draws over the laid-out tree, from the measured boxes: the selection's corner handles and a relative drag's
-  // insertion line ({x, y, w, h}, w or h 0). Every selected element has its handles.
+  // insertion line ({x, y, w, h}, w or h 0) and a split drag's label ({x, y, text}). Every selected element has its handles.
   overlay() {
-    return { handles: this.selected.map((id) => this.#boxes[id]).filter(Boolean), insertion: this.#pointer.insertion() || this.#drops.line };
+    return { handles: this.selected.map((id) => this.#boxes[id]).filter(Boolean), insertion: this.#pointer.insertion() || this.#drops.line, split: this.#pointer.splitLabel() };
   }
 
   // The properties panel's content for the selection; null when nothing is selected, the shared fields for several.

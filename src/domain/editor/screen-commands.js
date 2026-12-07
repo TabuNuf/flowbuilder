@@ -84,6 +84,11 @@ export const SCREEN_COMMANDS = {
     label: (m, screenId, items, unit) => (items.length === 1 ? `Set unit of ${quote(elementLabel(m, screenId, items[0].id))} to ${unit}` : `Set unit of group to ${unit}`),
     act: ({ screens }, screenId, items, unit) => each(items, (i) => screens.setElementUnit(screenId, i.id, unit, i.measure)),
   },
+  // The split handle: `steps` is [{id, style}], the two siblings' new sizes, as one entry.
+  resizeSplit: {
+    label: () => 'Resize split',
+    act: ({ screens }, screenId, steps) => each(steps, (s) => screens.setElementStyle(screenId, s.id, s.style)),
+  },
   setTypeDefault: {
     label: (m, type) => `Use as default for ${COMPONENTS[type]?.name ?? type}`,
     act: ({ screens }, type, style) => screens.setTypeDefault(type, style),

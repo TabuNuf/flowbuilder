@@ -107,11 +107,11 @@ export function arrowCommand(root, boxes, id, key, shift) {
 }
 
 // The tree as a running gesture shows it: the element's style with the gesture's settings over it.
-export function previewTree(root, id, style) {
-  if (!style) return root;
-  const walk = (node) => (node.id === id
-    ? { ...node, style: { ...node.style, ...style } }
-    : { ...node, children: (node.children ?? []).map(walk) });
+export const previewTree = (root, id, style) => (style ? previewTrees(root, { [id]: style }) : root);
+
+// The same for several elements at once: `styles` is id -> style.
+export function previewTrees(root, styles) {
+  const walk = (node) => ({ ...node, ...(styles[node.id] ? { style: { ...node.style, ...styles[node.id] } } : {}), children: (node.children ?? []).map(walk) });
   return walk(root);
 }
 

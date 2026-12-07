@@ -89,6 +89,14 @@ export function createScreenEditor({ selection, isTyping, isMod, isZoomWheel, no
             canvas.append(grip);
           }
         }
+        if (over.split) {
+          const label = document.createElement('div');
+          label.className = 'se-split-label';
+          Object.assign(label.style, { left: `${over.split.x}px`, top: `${over.split.y}px` });
+          label.style.setProperty('--k', String(1 / k));
+          label.textContent = over.split.text;
+          canvas.append(label);
+        }
         if (over.insertion) {
           // A line of a few page pixels whatever the scale, centred on the drop place.
           const { x, y, w, h } = over.insertion;

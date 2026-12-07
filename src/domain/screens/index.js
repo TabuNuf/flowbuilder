@@ -12,6 +12,7 @@ import { ROOT_ID, flatten, locate, findElement, insertAt } from './tree.js';
 export { COMPONENTS, CLICKABLE_TYPES, SIZE_PRESETS, DEFAULT_SIZE, PATTERNS };
 export { STYLE, STYLE_KEYS, ROOT_STYLE_KEYS, parseLength, checkStyle, styleDefault, resolveStyle };
 export { ROOT_ID, flatten, findElement };
+export { isShare };
 
 const copy = (value) => JSON.parse(JSON.stringify(value));
 const emptyRoot = () => ({ id: ROOT_ID, type: 'screen', style: {}, children: [] });

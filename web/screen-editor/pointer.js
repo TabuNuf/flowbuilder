@@ -6,6 +6,7 @@
 import { hitHandle } from './geometry.js';
 import { pickAt, stepIn } from './hits.js';
 import { startGesture, previewTree } from './drag.js';
+import { hitSplit, splitGesture, splitCursor } from './split.js';
 
 const THRESHOLD = 3; // page pixels a press must travel before it is a drag
 const DOUBLE_MS = 500; // two presses on one element this close in time are a double press
@@ -16,6 +17,8 @@ export class CanvasPointer {
   #host;
   #press = null; // { start, moved, id, gesture } while the pointer is down, or { pan, last } while it pans
   #lastPress = null; // { id, p, time } of the last plain press on an element, for the double press
+  #hover = null; // the split under the idle pointer, for its cursor
+  #split = null; // the split a press began on
 
   constructor(host) { this.#host = host; }
 
@@ -25,10 +28,30 @@ export class CanvasPointer {
   // A selection made elsewhere (the layer tree, a command) is never the first half of a double press.
   forget() { this.#lastPress = null; }
 
-  // The tree as a running move or resize shows it.
+  // The tree as a running move, resize or split shows it.
   preview(root) {
     const d = this.#press;
-    return root && d?.moved && d.gesture ? previewTree(root, d.id, d.gesture.style()) : root;
+    if (!root || !d?.moved || !d.gesture) return root;
+    return d.gesture.tree ? d.gesture.tree(root) : previewTree(root, d.id, d.gesture.style());
+  }
+
+  // col-resize or row-resize over a split handle (hovered or dragged); null elsewhere.
+  get cursor() { return splitCursor(this.#split ?? this.#hover); }
+
+  // A running split drag's edge and both values, {x, y, text}; null otherwise.
+  splitLabel() {
+    const d = this.#press;
+    return d?.moved && d.gesture?.label ? d.gesture.label() : null;
+  }
+
+  // The split handle under a point, unless a selected element's corner handle is there (it wins).
+  #splitAt(p) {
+    const h = this.#host;
+    const root = h.root();
+    if (!root) return null;
+    const boxes = h.boxes();
+    if (h.selected().some((id) => boxes[id] && hitHandle(boxes[id], p.x, p.y, h.scale()))) return null;
+    return hitSplit(root, boxes, p, h.scale());
   }
 
   // A relative drag's insertion line, or null.
@@ -59,6 +82,14 @@ export class CanvasPointer {
       h.changed();
       return;
     }
+    const split = shift ? null : this.#splitAt(p);
+    if (split) {
+      this.#lastPress = null;
+      this.#split = split;
+      this.#press = { start: p, moved: false, id: split.a.id, gesture: splitGesture(root, boxes, split) };
+      h.changed();
+      return;
+    }
     const hit = pickAt(root, boxes, p, current);
     if (shift) {
       this.#lastPress = null;
@@ -86,7 +117,12 @@ export class CanvasPointer {
 
   move(p, page = null) {
     const d = this.#press;
-    if (!d) return;
+    if (!d) {
+      const split = this.#splitAt(p);
+      const key = (s) => (s ? `${s.a.id}:${s.b.id}` : null);
+      if (key(split) !== key(this.#hover)) { this.#hover = split; this.#host.changed(); }
+      return;
+    }
     if (d.pan) {
       if (!page) return;
       this.#host.pan(page.x - d.last.x, page.y - d.last.y);
@@ -106,6 +142,8 @@ export class CanvasPointer {
   up() {
     const d = this.#press;
     this.#press = null;
+    this.#split = null;
+    this.#hover = null;
     if (d?.moved && !d.pan) {
       this.#lastPress = null; // a drag is not the first half of a double press
       this.#host.run(d.gesture?.command());
