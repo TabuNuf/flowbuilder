@@ -3,7 +3,8 @@
 In short: the drift the EPIC-009 close audit found, fixed before the next release.
 Why it exists: the EPIC-009 audit, 2026-12-06, found a shared module styled by another module's stylesheet and a colour check written twice; neither breaks a rule outright yet.
 
-Status: Active
+Status: Done
+Closed: 2026-12-07
 Design: none (Architecture.md, Docs/ProjectStandards.md)
 
 ## Findings
