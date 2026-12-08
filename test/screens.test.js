@@ -27,7 +27,7 @@ const el = (screens, screenId, id) => findElement(root(screens, screenId), id);
 
 test('a new screen node gets a 1920 x 1080 screen with an empty root; removing the node removes the screen', () => {
   const { flow, screens, main } = setup();
-  assert.deepEqual(screens.get(main), { size: { w: 1920, h: 1080 }, root: { id: 'root', type: 'screen', style: {}, children: [] } });
+  assert.deepEqual(screens.get(main), { size: { w: 1920, h: 1080 }, root: { id: 'root', type: 'screen', style: {}, own: [], children: [] } });
   const other = flow.addNode('screen').id;
   screens.sync(flow);
   assert.deepEqual(screens.ids(), [main, other]);
@@ -175,13 +175,14 @@ test('placeElement reorders and reparents, ending at the index among its new sib
   assert.deepEqual(screens.toJSON(), before, 'a refused place changes nothing');
 });
 
-test('setElementStyle stores only non-default values, clears with null, and refuses a bad value whole', () => {
+test('setElementStyle stores only values that differ from the inherited ones, clears with null, and refuses a bad value whole', () => {
   const { screens, main } = setup();
   const id = screens.addElement(main, 'panel').id;
   assert.equal(screens.setElementStyle(main, id, { position: 'absolute', left: '10px', top: '25%', flexDirection: 'row', flexGrow: 2 }).ok, true);
   assert.deepEqual(el(screens, main, id).style, { position: 'absolute', left: 10, top: '25%', width: 400, height: 300, flexDirection: 'row', flexGrow: 2 });
   assert.equal(screens.setElementStyle(main, id, { flexDirection: 'column', left: null, width: 'auto' }).ok, true);
-  assert.deepEqual(el(screens, main, id).style, { position: 'absolute', top: '25%', height: 300, flexGrow: 2 }, 'defaults and cleared keys are not stored');
+  assert.deepEqual(el(screens, main, id).style, { position: 'absolute', top: '25%', width: 'auto', height: 300, flexGrow: 2 });
+  assert.deepEqual(el(screens, main, id).own, ['position', 'top', 'width', 'flexGrow'], 'auto differs from the catalogue width, so it is stored; defaults and cleared keys are not');
   const before = screens.toJSON();
   for (const bad of [{ top: 5, flexWrap: 'sideways' }, { width: 'big' }, { width: -4 }, { paddingLeft: 'auto' }, { flexShrink: -1 }, { gap: 8 }, { gap: null }, null]) {
     assert.equal(screens.setElementStyle(main, id, bad).ok, false, JSON.stringify(bad));
@@ -330,7 +331,7 @@ test('a binned layout can be put back and survives sync; a nested tree round-tri
   const panel = screens.addElement(main, 'panel').id;
   screens.addElement(main, 'heading', { parentId: panel, label: 'Title' });
   screens.setElementStyle(main, panel, { position: 'absolute', right: '10%', flexDirection: 'row' });
-  const { binId } = flow.removeNode(main, screens.get(main));
+  const { binId } = flow.removeNode(main, screens.layout(main));
   screens.sync(flow);
   assert.equal(screens.get(main), null);
   const res = flow.restore(binId);
@@ -349,7 +350,7 @@ test('a binned layout can be put back and survives sync; a nested tree round-tri
   assert.throws(() => ScreenSet.fromJSON({ screens: { s: { size: { w: 1, h: 1 } } } }));
   assert.throws(() => ScreenSet.fromJSON({ screens: { s: { size: { w: 1, h: 1 }, root: { id: 'x', type: 'screen' } } } }));
   const filled = ScreenSet.fromJSON({ screens: { s: { size: { w: 1, h: 1 }, root: { id: 'root', type: 'screen', children: [{ id: 'e1', type: 'label', label: 'A' }] } } } });
-  assert.deepEqual(filled.get('s').root.children[0], { id: 'e1', type: 'label', label: 'A', style: {}, children: [] }, 'missing style and children are filled in');
+  assert.deepEqual(filled.layout('s').root.children[0], { id: 'e1', type: 'label', label: 'A', style: {}, children: [] }, 'missing style and children are filled in');
 });
 
 test('an old-form file is reflowed: root children by y then x, px sizes, one group per old groupId, ids continuing from seq', () => {
@@ -357,7 +358,7 @@ test('an old-form file is reflowed: root children by y then x, px sizes, one gro
   const { size, root: r } = set.get('s1');
   assert.deepEqual(size, { w: 1280, h: 720 });
   assert.deepEqual(r.children.map((e) => e.id), ['e3', 'e9', 'e1']);
-  assert.deepEqual(r.children[0], { id: 'e3', type: 'heading', label: 'Title', style: { width: 320, height: 44 }, children: [] });
+  assert.deepEqual(r.children[0], { id: 'e3', type: 'heading', label: 'Title', style: { width: 320, height: 44 }, own: [], children: [] }, 'a size equal to the catalogue is not kept as its own');
   const group = r.children[1];
   assert.equal(group.type, 'visualElement');
   assert.deepEqual(group.children.map((e) => e.id), ['e5', 'e4', 'e6'], 'y then x inside the group');
@@ -386,7 +387,7 @@ test('a saved group loads as a visual element, in fromJSON and put', () => {
   assert.equal(set.get('s2').root.children[0].type, 'visualElement');
 });
 
-test('borderColor and color are colours like backgroundColor: appearance, #rrggbb lower-cased, cleared by null, kept by type defaults', () => {
+test('borderColor and color are colours like backgroundColor: appearance, #rrggbb lower-cased, cleared by null, kept by standards', () => {
   for (const [key, name] of [['backgroundColor', 'Fill'], ['borderColor', 'Line'], ['color', 'Text']]) {
     assert.deepEqual([STYLE[key].kind, STYLE[key].group, STYLE[key].name], ['color', 'appearance', name]);
   }
@@ -398,12 +399,14 @@ test('borderColor and color are colours like backgroundColor: appearance, #rrggb
   assert.equal(screens.setElementStyle(main, id, { borderColor: '#AA0000', color: '#00BB00' }).ok, true);
   assert.deepEqual([el(screens, main, id).style.borderColor, el(screens, main, id).style.color], ['#aa0000', '#00bb00']);
   assert.match(screens.setElementStyle(main, id, { color: 'green' }).reason, /^Text colour/);
-  assert.equal(screens.setTypeDefault('positive', { ...el(screens, main, id).style, backgroundColor: '#112233' }).ok, true);
-  assert.deepEqual(screens.defaults().positive, { ...screens.defaults().positive, backgroundColor: '#112233', borderColor: '#aa0000', color: '#00bb00' });
+  assert.equal(screens.setStandard('positive', { ...el(screens, main, id).style, backgroundColor: '#112233' }).ok, true);
+  assert.deepEqual(screens.standards().positive, { backgroundColor: '#112233', borderColor: '#aa0000', color: '#00bb00' });
   const fresh = screens.addElement(main, 'positive').id;
-  assert.equal(el(screens, main, fresh).style.borderColor, '#aa0000', 'a new element of the type starts with the colours');
+  assert.equal(el(screens, main, fresh).style.borderColor, '#aa0000', 'a new element of the type follows the colours');
+  assert.deepEqual(el(screens, main, id).own, [], 'own colours equal to the standard are dropped');
+  assert.equal(screens.setElementStyle(main, id, { borderColor: '#000000' }).ok, true);
   assert.equal(screens.setElementStyle(main, id, { borderColor: null }).ok, true);
-  assert.equal('borderColor' in el(screens, main, id).style, false);
+  assert.equal(el(screens, main, id).style.borderColor, '#aa0000', 'null clears the own colour, so the standard shows');
 });
 
 test('backgroundColor takes #rrggbb (lower-cased), is refused otherwise and cleared by null', () => {
@@ -435,7 +438,7 @@ test('setting an element to relative clears its offsets; loading drops stored of
   const data = screens.toJSON();
   findElement(data.screens[main].root, id).style = { left: 7, top: 8 };
   const loaded = ScreenSet.fromJSON(data);
-  assert.deepEqual(el(loaded, main, id).style, {});
+  assert.deepEqual(findElement(loaded.layout(main).root, id).style, {});
 });
 
 test('pasteElements puts copies with new ids at an index, into another screen too; a generated element pastes plain', () => {
@@ -483,29 +486,79 @@ test('duplicateElements copies each element with its children as its next siblin
   assert.equal(screens.duplicateElements(main, ['nope']).ok, false);
 });
 
-test('a type default is used by a new element and a generated button; placed ones and pattern pieces stay; reset clears; it round-trips', () => {
+test('a standard restyles placed, new and generated elements; own settings and pattern pieces keep theirs; it round-trips', () => {
   const { flow, screens, main } = setup();
   const placed = screens.addElement(main, 'button').id;
-  assert.equal(screens.setTypeDefault('button', { margin: 12, paddingLeft: 7, position: 'absolute', left: 5, width: 222 }).ok, true);
-  const defaults = screens.defaults().button;
-  assert.equal(defaults.position, undefined);
-  assert.equal(defaults.left, undefined);
-  assert.equal(defaults.width, 222);
-  const fresh = screens.addElement(main, 'button').id;
-  assert.equal(el(screens, main, fresh).style.width, 222);
-  assert.equal(el(screens, main, fresh).style.margin, defaults.margin);
-  assert.notEqual(el(screens, main, placed).style.width, 222, 'a placed element stays');
+  const kept = screens.addElement(main, 'button').id;
+  screens.setElementStyle(main, kept, { width: 150 });
+  screens.insertPattern(main, 'confirmDialog');
+  assert.equal(screens.setStandard('button', { marginTop: 12, paddingLeft: 7, position: 'absolute', left: 5, width: 222, height: 48 }).ok, true);
+  assert.deepEqual(screens.standards().button, { width: 222, marginTop: 12, paddingLeft: 7 }, 'no position, offsets or catalogue values');
+  assert.equal(el(screens, main, placed).style.width, 222, 'a placed element follows the standard');
+  assert.equal(el(screens, main, placed).style.paddingLeft, 7);
+  assert.deepEqual(el(screens, main, placed).own, []);
+  assert.equal(el(screens, main, kept).style.width, 150, 'an own setting is kept');
+  assert.equal(el(screens, main, kept).style.marginTop, 12, 'and the rest follows');
+  assert.equal(el(screens, main, screens.addElement(main, 'button').id).style.width, 222);
   addAction(flow, main, 'Go');
   screens.sync(flow);
-  assert.equal(kids(screens, main).at(-1).style.width, 222, 'a generated button starts with it');
+  assert.equal(kids(screens, main).at(-1).style.width, 222, 'a generated button follows it');
   const loaded = ScreenSet.fromJSON(JSON.parse(JSON.stringify(screens.toJSON())));
-  assert.deepEqual(loaded.defaults(), screens.defaults());
-  assert.equal(screens.setTypeDefault('nonsense', {}).ok, false);
-  assert.equal(screens.setTypeDefault('button', { width: 'wide' }).ok, false);
-  assert.equal(screens.clearTypeDefault('button').ok, true);
-  assert.equal(screens.clearTypeDefault('button').ok, false);
-  assert.equal('defaults' in screens.toJSON(), false);
-  assert.equal(el(screens, main, screens.addElement(main, 'button').id).style.width, COMPONENTS.button.style.width);
+  assert.deepEqual(loaded.standards(), screens.standards());
+  assert.equal(findElement(screens.layout(main).root, placed).style.width, undefined, 'the file holds own settings only');
+  assert.equal(screens.setStandard('nonsense', {}).ok, false);
+  assert.equal(screens.setStandard('button', { width: 'wide' }).ok, false);
+  assert.equal(screens.clearStandard('button').ok, true);
+  assert.equal(screens.clearStandard('button').ok, false);
+  assert.equal('standards' in screens.toJSON(), false);
+  assert.equal(el(screens, main, placed).style.width, COMPONENTS.button.style.width, 'back to the catalogue');
+  assert.equal(el(screens, main, kept).style.width, 150);
+});
+
+test('a pattern piece keeps the pattern layout as its own and follows the standard for the rest', () => {
+  const { screens, main } = setup();
+  const dialog = screens.insertPattern(main, 'confirmDialog').id;
+  const heading = kids(screens, main, dialog)[0];
+  assert.deepEqual(heading.own, ['width', 'marginBottom']);
+  assert.equal(screens.setStandard('heading', { width: 100, color: '#123456' }).ok, true);
+  const after = kids(screens, main, dialog)[0];
+  assert.deepEqual([after.style.width, after.style.color], [432, '#123456']);
+});
+
+test('a value equal to UI Toolkit default is stored when the standard differs; one equal to the standard is not', () => {
+  const { screens, main } = setup();
+  screens.setStandard('panel', { paddingLeft: 10 });
+  const id = screens.addElement(main, 'panel').id;
+  assert.equal(screens.setElementStyle(main, id, { paddingLeft: 0 }).ok, true);
+  assert.deepEqual(el(screens, main, id).own, ['paddingLeft']);
+  assert.equal(screens.setElementStyle(main, id, { paddingLeft: 10 }).ok, true);
+  assert.deepEqual(el(screens, main, id).own, []);
+});
+
+test('resetToStandard clears own settings but position and offsets; the root and unknown ids are refused', () => {
+  const { screens, main } = setup();
+  screens.setStandard('button', { width: 222 });
+  const id = screens.addElement(main, 'button').id;
+  screens.setElementStyle(main, id, { position: 'absolute', left: 8, top: 16, width: 90, color: '#ff0000' });
+  assert.equal(screens.resetToStandard(main, [id]).ok, true);
+  assert.deepEqual(el(screens, main, id).own, ['position', 'left', 'top']);
+  assert.equal(el(screens, main, id).style.width, 222);
+  assert.equal(screens.resetToStandard(main, ['root']).ok, false);
+  assert.equal(screens.resetToStandard(main, ['nope']).ok, false);
+  assert.equal(screens.resetToStandard('nope', [id]).ok, false);
+});
+
+test('an old file: defaults load as standards, and own values equal to the inherited ones are dropped', () => {
+  const { screens, main } = setup();
+  const id = screens.addElement(main, 'button').id;
+  const data = screens.toJSON();
+  data.defaults = { button: { width: 222, paddingLeft: 7 } };
+  findElement(data.screens[main].root, id).style = { width: 222, height: 48, paddingLeft: 9, marginTop: 0 };
+  const loaded = ScreenSet.fromJSON(data);
+  assert.deepEqual(loaded.standards(), { button: { width: 222, paddingLeft: 7 } });
+  assert.deepEqual(findElement(loaded.layout(main).root, id).style, { paddingLeft: 9 });
+  assert.equal('defaults' in loaded.toJSON(), false);
+  assert.deepEqual(loaded.toJSON().standards, { button: { width: 222, paddingLeft: 7 } });
 });
 
 test('colours take #rrggbbaa: lower-cased, ff alpha stored as #rrggbb, malformed refused, kept as given for drawing', async () => {
@@ -557,7 +610,7 @@ test('switching the unit converts width and height from the box in one step; aut
   const measure = { box: { w: 240, h: 99.6 }, parent: { w: 720, h: 300 } };
   assert.equal(screens.setElementUnit(main, id, '%', measure).ok, true);
   assert.equal(el(screens, main, id).style.width, '33.33%');
-  assert.equal(el(screens, main, id).style.height, undefined);
+  assert.equal(el(screens, main, id).style.height, 'auto');
   assert.equal(screens.setElementUnit(main, id, 'px', { box: { w: 360.4, h: 50 }, parent: measure.parent }).ok, true);
   assert.equal(el(screens, main, id).style.width, 360);
   assert.equal(el(screens, main, id).unit, undefined);
@@ -565,17 +618,23 @@ test('switching the unit converts width and height from the box in one step; aut
   assert.equal(screens.setElementUnit(main, id, '%', { box: { w: 0, h: 0 }, parent: measure.parent }).ok, false);
 });
 
-test('a new relative visual element is in %, other elements in px, and a type default keeps the unit', () => {
+test('a new relative visual element is in %, other elements in px, and the unit resolves through the standard', () => {
   const { screens, main } = setup();
   const v = screens.addElement(main, 'visualElement').id;
   assert.equal(el(screens, main, v).unit, '%');
   assert.equal(el(screens, main, screens.addElement(main, 'button').id).unit, undefined);
-  assert.equal(screens.setTypeDefault('panel', { width: 50, unit: '%' }).ok, true);
-  assert.equal(el(screens, main, screens.addElement(main, 'panel').id).unit, '%');
-  assert.equal(screens.setTypeDefault('visualElement', { width: 90 }).ok, true);
+  assert.equal(screens.setStandard('panel', { width: 50, unit: '%' }).ok, true);
+  const p = screens.addElement(main, 'panel').id;
+  assert.equal(el(screens, main, p).unit, '%');
+  assert.equal(el(screens, main, p).own.includes('unit'), false, 'the unit comes from the standard');
+  assert.equal(screens.setElementUnit(main, p, 'px', { box: { w: 100, h: 50 }, parent: { w: 400, h: 400 } }).ok, true);
+  assert.equal(el(screens, main, p).unit, undefined);
+  assert.equal(findElement(screens.layout(main).root, p).unit, 'px', 'px over a standard in % is stored');
+  assert.equal(screens.setStandard('visualElement', { width: 90 }).ok, true);
   const w = screens.addElement(main, 'visualElement').id;
   assert.equal(el(screens, main, w).unit, undefined);
-  assert.equal(ScreenSet.fromJSON(screens.toJSON()).defaults().panel.unit, '%');
+  assert.equal(el(screens, main, v).unit, '%', 'an own unit is kept');
+  assert.equal(ScreenSet.fromJSON(screens.toJSON()).standards().panel.unit, '%');
 });
 
 const shareOf = (screens, main, id, key = 'width') => el(screens, main, id).style[key];

@@ -50,12 +50,12 @@ export function duplicateNodes(flow, screens, ids = [], areaIds = []) {
 // The screen's layout under the copy's id: elements pasted with new ids, then a generated element given back the copy of its
 // action. One whose action was not copied stays plain, as a paste leaves it.
 function copyLayout(screens, fromId, toId, map) {
-  const layout = screens.get(fromId);
+  const layout = screens.layout(fromId);
   if (!layout) return { ok: true };
   const put = screens.put(toId, { size: layout.size, root: { ...layout.root, children: [] } });
   if (!put.ok || !layout.root.children.length) return put;
   const pasted = screens.pasteElements(toId, layout.root.children, { parentId: ROOT_ID });
   if (!pasted.ok) return pasted;
-  const before = flatten(layout.root), after = flatten(screens.get(toId).root);
+  const before = flatten(layout.root), after = flatten(screens.layout(toId).root);
   return each(before.map((e, i) => [e, after[i]]).filter(([e]) => map[e.actionId]), ([e, made]) => screens.setElementAction(toId, made.id, map[e.actionId]));
 }

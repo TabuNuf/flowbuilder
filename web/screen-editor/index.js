@@ -43,7 +43,7 @@ export function createScreenEditor({ selection, isTyping, isMod, isZoomWheel, no
         controller.select(id);
         if (controller.selectedId !== id) return;
         const p = controller.properties();
-        const items = elementMenuItems({ canPaste: clipboard.filled, typeName: p?.typeName, hasDefault: Object.hasOwn(editor.state().defaults ?? {}, p?.type) });
+        const items = elementMenuItems({ canPaste: clipboard.filled, typeName: p?.typeName, hasDefault: Object.hasOwn(editor.state().standards ?? {}, p?.type) });
         menu.open(e.clientX, e.clientY, items, (pick) => (pick === 'delete' ? controller.removeSelection() : controller.command(pick)));
       };
       const dockLayers = (side) => { cols.dock(side); layersDock.set(side); };

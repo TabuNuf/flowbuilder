@@ -79,8 +79,9 @@ const CASES = {
   setElementType: (c) => [c.main, c.button, 'positive'],
   removeElement: (c) => [c.main, c.label],
   linkElement: (c) => [c.main, c.ed.addElement(c.main, 'button', { label: 'Plain' }).id, c.game],
-  setTypeDefault: (c) => ['button', { width: 321 }],
-  clearTypeDefault: (c) => { c.ed.setTypeDefault('button', { width: 321 }); return ['button']; },
+  setStandard: (c) => ['button', { width: 321 }],
+  clearStandard: (c) => { c.ed.setStandard('button', { width: 321 }); return ['button']; },
+  resetToStandard: (c) => { c.ed.setElementStyle(c.main, c.label, { width: 77 }); return [c.main, [c.label]]; },
 };
 
 test('every command has a test case', () => {
@@ -421,30 +422,64 @@ test('removeElement on a generated element deletes its action in the same step',
   assert.equal(elementsOf(ed, main).some((e) => e.id === button), true);
 });
 
-test('setTypeDefault and clearTypeDefault are one undo step each and are saved with the file', () => {
+test('setStandard and clearStandard are one undo step each, restyle placed elements and are saved with the file', () => {
   const ed = new Editor();
   const main = ed.addNode('screen', { name: 'Main' }).id;
   const btn = ed.addElement(main, 'button').id;
+  const other = ed.addElement(main, 'button').id;
+  ed.setElementStyle(main, other, { height: 60 });
   ed.setElementStyle(main, btn, { width: 222 });
   const before = ed.entries().length;
-  assert.equal(ed.setTypeDefault('button', ed.state().screens[main].root.children[0].style).ok, true);
+  const source = ed.state().screens[main].root.children[0];
+  assert.equal(ed.setStandard('button', { ...source.style, unit: source.unit }).ok, true);
   assert.equal(ed.entries().length, before + 1);
-  assert.equal(ed.toJSON().screens.defaults.button.width, 222);
-  assert.equal(ed.state().screens[main].root.children.length, 1);
-  const next = ed.addElement(main, 'button').id;
+  assert.equal(ed.entries().at(-1), 'Set as standard for Button');
+  assert.equal(ed.toJSON().screens.standards.button.width, 222);
+  const [a, b] = ed.state().screens[main].root.children;
+  assert.deepEqual(a.own, [], 'the source element now follows its standard');
+  assert.deepEqual([b.style.width, b.style.height, b.own], [222, 60, ['height']], 'a placed element is restyled and keeps its own height');
+  assert.deepEqual(ed.state().standards, { button: { width: 222 } });
+  ed.undo();
+  assert.equal(ed.state().standards.button, undefined);
+  assert.equal(ed.state().screens[main].root.children[1].style.width, 200, 'undo restyles back');
+  assert.equal(ed.state().screens[main].root.children[0].style.width, 222, 'and gives the source its own width back');
+  ed.redo();
   assert.equal(ed.state().screens[main].root.children[1].style.width, 222);
-  ed.undo();
-  ed.undo();
-  assert.equal(ed.state().defaults.button, undefined);
-  ed.redo();
-  ed.redo();
-  assert.equal(ed.clearTypeDefault('button').ok, true);
-  assert.equal('defaults' in ed.toJSON().screens, false);
+  assert.equal(ed.clearStandard('button').ok, true);
+  assert.equal(ed.entries().at(-1), 'Reset standard for Button');
+  assert.equal('standards' in ed.toJSON().screens, false);
+  ed.setStandard('button', { width: 222 });
   const round = new Editor();
-  ed.setTypeDefault('button', { width: 222 });
   round.load(ed.toJSON());
-  assert.equal(round.state().defaults.button.width, 222);
-  assert.ok(next);
+  assert.equal(round.state().standards.button.width, 222);
+  assert.equal('defaults' in round.state(), false);
+});
+
+test('resetToStandard is one undo step named "Reset to standard"', () => {
+  const ed = new Editor();
+  const main = ed.addNode('screen', { name: 'Main' }).id;
+  const btn = ed.addElement(main, 'button').id;
+  ed.setElementStyle(main, btn, { width: 90, color: '#ff0000' });
+  assert.equal(ed.resetToStandard(main, [btn]).ok, true);
+  assert.equal(ed.entries().at(-1), 'Reset to standard');
+  assert.deepEqual(ed.state().screens[main].root.children[0].own, []);
+  ed.undo();
+  assert.deepEqual(ed.state().screens[main].root.children[0].own, ['width', 'color']);
+});
+
+test('an old file loads its defaults as standards and drops own values equal to the inherited ones', () => {
+  const ed = new Editor();
+  const main = ed.addNode('screen', { name: 'Main' }).id;
+  ed.addElement(main, 'button');
+  const data = ed.toJSON();
+  data.screens.defaults = { button: { width: 222 } };
+  data.screens.screens[main].root.children[0].style = { width: 222, height: 48, color: '#ff0000' };
+  const round = new Editor();
+  round.load(data);
+  assert.deepEqual(round.state().standards, { button: { width: 222 } });
+  const e = round.state().screens[main].root.children[0];
+  assert.deepEqual([e.style.width, e.own], [222, ['color']]);
+  assert.deepEqual(round.toJSON().screens.screens[main].root.children[0].style, { color: '#ff0000' });
 });
 
 test('linkElement: a plain button gets one action and no second button; another screen moves the link; none removes the action; one undo step each', () => {

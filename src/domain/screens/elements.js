@@ -1,7 +1,7 @@
 // The edits of one element's own fields (layout settings, label, items, type, action link), each given the element ScreenSet found.
 // A refused edit changes nothing and returns {ok: false, reason}.
 import { COMPONENTS, CLICKABLE_TYPES } from './catalogue.js';
-import { STYLE, STYLE_KEYS, ROOT_STYLE_KEYS, checkStyle, styleDefault } from './layout.js';
+import { STYLE, STYLE_KEYS, ROOT_STYLE_KEYS, checkStyle, resolveStyle } from './layout.js';
 import { ROOT_ID } from './tree.js';
 
 const MIN_SIZE = 8;
@@ -10,8 +10,9 @@ const OFFSETS = ['left', 'top', 'right', 'bottom'];
 export const refuse = (reason) => ({ ok: false, reason });
 export const linked = (e) => e.actionId !== undefined;
 
-// Changes some layout settings at once: null clears a key, a default value is not stored. One bad value refuses them all.
-export function setStyle(e, partial) {
+// Changes some of the element's own layout settings at once: null clears one, a value equal to `base` (every setting the
+// element inherits, resolved) is not stored. One bad value refuses them all.
+export function setStyle(e, partial, base = resolveStyle()) {
   if (!partial || typeof partial !== 'object') return refuse('A layout change is a set of settings');
   const next = { ...e.style };
   for (const [key, value] of Object.entries(partial)) {
@@ -19,11 +20,11 @@ export function setStyle(e, partial) {
     if (value === null && Object.hasOwn(STYLE, key)) { delete next[key]; continue; }
     const res = checkStyle(key, value);
     if (!res.ok) return res;
-    if (res.value === styleDefault(key)) delete next[key];
+    if (res.value === base[key]) delete next[key];
     else next[key] = res.value;
   }
   // A relative element sits in the flow, so changing to it drops any offsets.
-  if ('position' in partial && next.position !== 'absolute') for (const k of OFFSETS) delete next[k];
+  if ('position' in partial && (next.position ?? base.position) !== 'absolute') for (const k of OFFSETS) delete next[k];
   e.style = Object.fromEntries(STYLE_KEYS.filter((k) => Object.hasOwn(next, k)).map((k) => [k, next[k]]));
   return { ok: true };
 }
@@ -39,18 +40,18 @@ const UNITS = ['px', '%'];
 const round = (n, places) => Math.round(n * 10 ** places) / 10 ** places;
 
 // Switches the unit width and height are written in and converts them from the element's measured `box` {w, h}
-// against its parent's content box `parent` {w, h}; auto stays auto. px is stored as no unit at all.
-export function setUnit(e, unit, { box, parent } = {}) {
+// against its parent's content box `parent` {w, h}; auto stays auto. `style` is the element's resolved style; the results are
+// written as its own, and ScreenSet drops what equals the inherited values.
+export function setUnit(e, unit, { box, parent } = {}, style = e.style) {
   if (!UNITS.includes(unit)) return refuse('A unit is px or %');
   const sizes = [['width', 'w'], ['height', 'h']];
-  const convert = sizes.filter(([key]) => e.style[key] !== undefined && e.style[key] !== 'auto');
+  const convert = sizes.filter(([key]) => style[key] !== undefined && style[key] !== 'auto');
   const good = (n) => Number.isFinite(n) && n > 0;
   if (convert.some(([, axis]) => !good(box?.[axis]) || (unit === '%' && !good(parent?.[axis])))) return refuse('The element has no measured size to convert from');
-  const style = { ...e.style };
-  for (const [key, axis] of convert) style[key] = unit === '%' ? `${round(box[axis] / parent[axis] * 100, 2)}%` : Math.round(box[axis]);
-  e.style = Object.fromEntries(STYLE_KEYS.filter((k) => Object.hasOwn(style, k)).map((k) => [k, style[k]]));
-  if (unit === '%') e.unit = '%';
-  else delete e.unit;
+  const own = { ...e.style };
+  for (const [key, axis] of convert) own[key] = unit === '%' ? `${round(box[axis] / parent[axis] * 100, 2)}%` : Math.round(box[axis]);
+  e.style = Object.fromEntries(STYLE_KEYS.filter((k) => Object.hasOwn(own, k)).map((k) => [k, own[k]]));
+  e.unit = unit;
   return { ok: true };
 }
 

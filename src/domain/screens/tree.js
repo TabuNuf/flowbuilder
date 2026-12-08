@@ -29,13 +29,22 @@ export function isScreenTree(root) {
   return ok(root) && root.id === ROOT_ID;
 }
 
-// Fills in a missing style or children on every node, keeps a unit only when it is '%' (px is no unit), so later code never checks for them.
-// A `group` (saved before it was renamed) becomes a visual element.
+// A node's own settings: all of its style, or for a resolved tree (one with `own`) only the keys it names; the unit likewise.
+export function ownOf(node) {
+  const style = node.style ?? {};
+  if (!Array.isArray(node.own)) return { style: { ...style }, unit: node.unit };
+  return { style: Object.fromEntries(node.own.filter((k) => Object.hasOwn(style, k)).map((k) => [k, style[k]])), unit: node.own.includes('unit') ? node.unit ?? 'px' : undefined };
+}
+
+// Fills in a missing style or children on every node and keeps only its own settings, so later code never checks for them.
+// A unit is kept when it is '%' or 'px'. A `group` (saved before it was renamed) becomes a visual element.
 export function normalise(node) {
   if (node.type === 'group') node.type = 'visualElement';
-  node.style ??= {};
+  const { style, unit } = ownOf(node);
+  node.style = style;
+  delete node.own;
+  if (unit === '%' || unit === 'px') node.unit = unit; else delete node.unit;
   node.children ??= [];
-  if (node.unit !== '%') delete node.unit;
   node.children.forEach(normalise);
   return node;
 }

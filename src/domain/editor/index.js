@@ -28,12 +28,12 @@ export class Editor {
   get canUndo() { return this.#index > 0; }
   get canRedo() { return this.#index < this.#entries.length - 1; }
 
-  // Plain data for the page to draw from: never the model itself.
+  // Plain data for the page to draw from: never the model itself. Screens are resolved, each element with `own`, the keys it sets itself.
   state() {
     return {
       flow: this.#flow.toJSON(),
-      screens: this.#screens.toJSON().screens,
-      defaults: this.#screens.defaults(),
+      screens: Object.fromEntries(this.#screens.ids().map((id) => [id, this.#screens.get(id)])),
+      standards: this.#screens.standards(),
       conditions: this.#flow.conditionList(),
     };
   }

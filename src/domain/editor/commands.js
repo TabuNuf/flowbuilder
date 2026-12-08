@@ -31,7 +31,7 @@ export const COMMANDS = {
   removeNodes: {
     label: (m, ids, areaIds = []) => (ids.length === 1 && !areaIds.length ? `Delete ${quote(nodeName(m, ids[0]))}` : 'Delete selection'),
     act: ({ flow, screens }, ids, areaIds = []) => {
-      const done = each(ids.filter((id) => flow.node(id)), (id) => flow.removeNode(id, screens.get(id)));
+      const done = each(ids.filter((id) => flow.node(id)), (id) => flow.removeNode(id, screens.layout(id)));
       return done.ok ? each(areaIds, (id) => flow.removeArea(id)) : done;
     },
   },
@@ -127,7 +127,7 @@ export const COMMANDS = {
   },
   removeNode: {
     label: (m, id) => `Delete ${quote(nodeName(m, id))}`,
-    act: ({ flow, screens }, id) => flow.removeNode(id, screens.get(id)),
+    act: ({ flow, screens }, id) => flow.removeNode(id, screens.layout(id)),
   },
   restoreFromBin: {
     label: (m, binId) => `Restore ${quote(m.flow.bin().find((b) => b.id === binId)?.screen.name ?? 'screen')}`,

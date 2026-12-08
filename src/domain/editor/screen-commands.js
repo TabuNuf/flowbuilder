@@ -1,4 +1,4 @@
-// The named changes to a screen's elements, canvas and type defaults. Each has a label for the history panel and an action on {flow, screens}.
+// The named changes to a screen's elements, canvas and type standards. Each has a label for the history panel and an action on {flow, screens}.
 import { linkElement } from './link-element.js';
 import { COMPONENTS, PATTERNS } from '../screens/index.js';
 import { nodeName, elementLabel, quote, each } from './labels.js';
@@ -89,13 +89,18 @@ export const SCREEN_COMMANDS = {
     label: () => 'Resize split',
     act: ({ screens }, screenId, steps) => each(steps, (s) => screens.setElementStyle(screenId, s.id, s.style)),
   },
-  setTypeDefault: {
-    label: (m, type) => `Use as default for ${COMPONENTS[type]?.name ?? type}`,
-    act: ({ screens }, type, style) => screens.setTypeDefault(type, style),
+  // A standard restyles every element of its type in every screen, as one entry.
+  setStandard: {
+    label: (m, type) => `Set as standard for ${COMPONENTS[type]?.name ?? type}`,
+    act: ({ screens }, type, style) => screens.setStandard(type, style),
   },
-  clearTypeDefault: {
-    label: (m, type) => `Reset default for ${COMPONENTS[type]?.name ?? type}`,
-    act: ({ screens }, type) => screens.clearTypeDefault(type),
+  clearStandard: {
+    label: (m, type) => `Reset standard for ${COMPONENTS[type]?.name ?? type}`,
+    act: ({ screens }, type) => screens.clearStandard(type),
+  },
+  resetToStandard: {
+    label: () => 'Reset to standard',
+    act: ({ screens }, screenId, ids) => screens.resetToStandard(screenId, ids),
   },
   // `targetId` is a screen or null; a generated element moves or deletes its action, a plain one gets an action.
   linkElement: {
