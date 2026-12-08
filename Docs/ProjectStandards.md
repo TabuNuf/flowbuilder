@@ -53,6 +53,11 @@ Why: a standard changed from inside each project slides, because every project s
 - A test of a page module that imports `/domain/...` loads that module with a dynamic import after `test/helpers/web.js`, which maps the page's `/domain/` URLs to `src/domain/` for Node.
   Why: in EPIC-008 a static import of web/flow-editor/geometry.js failed once it imported the flow domain's minimums.
 
+## Page events
+
+- A listener on `editor.onChanged` reads `editor.state()`, never the event's `state`.
+  Why: in EPIC-013 the library adopts its standards inside the load event, so a listener added after it got a `state` from before the adopt.
+
 ## Install
 
 - After `npm install`, when `node_modules/electron/dist` is missing, run `node node_modules/electron/install.js` once.
@@ -70,3 +75,4 @@ Why: a standard changed from inside each project slides, because every project s
 - 2026-12-06: Tests, from EPIC-008.
 - 2026-12-06: Page input names Play, from EPIC-009.
 - 2026-12-07: Page styles, shared classes, from EPIC-010.
+- 2026-12-08: Page events, from EPIC-013.

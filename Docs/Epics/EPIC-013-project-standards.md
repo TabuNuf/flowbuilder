@@ -48,9 +48,21 @@ Added with `doit add`. The last one is "Check in play" for Tabu; the last build 
 
 Decisions and deviations, newest first.
 
+- 2026-12-08: page walk on a scratch flows folder: the library was applied at start (new buttons greyed at its width), an own width showed plain, the menu showed Reset to standard only once the element had an own setting, Set as standard restyled the other button and wrote the library, and Cmd-Z wrote it back. No console errors.
+- 2026-12-08: a standard change marks the open flow unsaved, because its copy of the standards changed; Design.md Files, Library now says so (T-013.4).
+- 2026-12-08: a failed library read turns library writes off for the session, so the file is never overwritten with only the open flow's standards (T-013.4).
+- 2026-12-08: setting or clearing a standard re-prunes every screen: the element made the standard follows it, and after Reset standard it falls back to the catalogue; undo restores it (T-013.1).
+
 - 2026-12-08: None on a colour clears the element's own colour, so with a standard colour set an element cannot go back to the component's own drawing except by setting a colour of its own. Accepted for now.
 - 2026-12-08: named variants (a "Save as component" palette entry such as "Menu button" under Button) are left for a later epic.
 
 ## Close audit
 
+- src/domain/screens/index.js at 286 of 300 lines: fix before release; the next change to it moves sync and element lookup out first.
+- `Editor.state()` builds resolved trees on every call, about 0.5 ms at 500 elements and 1.5 ms per edit: deliberate for now; the project has no Performance tests yet to hold it.
+- The load event's `state` is taken before the library adopt: deliberate; the rule below covers it.
+- Audit and Performance categories: the project has no tests in either, so both runs pass empty.
+
 ## For the standard
+
+- Page events: a listener reads `editor.state()`, not `event.state`, written into Docs/ProjectStandards.md.
