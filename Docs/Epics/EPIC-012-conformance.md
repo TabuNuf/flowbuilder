@@ -3,7 +3,7 @@
 In short: the drift the EPIC-011 close audit found, fixed before the next release.
 Why it exists: the EPIC-011 audit, 2026-12-07, found the Screens controller near the 300-line line without an entry among the known hubs.
 
-Status: Planned
+Status: Active
 Design: none (Architecture.md, Known hubs)
 
 ## Findings
