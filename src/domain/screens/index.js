@@ -8,8 +8,9 @@ import { loadScreen } from './migrate.js';
 import { reconcile } from './sync.js';
 import { Standards } from './standards.js';
 import { Resolver } from './resolve.js';
+import { Maker } from './maker.js';
 import { watchShares, resetOwn } from './restyle.js';
-import { ROOT_ID, flatten, locate, findElement, insertAt, ownOf } from './tree.js';
+import { ROOT_ID, flatten, locate, findElement, insertAt } from './tree.js';
 
 export { COMPONENTS, CLICKABLE_TYPES, SIZE_PRESETS, DEFAULT_SIZE, PATTERNS };
 export { STYLE, STYLE_KEYS, ROOT_STYLE_KEYS, parseLength, checkStyle, styleDefault, resolveStyle };
@@ -21,10 +22,10 @@ const emptyRoot = () => ({ id: ROOT_ID, type: 'screen', style: {}, children: [] 
 
 // Every element stores only its own settings; the rest resolve from the catalogue and its type's standard (resolve.js).
 export class ScreenSet {
-  #seq = 0;
   #screens = {};
   #standards = new Standards(COMPONENTS);
   #r = new Resolver(this.#standards);
+  #maker = new Maker(this.#standards);
 
   ids() { return Object.keys(this.#screens); }
 
@@ -40,14 +41,14 @@ export class ScreenSet {
   // Brings the screens in line with the flow: a screen per screen node, a button per action leaving it.
   // A generated button whose action is gone leaves its children in its place.
   sync(flow) {
-    reconcile(this.#screens, flow, () => ({ size: { ...DEFAULT_SIZE }, root: emptyRoot() }), (name) => this.#make('button', name, undefined, true));
+    reconcile(this.#screens, flow, () => ({ size: { ...DEFAULT_SIZE }, root: emptyRoot() }), (name) => this.#r.prune(this.#maker.fresh('button', name)));
   }
 
   // Puts back a layout that came out of the flow's bin; the next sync reconciles it with the flow.
   put(screenId, layout) {
-    const loaded = loadScreen(layout, this.#seq, false);
+    const loaded = loadScreen(layout, this.#maker.seq, false);
     if (!loaded) return refuse('Not a screen layout');
-    this.#seq = loaded.seq;
+    this.#maker.seq = loaded.seq;
     this.#screens[screenId] = loaded.screen;
     this.#r.prune(loaded.screen.root);
     return { ok: true };
@@ -67,7 +68,7 @@ export class ScreenSet {
     if (!def) return refuse(`Unknown component type: ${type}`);
     const parent = this.#container(screenId, parentId);
     if (!parent.ok) return parent;
-    const element = this.#make(type, label ?? def.label, undefined, true);
+    const element = this.#maker.fresh(type, label);
     const placed = insertAt(parent.element.children, element, index);
     if (placed.ok) this.#settle(screenId, () => addShares(parent.element, [element], {}, this.#r));
     return placed.ok ? { ok: true, id: element.id } : placed;
@@ -81,15 +82,15 @@ export class ScreenSet {
     if (!parent.ok) return parent;
     // A piece keeps the pattern node's style as its own and follows its type's standard for the rest.
     const build = (n) => {
-      const element = this.#make(n.type, n.label, n.items);
+      const element = this.#maker.make(n.type, n.label, n.items);
       element.style = Object.fromEntries(STYLE_KEYS.map((k) => [k, n.style[k]]).filter(([, v]) => v !== undefined));
       element.children = n.children.map(build);
       return element;
     };
-    const seq = this.#seq;
+    const seq = this.#maker.seq;
     const root = this.#r.prune(build(pattern.root));
     const placed = insertAt(parent.element.children, root, index);
-    if (!placed.ok) { this.#seq = seq; return placed; }
+    if (!placed.ok) { this.#maker.seq = seq; return placed; }
     return { ok: true, id: root.id };
   }
 
@@ -99,14 +100,14 @@ export class ScreenSet {
     const parent = this.#container(screenId, parentId);
     if (!parent.ok) return parent;
     if (!Array.isArray(subtrees) || subtrees.length === 0 || !subtrees.every((t) => t && COMPONENTS[t.type])) return refuse('Nothing to paste');
-    const seq = this.#seq;
+    const seq = this.#maker.seq;
     const children = parent.element.children;
     const before = children.length;
     const ids = [];
     for (const [i, tree] of subtrees.entries()) {
-      const element = this.#clone(tree);
+      const element = this.#maker.clone(tree);
       const placed = insertAt(children, element, index === undefined ? undefined : index + i);
-      if (!placed.ok) { children.splice(before); this.#seq = seq; return placed; }
+      if (!placed.ok) { children.splice(before); this.#maker.seq = seq; return placed; }
       ids.push(element.id);
     }
     this.#settle(screenId, () => addShares(parent.element, children.filter((c) => ids.includes(c.id)), {}, this.#r));
@@ -118,17 +119,17 @@ export class ScreenSet {
     const screen = this.#screens[screenId];
     if (!screen) return refuse('No such screen');
     if (!Array.isArray(ids) || ids.length === 0 || ids.some((id) => id === ROOT_ID || !locate(screen.root, id))) return refuse('No such element');
-    const seq = this.#seq;
+    const seq = this.#maker.seq;
     const made = new Map(); // parent -> its new copies
     const copies = ids.map((id) => {
       const { element, parent } = locate(screen.root, id);
-      const twin = this.#clone(element);
+      const twin = this.#maker.clone(element);
       parent.children.splice(parent.children.indexOf(element) + 1, 0, twin);
       made.set(parent, [...(made.get(parent) ?? []), twin]);
       return twin.id;
     });
     this.#settle(screenId, () => made.forEach((joined, parent) => addShares(parent, joined, { cross: false }, this.#r)));
-    return seq === this.#seq ? refuse('No such element') : { ok: true, ids: copies };
+    return seq === this.#maker.seq ? refuse('No such element') : { ok: true, ids: copies };
   }
 
   // Moves an element into `parentId`, ending at `index` among its new siblings (last when undefined); never into itself or its own subtree.
@@ -181,11 +182,12 @@ export class ScreenSet {
     return res;
   }
 
-  // Each type's standard: type to style.
+  // Each type's standard: type to its flat saved entry (style keys, unit, label, items, children).
   standards() { return this.#standards.list(); }
 
-  // Makes `style` (all but position and offsets; `unit` may be '%') the standard for `type`; every element of it restyles.
-  setStandard(type, style) { return this.#restandard(type, () => this.#standards.set(type, style)); }
+  // Makes `element` the standard for `type`: its style (all but position and offsets; `unit` may be '%'), label, items and
+  // children. Every element of the type restyles; elements already placed keep their label, items and children.
+  setStandard(type, element) { return this.#restandard(type, () => this.#standards.set(type, element)); }
 
   clearStandard(type) { return this.#restandard(type, () => this.#standards.clear(type)); }
 
@@ -218,20 +220,22 @@ export class ScreenSet {
   }
 
   // Own settings only, plus `standards` when one is set.
-  toJSON() { return copy({ seq: this.#seq, screens: this.#screens, ...this.#standards.toJSON() }); }
+  toJSON() { return copy({ seq: this.#maker.seq, screens: this.#screens, ...this.#standards.toJSON() }); }
 
   // A screen in the old flat form is reflowed into the tree; one that is neither form is refused. An older file's `defaults`
   // load as standards, and own settings equal to the inherited ones are dropped.
   static fromJSON(data) {
     const set = new ScreenSet();
     if (!data || typeof data.screens !== 'object' || data.screens === null) throw new Error('The file has no screens');
-    set.#seq = Number(data.seq) || 0;
+    const seq = Number(data.seq) || 0;
     set.#standards = Standards.fromJSON(data.standards ?? data.defaults, COMPONENTS);
     set.#r = new Resolver(set.#standards);
+    set.#maker = new Maker(set.#standards);
+    set.#maker.seq = seq;
     for (const [id, s] of Object.entries(data.screens)) {
-      const loaded = loadScreen(s, set.#seq, true);
+      const loaded = loadScreen(s, set.#maker.seq, true);
       if (!loaded) throw new Error(`Screen ${id} is not a screen layout`);
-      set.#seq = loaded.seq;
+      set.#maker.seq = loaded.seq;
       set.#screens[id] = loaded.screen;
       set.#r.prune(loaded.screen.root);
     }
@@ -253,23 +257,6 @@ export class ScreenSet {
   #settle(screenId, step) {
     step?.();
     this.#r.prune(this.#screens[screenId].root);
-  }
-
-  // `fresh`: a new element from the palette, not a pattern piece or a copy. A fresh visual element with no standard
-  // starts in %; the share rule (shares.js) gives it its size.
-  #make(type, label, items = COMPONENTS[type].items, fresh = false) {
-    const percent = fresh && type === 'visualElement' && this.#standards.get(type) === undefined;
-    return { id: `e${++this.#seq}`, type, label, ...(items ? { items: [...items] } : {}), ...(percent ? { unit: '%' } : {}), style: {}, children: [] };
-  }
-
-  // A copy of a tree with new ids, a type that is plain (no action link) and the original's own settings.
-  #clone(tree) {
-    const element = this.#make(tree.type, tree.label ?? COMPONENTS[tree.type].label, tree.items ?? undefined);
-    const { style, unit } = ownOf(tree);
-    element.style = Object.fromEntries(STYLE_KEYS.filter((k) => style[k] !== undefined).map((k) => [k, style[k]]));
-    if (unit === '%' || unit === 'px') element.unit = unit;
-    element.children = (tree.children ?? []).map((c) => this.#clone(c));
-    return element;
   }
 
   #find(screenId, elementId) {

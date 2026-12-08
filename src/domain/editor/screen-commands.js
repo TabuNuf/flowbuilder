@@ -92,7 +92,7 @@ export const SCREEN_COMMANDS = {
   // A standard restyles every element of its type in every screen, as one entry.
   setStandard: {
     label: (m, type) => `Set as standard for ${COMPONENTS[type]?.name ?? type}`,
-    act: ({ screens }, type, style) => screens.setStandard(type, style),
+    act: ({ screens }, type, element) => screens.setStandard(type, element),
   },
   clearStandard: {
     label: (m, type) => `Reset standard for ${COMPONENTS[type]?.name ?? type}`,

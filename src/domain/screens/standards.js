@@ -1,6 +1,8 @@
 // The standard of each component type: the layout settings and colours every element of that type follows unless it sets its own.
-// Saved with the screens; label, items and children are not part of it yet.
+// Saved with the screens as one flat entry: the style keys, `unit` when '%', and for new elements `label`, `items`, `children`
+// (plain subtrees: own settings, no ids, no action link). An entry with style only, the older form, stays valid.
 import { STYLE_KEYS, checkStyle, resolveStyle } from './layout.js';
+import { ownOf } from './tree.js';
 
 const NOT_STANDARD = ['position', 'left', 'top', 'right', 'bottom'];
 const refuse = (reason) => ({ ok: false, reason });
@@ -20,6 +22,43 @@ function checkStandard(style, catalogue) {
   return { ok: true, style: out };
 }
 
+const isList = (items) => Array.isArray(items) && items.every((i) => typeof i === 'string');
+
+// A subtree as a standard keeps it: type, label, items, own style and unit, children; a bad node refuses the lot.
+function plainTree(node, types) {
+  if (!node || typeof node !== 'object' || !Object.hasOwn(types, node.type) || (node.items !== undefined && !isList(node.items))) return null;
+  const { style, unit } = ownOf(node);
+  const own = {};
+  for (const key of STYLE_KEYS) {
+    if (style[key] === undefined) continue;
+    const res = checkStyle(key, style[key]);
+    if (!res.ok) return null;
+    own[key] = res.value;
+  }
+  const children = (node.children ?? []).map((c) => plainTree(c, types));
+  if (children.includes(null)) return null;
+  return {
+    type: node.type, label: String(node.label ?? types[node.type].label), ...(node.items ? { items: [...node.items] } : {}),
+    style: own, ...(unit === '%' || unit === 'px' ? { unit } : {}), children,
+  };
+}
+
+// The starting content of a standard: label and items when they differ from the catalogue's, and the children.
+function checkContent(element, type, types) {
+  const out = {};
+  if (element.label !== undefined && String(element.label) !== types[type].label) out.label = String(element.label);
+  if (element.items !== undefined) {
+    if (!isList(element.items)) return refuse('Items are a list of text');
+    if (JSON.stringify(element.items) !== JSON.stringify(types[type].items)) out.items = [...element.items];
+  }
+  if (element.children?.length) {
+    const children = element.children.map((c) => plainTree(c, types));
+    if (children.includes(null)) return refuse('A child of a standard is a component with valid settings');
+    out.children = children;
+  }
+  return { ok: true, content: out };
+}
+
 export class Standards {
   #byType = {};
   #types;
@@ -30,11 +69,16 @@ export class Standards {
   get(type) { return this.#byType[type]; }
   list() { return JSON.parse(JSON.stringify(this.#byType)); }
 
-  set(type, style) {
+  // `element`: {style, unit?, label?, items?, children?}, an element as the page reads it (a style is taken as given, children by own settings).
+  set(type, element) {
     if (!Object.hasOwn(this.#types, type)) return refuse(`Unknown component type: ${type}`);
-    const clean = checkStandard(style, this.#types[type].style);
-    if (clean.ok) this.#byType[type] = clean.style;
-    return clean.ok ? { ok: true } : clean;
+    if (!element || typeof element !== 'object') return refuse('A standard is an element');
+    const clean = checkStandard({ ...element.style, unit: element.unit }, this.#types[type].style);
+    if (!clean.ok) return clean;
+    const content = checkContent(element, type, this.#types);
+    if (!content.ok) return content;
+    this.#byType[type] = { ...clean.style, ...content.content };
+    return { ok: true };
   }
 
   clear(type) {
@@ -46,11 +90,12 @@ export class Standards {
   // The `standards` entry of the screens JSON; nothing when none is set.
   toJSON() { return Object.keys(this.#byType).length ? { standards: this.list() } : {}; }
 
-  // Throws on an unknown type or a bad style.
+  // Reads the saved flat entries, the older style-only ones too. Throws on an unknown type or a bad entry.
   static fromJSON(data, types) {
     const set = new Standards(types);
-    for (const [type, style] of Object.entries(data ?? {})) {
-      if (!set.set(type, style).ok) throw new Error(`The standard for ${type} is not valid`);
+    for (const [type, entry] of Object.entries(data ?? {})) {
+      const { label, items, children, unit, ...style } = entry && typeof entry === 'object' ? entry : {};
+      if (!set.set(type, { style, unit, label, items, children }).ok) throw new Error(`The standard for ${type} is not valid`);
     }
     return set;
   }

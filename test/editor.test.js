@@ -79,8 +79,8 @@ const CASES = {
   setElementType: (c) => [c.main, c.button, 'positive'],
   removeElement: (c) => [c.main, c.label],
   linkElement: (c) => [c.main, c.ed.addElement(c.main, 'button', { label: 'Plain' }).id, c.game],
-  setStandard: (c) => ['button', { width: 321 }],
-  clearStandard: (c) => { c.ed.setStandard('button', { width: 321 }); return ['button']; },
+  setStandard: (c) => ['button', { style: { width: 321 } }],
+  clearStandard: (c) => { c.ed.setStandard('button', { style: { width: 321 } }); return ['button']; },
   resetToStandard: (c) => { c.ed.setElementStyle(c.main, c.label, { width: 77 }); return [c.main, [c.label]]; },
 };
 
@@ -431,7 +431,7 @@ test('setStandard and clearStandard are one undo step each, restyle placed eleme
   ed.setElementStyle(main, btn, { width: 222 });
   const before = ed.entries().length;
   const source = ed.state().screens[main].root.children[0];
-  assert.equal(ed.setStandard('button', { ...source.style, unit: source.unit }).ok, true);
+  assert.equal(ed.setStandard('button', source).ok, true);
   assert.equal(ed.entries().length, before + 1);
   assert.equal(ed.entries().at(-1), 'Set as standard for Button');
   assert.equal(ed.toJSON().screens.standards.button.width, 222);
@@ -448,7 +448,7 @@ test('setStandard and clearStandard are one undo step each, restyle placed eleme
   assert.equal(ed.clearStandard('button').ok, true);
   assert.equal(ed.entries().at(-1), 'Reset standard for Button');
   assert.equal('standards' in ed.toJSON().screens, false);
-  ed.setStandard('button', { width: 222 });
+  ed.setStandard('button', { style: { width: 222 } });
   const round = new Editor();
   round.load(ed.toJSON());
   assert.equal(round.state().standards.button.width, 222);
