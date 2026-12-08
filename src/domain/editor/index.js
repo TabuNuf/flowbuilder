@@ -91,11 +91,25 @@ export class Editor {
     this.#emit('load', 'New flow');
   }
 
+  // The library's standards (type to flat entry) as the current flow's starting state: the library wins per type, types
+  // only the flow has stay. History restarts here, so it is no undo step; emits `standards`. Returns the merged set.
+  adoptStandards(standards) {
+    const current = this.#screens.standards();
+    for (const [type, entry] of Object.entries(standards ?? {})) {
+      if (!entry || typeof entry !== 'object' || JSON.stringify(entry) === JSON.stringify(current[type])) continue;
+      const { label, items, children, unit, ...style } = entry;
+      this.#screens.setStandard(type, { style, unit, label, items, children }); // a refused entry keeps the flow's
+    }
+    this.#startHistory(this.#entries[0].label);
+    this.#emit('standards', 'Standards from the library');
+    return this.#screens.standards();
+  }
+
   toJSON() {
     return JSON.parse(JSON.stringify({ version: 1, flow: this.#flow.toJSON(), screens: this.#screens.toJSON() }));
   }
 
-  // Calls handler({kind, label, state}) after every change: kind is change, undo, redo, jump or load. Returns an unsubscribe function.
+  // Calls handler({kind, label, state}) after every change: kind is change, undo, redo, jump, load or standards. Returns an unsubscribe function.
   onChanged(handler) {
     this.#listeners.add(handler);
     return () => this.#listeners.delete(handler);

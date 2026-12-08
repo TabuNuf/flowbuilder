@@ -11,11 +11,13 @@ import { createHistoryPanel } from './history-panel/index.js';
 import { createBinPanel } from './bin-panel/index.js';
 import { createNotice } from './notice/index.js';
 import { createSettings } from './settings/index.js';
+import { createLibrary } from './library/index.js';
 
 const settings = createSettings();
 await settings.apply(); // the stored theme, before the first render
 const notify = createNotice(); // the one message the modules show
 const editor = new Editor();
+await createLibrary({ editor, notify }).start(); // the library's standards, before any module reads or saves the flow
 const conditionsPanel = createConditionsPanel(); // Flow and Play show the same panel
 const selection = createSelection({ editor }); // the screen the modes share
 const shell = createShell({

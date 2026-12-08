@@ -600,3 +600,29 @@ test('duplicateNodes copies note links among the copies and refuses nothing or a
   assert.equal(ed.duplicateNodes(['nope']).ok, false);
   assert.equal(ed.entries().length, n);
 });
+
+test('adoptStandards merges the library in, the library winning per type, with no undo step', () => {
+  const ed = new Editor();
+  const main = ed.addNode('screen', { name: 'Main' }).id;
+  ed.addElement(main, 'button');
+  ed.setStandard('button', { style: { width: 222 } });
+  ed.setStandard('label', { style: { color: '#ff0000' } });
+  ed.load(ed.toJSON());
+  const events = [];
+  ed.onChanged(({ kind }) => events.push(kind));
+  const merged = ed.adoptStandards({ button: { width: 111 }, checkbox: { height: 40 } });
+  assert.deepEqual(merged, { button: { width: 111 }, label: { color: '#ff0000' }, checkbox: { height: 40 } });
+  assert.deepEqual(ed.state().standards, merged);
+  assert.equal(ed.state().screens[main].root.children[0].style.width, 111, 'the placed button follows the library');
+  assert.deepEqual(ed.entries(), ['Opened'], 'the merged state is where history starts');
+  assert.equal(ed.canUndo, false);
+  assert.deepEqual(events, ['standards']);
+  assert.deepEqual(ed.toJSON().screens.standards, merged);
+});
+
+test('adoptStandards keeps the flow\'s standard where a library entry is refused', () => {
+  const ed = new Editor();
+  ed.setStandard('button', { style: { width: 222 } });
+  assert.deepEqual(ed.adoptStandards({ button: { width: 'wide' }, nope: { width: 1 } }), { button: { width: 222 } });
+  assert.deepEqual(ed.entries(), ['New flow']);
+});
