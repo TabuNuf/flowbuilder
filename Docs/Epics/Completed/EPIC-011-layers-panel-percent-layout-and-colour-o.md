@@ -3,7 +3,8 @@
 In short: Screens lays out with percent shares that fill their container and split by dragging, colours take an opacity, and Layers is its own box that folds and docks left or right.
 Why it exists: Tabu's narrated session of the built app, 2026-12-07, laying out the Hangar Menu with visual elements; today sizes mix px and %, a new visual element is a 320 × 200 px box, colours are opaque, and the layer tree sits unfolded inside the screen list's box.
 
-Status: Active
+Status: Done
+Closed: 2026-12-08
 Design: Design.md, sections Screens, Flow (Colours), Files (Settings)
 Order: after EPIC-010
 Source: recording `~/Documents/ScreenCaptures/Bandicam_20261207_071346.mp4` with its transcript `~/Downloads/Bandicam_20261207_071346_1796624251205_1796624251315.txt`; frames in `~/Documents/ScreenCaptures/Bandicam_20261207_071346_frames/`
@@ -45,7 +46,7 @@ Source: recording `~/Documents/ScreenCaptures/Bandicam_20261207_071346.mp4` with
 - [x] T-011.8 Layer rows fold open and closed (done when: tests show layerRows hiding the children of a folded row, a fold arrow only on rows with children, and selecting a hidden element unfolding its ancestors; npm test passes)
 - [x] T-011.9 Layers in a box of its own (done when: the Screens left column shows the screen list, Layers and the palette as three separate boxes with the panel border; a test of the mount shows three se-box hosts; npm test passes)
 - [x] T-011.10 Layers box docks left or right (done when: tests show cleanSettings keeping layersDock left or right and defaulting to left, and the dock rule picking a side from a drop point; the box moves on drag in the page; npm test passes)
-- [ ] T-011.11 Check in play (done when: every check is confirmed, or its failure is a task in this epic)
+- [x] T-011.11 Check in play (done when: every check is confirmed, or its failure is a task in this epic)
 
 Added with `doit add`, never by hand (`01-Tasks.md`, The board): a short title, the spec in the description, a Claude task's agent, model and effort in its fields (Tasks, A task for Claude). The last one is "Check in play" for Tabu; the last build task blocks it.
 
