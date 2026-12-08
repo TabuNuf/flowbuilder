@@ -61,7 +61,16 @@ const COLOURS = [
 // picker rests on the colour the component draws with. Several selected elements take one change together.
 function colourControls(props, onStyle) {
   const target = props.ids ?? props.id;
-  return COLOURS.map(({ key, name, rest }) => field(name, colourRow({ stored: props.colours?.[key], rest, key, onPick: (value) => onStyle(target, { [key]: value }) })));
+  return COLOURS.map(({ key, name, rest }) => {
+    const row = colourRow({ stored: props.colours?.[key], rest, key, onPick: (value) => onStyle(target, { [key]: value }) });
+    // A colour the element does not set itself shows greyed with the value it gets; None has nothing to clear.
+    if (props.ownColours && !props.ownColours[key]) {
+      row.querySelector(`[data-field="colour:${key}"]`)?.classList.add('is-default');
+      const none = row.querySelector(`[data-field="colour-none:${key}"]`);
+      if (none) none.disabled = true;
+    }
+    return field(name, row);
+  });
 }
 
 export function createProperties(host, { onSize, onLabel, onType, onItems, onStyle, onUnit, onDelete, onLeads }) {
@@ -73,7 +82,7 @@ export function createProperties(host, { onSize, onLabel, onType, onItems, onSty
       const model = propertiesModel({ screenId, props });
       focus.before();
       box.replaceChildren(el('h3', 'panel-heading', model.heading));
-      const layoutSection = () => layout && box.append(renderLayout(layoutModel(layout.style, { isRoot: layout.isRoot, mixed: layout.mixed, unit: layout.unit, mixedUnit: layout.mixedUnit }), (partial) => ('unit' in partial ? onUnit(layout.id, partial.unit) : onStyle(layout.id, partial))));
+      const layoutSection = () => layout && box.append(renderLayout(layoutModel(layout.style, { isRoot: layout.isRoot, mixed: layout.mixed, unit: layout.unit, mixedUnit: layout.mixedUnit, own: layout.own }), (partial) => ('unit' in partial ? onUnit(layout.id, partial.unit) : onStyle(layout.id, partial))));
       const draw = {
         size: () => {
           const current = sizes.find((s) => s.w === size.w && s.h === size.h)?.id;

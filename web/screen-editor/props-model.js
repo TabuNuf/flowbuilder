@@ -9,21 +9,26 @@ export { colourField, rgbToHex } from '../colour-field/index.js';
 export const COLOUR_KEYS = Object.freeze(['backgroundColor', 'borderColor', 'color']);
 const coloursOf = (style) => Object.fromEntries(COLOUR_KEYS.map((k) => [k, style?.[k] ?? null]));
 
+// The keys an element sets itself; an element without an `own` list owns every key its style holds.
+export const ownKeys = (e) => e.own ?? Object.keys(e.style ?? {});
+// Which colours the element sets itself; the rest show greyed with the value the standard or catalogue gives.
+const ownColours = (own) => Object.fromEntries(COLOUR_KEYS.map((k) => [k, own.includes(k)]));
+
 // The properties of one element with its measured box (canvas units, rounded): what the controller's properties() returns.
 export function elementProps(e, box = { x: 0, y: 0, w: 0, h: 0 }, leads = null) {
   const linked = e.actionId !== undefined;
   const types = (linked ? CLICKABLE_TYPES : Object.keys(COMPONENTS)).map((type) => ({ type, name: COMPONENTS[type].name }));
   const [x, y, w, h] = [box.x, box.y, box.w, box.h].map(Math.round);
-  return { id: e.id, label: e.label, type: e.type, typeName: COMPONENTS[e.type]?.name ?? e.type, color: e.style?.backgroundColor ?? null, colours: coloursOf(e.style), types, linked, items: e.items ?? null, leads, x, y, w, h };
+  return { id: e.id, label: e.label, type: e.type, typeName: COMPONENTS[e.type]?.name ?? e.type, color: e.style?.backgroundColor ?? null, colours: coloursOf(e.style), own: ownKeys(e), ownColours: ownColours(ownKeys(e)), types, linked, items: e.items ?? null, leads, x, y, w, h };
 }
 
 // Several selected elements: the panel heads the count and shows the fields they share (a colour that differs shows none).
 export function groupProps(elements) {
-  return { group: true, ids: elements.map((e) => e.id), count: elements.length, typeName: `${elements.length} elements`, colours: coloursOf(sharedStyle(elements).style) };
+  return { group: true, ids: elements.map((e) => e.id), count: elements.length, typeName: `${elements.length} elements`, colours: coloursOf(sharedStyle(elements).style), ownColours: ownColours(sharedStyle(elements).own) };
 }
 
 // The style several elements share: a key every one holds with the same value (or none holds), and the keys whose
-// values differ, which the panel shows blank.
+// values differ, which the panel shows blank. `own`: the keys any of them sets itself (a key greys only when none does).
 export function sharedStyle(elements) {
   const style = {};
   const mixed = [];
@@ -32,7 +37,7 @@ export function sharedStyle(elements) {
     if (values.some((v) => v !== values[0])) mixed.push(key);
     else if (values[0] !== undefined) style[key] = elements[0].style[key];
   }
-  return { style, mixed };
+  return { style, mixed, own: [...new Set(elements.flatMap(ownKeys))] };
 }
 
 // The unit several elements share ('px' or '%'); `mixed` when they differ.

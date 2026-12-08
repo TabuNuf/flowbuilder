@@ -1,7 +1,7 @@
 // The properties panel's content and edits for the open screen: what it shows for the selection, and each field committed
 // as one Editor command. host: {editor, screenId(), screen(), selected(), element(id), elements(), boxes(), apply(result), changed()}.
 import { SIZE_PRESETS, ROOT_ID } from '/domain/screens/index.js';
-import { elementProps, leadsTo, groupProps, sharedStyle, sharedUnit } from './props-model.js';
+import { elementProps, leadsTo, groupProps, sharedStyle, sharedUnit, ownKeys } from './props-model.js';
 import { parentContent } from './hits.js';
 
 export class PropertyEdits {
@@ -24,7 +24,7 @@ export class PropertyEdits {
     if (h.selected().length > 1) return { id: [...h.selected()], ...sharedStyle(h.elements()), ...sharedUnit(h.elements()), isRoot: false };
     const e = h.element(h.selected()[0] ?? null);
     const root = h.screen()?.root;
-    return e ? { id: e.id, style: e.style ?? {}, unit: e.unit ?? 'px', isRoot: false } : root ? { id: ROOT_ID, style: root.style ?? {}, isRoot: true } : null;
+    return e ? { id: e.id, style: e.style ?? {}, own: ownKeys(e), unit: e.unit ?? 'px', isRoot: false } : root ? { id: ROOT_ID, style: root.style ?? {}, own: ownKeys(root), isRoot: true } : null;
   }
 
   // One layout field committed: a partial style for the element, the root, or a list of ids (several selected).

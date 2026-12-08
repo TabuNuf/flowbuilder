@@ -1,16 +1,24 @@
 // The right-click menu on an element in Screens. The items and their enabled state are plain data for a test;
 // createElementMenu is the thin DOM that shows them at the pointer.
 
+// The style keys a standard never holds: where the element sits.
+const POSITION_KEYS = ['position', 'left', 'top', 'right', 'bottom'];
+
+// True when an element's `own` list holds a setting the standard could have given it.
+export const setsOwnStyle = (own = []) => own.some((k) => !POSITION_KEYS.includes(k));
+
 // `canPaste`: something is copied. Delete is always on: deleting a generated element deletes its action too.
-// `typeName` names the element's type; `hasDefault`: a default is stored for it, so Reset is offered.
-export function elementMenuItems({ canPaste = false, typeName = null, hasDefault = false } = {}) {
-  const defaults = typeName ? [{ id: 'useDefault', label: `Use as default for ${typeName}`, enabled: true }] : [];
-  if (typeName && hasDefault) defaults.push({ id: 'resetDefault', label: `Reset default for ${typeName}`, enabled: true });
+// `typeName` names the element's type; `hasStandard`: the type has a standard, so "Reset standard" is offered;
+// `own`: the keys the element sets itself, so "Reset to standard" is offered when one is not a position key.
+export function elementMenuItems({ canPaste = false, typeName = null, hasStandard = false, own = [] } = {}) {
+  const standards = typeName ? [{ id: 'setStandard', label: `Set as standard for ${typeName}`, enabled: true }] : [];
+  if (typeName && setsOwnStyle(own)) standards.push({ id: 'resetToStandard', label: 'Reset to standard', enabled: true });
+  if (typeName && hasStandard) standards.push({ id: 'clearStandard', label: `Reset standard for ${typeName}`, enabled: true });
   return [
     { id: 'copy', label: 'Copy', enabled: true },
     { id: 'paste', label: 'Paste', enabled: canPaste },
     { id: 'duplicate', label: 'Duplicate', enabled: true },
-    ...defaults,
+    ...standards,
     { id: 'delete', label: 'Delete', enabled: true },
   ];
 }

@@ -206,6 +206,30 @@ test('the layout model groups the settings in order, shows offsets only when abs
   assert.deepEqual(styleChange('unit', '%'), { unit: '%' });
 });
 
+test('the layout model greys a key the element does not own and shows its resolved value; own keys are plain', async () => {
+  const { layoutModel } = await import('../web/screen-editor/layout-panel.js');
+  const fields = (m) => Object.fromEntries(m.flatMap((g) => g.fields).map((f) => [f.key, f]));
+  const f = fields(layoutModel({ width: 120, flexDirection: 'row' }, { own: ['flexDirection'] }));
+  assert.deepEqual([f.width.value, f.width.isDefault], ['120', true], 'the standard gave the width: greyed, value shown');
+  assert.deepEqual([f.flexDirection.value, f.flexDirection.isDefault], ['row', false], 'own: plain');
+  assert.equal(fields(layoutModel({}, { own: ['unit'] })).unit.isDefault, false, 'an own unit is plain');
+  assert.equal(fields(layoutModel({}, { own: [] })).unit.isDefault, true);
+});
+
+test('the panel reads own from the editor: standard keys grey, own keys plain, several selected grey only when none owns it', async () => {
+  const { propertiesModel, elementProps, groupProps, sharedStyle } = await import('../web/screen-editor/props-model.js');
+  const a = { id: 'a', type: 'button', label: 'A', style: { backgroundColor: '#ff0000', width: 100 }, own: ['width'] };
+  const b = { id: 'b', type: 'button', label: 'B', style: { backgroundColor: '#ff0000', width: 100 }, own: [] };
+  const p = elementProps(a);
+  assert.deepEqual([p.ownColours.backgroundColor, p.colours.backgroundColor], [false, '#ff0000'], 'colour from the standard: greyed, value kept');
+  assert.equal(elementProps({ ...a, own: ['backgroundColor'] }).ownColours.backgroundColor, true);
+  assert.deepEqual(sharedStyle([a, b]).own, ['width'], 'one owns it: plain');
+  assert.deepEqual(sharedStyle([b, { ...b, id: 'c' }]).own, [], 'none owns it: greyed');
+  assert.equal(groupProps([a, { ...b, own: ['backgroundColor'] }]).ownColours.backgroundColor, true);
+  assert.equal(groupProps([a, b]).ownColours.backgroundColor, false);
+  assert.ok(propertiesModel({ screenId: 's', props: p }).sections.includes('colour'));
+});
+
 test('each layout change is one setElementStyle, an empty selection edits the root, and a bad length shows the reason', async () => {
   const { ScreenController } = await import('../web/screen-editor/controller.js');
   const { createSelection } = await import('../web/selection/index.js');
@@ -234,7 +258,7 @@ test('each layout change is one setElementStyle, an empty selection edits the ro
   assert.match(notes[0], /Width/);
   assert.equal(editor.entries().length, count, 'a refused length records nothing');
   controller.select(null);
-  assert.deepEqual(controller.layout(), { id: 'root', style: {}, isRoot: true });
+  assert.deepEqual(controller.layout(), { id: 'root', style: {}, own: [], isRoot: true });
   set('flexDirection', 'row');
   set('paddingLeft', '16');
   assert.deepEqual([root().style.flexDirection, root().style.paddingLeft], ['row', 16]);

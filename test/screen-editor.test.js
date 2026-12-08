@@ -515,12 +515,39 @@ test('the element menu lists Copy, Paste, Duplicate and Delete, with Paste grey 
   assert.deepEqual(state(elementMenuItems({ canPaste: true, linked: true })), ['copy:true', 'paste:true', 'duplicate:true', 'delete:true']);
 });
 
-test('the element menu offers "Use as default for <type>", and Reset only when one is stored', async () => {
+test('the element menu offers Set as standard, Reset to standard only for own non-position keys, and Reset standard only when one is set', async () => {
   const { elementMenuItems } = await import('../web/screen-editor/element-menu.js');
   const ids = (o) => elementMenuItems(o).map((i) => i.id);
-  assert.deepEqual(ids({ typeName: 'Button' }), ['copy', 'paste', 'duplicate', 'useDefault', 'delete']);
-  assert.deepEqual(ids({ typeName: 'Button', hasDefault: true }), ['copy', 'paste', 'duplicate', 'useDefault', 'resetDefault', 'delete']);
-  assert.equal(elementMenuItems({ typeName: 'Button' }).find((i) => i.id === 'useDefault').label, 'Use as default for Button');
+  assert.deepEqual(ids({ typeName: 'Button' }), ['copy', 'paste', 'duplicate', 'setStandard', 'delete']);
+  assert.deepEqual(ids({ typeName: 'Button', own: ['position', 'left', 'top'] }), ['copy', 'paste', 'duplicate', 'setStandard', 'delete'], 'a position alone is not a style of its own');
+  assert.deepEqual(ids({ typeName: 'Button', own: ['width'] }), ['copy', 'paste', 'duplicate', 'setStandard', 'resetToStandard', 'delete']);
+  assert.deepEqual(ids({ typeName: 'Button', hasStandard: true }), ['copy', 'paste', 'duplicate', 'setStandard', 'clearStandard', 'delete']);
+  assert.deepEqual(ids({ typeName: 'Button', hasStandard: true, own: ['color'] }), ['copy', 'paste', 'duplicate', 'setStandard', 'resetToStandard', 'clearStandard', 'delete']);
+  const items = elementMenuItems({ typeName: 'Button', hasStandard: true, own: ['color'] });
+  assert.deepEqual(items.slice(3, 6).map((i) => i.label), ['Set as standard for Button', 'Reset to standard', 'Reset standard for Button']);
+});
+
+test('the menu commands set the standard, reset the element to it and clear it, each one history entry', () => {
+  const { editor, controller, screen, play, elements, selection } = setup();
+  const a = editor.addElement(screen, 'label').id;
+  editor.setElementStyle(screen, a, { backgroundColor: '#ff0000', width: 90 });
+  controller.select(a);
+  const n = editor.entries().length;
+  controller.command('setStandard');
+  assert.equal(editor.state().standards.label.backgroundColor, '#ff0000');
+  const b = editor.addElement(screen, 'label').id;
+  assert.equal(elements().find((e) => e.id === b).style.backgroundColor, '#ff0000', 'a new label follows the standard');
+  assert.deepEqual(controller.properties().own, [], 'the standard moved the settings out of own');
+  assert.equal(controller.layout().own.includes('width'), false, 'greyed in the panel');
+  controller.setStyle(a, { backgroundColor: '#00ff00' });
+  assert.ok(controller.properties().ownColours.backgroundColor);
+  controller.command('resetToStandard');
+  assert.equal(elements().find((e) => e.id === a).style.backgroundColor, '#ff0000');
+  assert.deepEqual(elements().find((e) => e.id === a).own, []);
+  controller.command('clearStandard');
+  assert.equal(Object.hasOwn(editor.state().standards, 'label'), false);
+  assert.ok(editor.entries().length > n);
+  assert.ok(play() && selection);
 });
 
 test('leadsTo lists none and the other screens, shows a condition target greyed, and the panel gets a Leads to section', async () => {

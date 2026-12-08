@@ -10,15 +10,16 @@ const GROUPS = [
   { id: 'spacing', name: 'Spacing' },
 ];
 
-// Groups in panel order, each with its fields: {key, name, kind, value, isDefault, options?}. `value` is the text shown:
-// the stored value, else the default. The offsets show only for an absolute element; the root takes container settings
+// Groups in panel order, each with its fields: {key, name, kind, value, isDefault, options?}. `style` is the resolved
+// style; `own` lists the keys the element sets itself (default: every key of `style`). `value` is the text shown: the
+// resolved value; `isDefault` (greyed) is true for a key the element does not own, whether the standard or the catalogue gave it. The offsets show only for an absolute element; the root takes container settings
 // and padding only. A key in `mixed` (several elements whose values differ) shows blank, with `mixed: true`.
-export function layoutModel(style = {}, { isRoot = false, mixed = [], unit = 'px', mixedUnit = false } = {}) {
+export function layoutModel(style = {}, { isRoot = false, mixed = [], unit = 'px', mixedUnit = false, own = Object.keys(style) } = {}) {
   const resolved = resolveStyle(style);
   const keys = Object.keys(STYLE).filter((k) => (!isRoot || ROOT_STYLE_KEYS.includes(k))
     && (STYLE[k].group !== 'position' || k === 'position' || resolved.position === 'absolute'));
   // The Unit setting is Flow Builder's own, not a style key: first in Size, blank when the selection's units differ.
-  const unitField = { key: 'unit', name: 'Unit', kind: 'enum', value: mixedUnit ? '' : unit, isDefault: false, options: ['px', '%'], ...(mixedUnit ? { mixed: true } : {}) };
+  const unitField = { key: 'unit', name: 'Unit', kind: 'enum', value: mixedUnit ? '' : unit, isDefault: !own.includes('unit') && !mixedUnit, options: ['px', '%'], ...(mixedUnit ? { mixed: true } : {}) };
   return GROUPS.map((g) => ({
     id: g.id,
     name: g.name,
@@ -27,7 +28,7 @@ export function layoutModel(style = {}, { isRoot = false, mixed = [], unit = 'px
       name: STYLE[key].name,
       kind: STYLE[key].kind,
       value: mixed.includes(key) ? '' : String(resolved[key]),
-      isDefault: !mixed.includes(key) && !Object.hasOwn(style, key),
+      isDefault: !mixed.includes(key) && !own.includes(key),
       ...(mixed.includes(key) ? { mixed: true } : {}),
       ...(STYLE[key].kind === 'enum' ? { options: [...STYLE[key].values] } : {}),
     }))],
