@@ -27,7 +27,7 @@ Order: after EPIC-012
 
 ## Tasks
 
-- [ ] T-013.1 Elements store own style and follow their type's standard (done when: npm test passes with tests showing a placed element restyled by a standard change, an own setting kept, and an old file's defaults loaded as standards)
+- [x] T-013.1 Elements store own style and follow their type's standard (done when: npm test passes with tests showing a placed element restyled by a standard change, an own setting kept, and an old file's defaults loaded as standards)
 - [ ] T-013.2 Standards hold label, items and children for new elements (done when: npm test passes with tests for a palette element and a generated button starting with the standard's children)
 - [ ] T-013.3 Library file and API for the project's standards (done when: npm test passes with store and server tests for reading, writing and refusing a bad library)
 - [ ] T-013.4 Page keeps the library and the open flow's standards in step (done when: npm test passes with tests for adopt on open (library wins, new types added) and a write after a standard change and its undo)
