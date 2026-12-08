@@ -1,7 +1,7 @@
 // The palette: every catalogue component in groups, to drag onto the canvas or click to add at its centre.
 // The lists and the drag payload are plain functions for tests; createPalette is the thin DOM over them.
 import { COMPONENTS, PATTERNS } from '/domain/screens/index.js';
-import { createThumbnail } from './thumbnail.js';
+import { createThumbnail, thumbnailKey } from './thumbnail.js';
 
 export const DRAG_TYPE = 'application/x-flowbuilder-piece';
 
@@ -47,13 +47,13 @@ export function parsePayload(text) {
   return (kind === 'component' || kind === 'pattern') && id ? { kind, id } : null;
 }
 
-function entry(label, payload, onClick, kind, id) {
+function entry(label, payload, onClick, kind, id, standards = {}) {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'se-piece';
   const name = document.createElement('span');
   name.textContent = label;
-  b.append(createThumbnail(kind, id), name);
+  b.append(createThumbnail(kind, id, standards), name);
   b.draggable = true;
   b.addEventListener('click', onClick);
   b.addEventListener('dragstart', (e) => {
@@ -92,12 +92,31 @@ function group(id, title, entries, fold) {
   return section;
 }
 
-export function createPalette(host, { onAddComponent, onAddPattern, fold = createFoldState() }) {
+// `standards()` gives the project's standards (state().standards); update() redraws only the pictures whose standards changed.
+export function createPalette(host, { onAddComponent, onAddPattern, fold = createFoldState(), standards = () => ({}) }) {
   const box = document.createElement('div');
   box.className = 'se-palette';
+  const current = standards() ?? {};
+  const keys = new Map(); // entry button to the key of the picture it shows
+  const make = (name, kind, id, onClick) => {
+    const b = entry(name, dragPayload(kind, id), onClick, kind, id, current);
+    keys.set(b, { kind, id, key: thumbnailKey(kind, id, current) });
+    return b;
+  };
   for (const g of paletteGroups()) {
-    box.append(group(g.id, g.name, g.entries.map((e) => entry(e.name, dragPayload('component', e.type), () => onAddComponent(e.type), 'component', e.type)), fold));
+    box.append(group(g.id, g.name, g.entries.map((e) => make(e.name, 'component', e.type, () => onAddComponent(e.type))), fold));
   }
-  box.append(group('patterns', 'Patterns', patternList().map((p) => entry(p.name, dragPayload('pattern', p.id), () => onAddPattern(p.id), 'pattern', p.id)), fold));
+  box.append(group('patterns', 'Patterns', patternList().map((p) => make(p.name, 'pattern', p.id, () => onAddPattern(p.id))), fold));
   host.append(box);
+  return {
+    update() {
+      const now = standards() ?? {};
+      for (const [b, e] of keys) {
+        const key = thumbnailKey(e.kind, e.id, now);
+        if (key === e.key) continue;
+        e.key = key;
+        b.querySelector('.se-thumb')?.replaceWith(createThumbnail(e.kind, e.id, now));
+      }
+    },
+  };
 }

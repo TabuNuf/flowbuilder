@@ -741,3 +741,31 @@ test('a split handle between two % siblings moves the shared edge: sum kept, 5 %
   assert.equal(editor.entries().at(-1).startsWith('Resize "'), true, JSON.stringify(corner));
   assert.equal(editor.index, n + 1);
 });
+
+test('a thumbnail draws a component from its standard (resolved style, label, items, children), patterns resolve their pieces, and the key moves only with its types', async () => {
+  const { thumbnailPlan, thumbnailKey } = await import('../web/screen-editor/thumbnail.js');
+  const { editor, controller, screen } = setup();
+  const id = editor.addElement(screen, 'button').id;
+  editor.addElement(screen, 'label', { parentId: id });
+  editor.setElementLabel(screen, id, 'Buy now');
+  editor.setElementStyle(screen, id, { backgroundColor: '#ff0000', width: 200 });
+  controller.select(id);
+  controller.command('setStandard');
+  const standards = editor.state().standards;
+  const plain = thumbnailPlan('component', 'button');
+  assert.equal(plain.root.children[0].children.length, 0, 'no standard: the catalogue component');
+  const plan = thumbnailPlan('component', 'button', standards);
+  const piece = plan.root.children[0];
+  assert.equal(piece.label, 'Buy now');
+  assert.equal(piece.style.backgroundColor, '#ff0000');
+  assert.equal(piece.children.length, 1, 'the standard\'s children are drawn');
+  assert.equal(piece.children[0].type, 'label');
+  assert.equal(plan.w, 200, 'a px width from the standard sizes the frame');
+  const popup = thumbnailPlan('pattern', 'popup', standards);
+  const buttons = popup.elements.filter((e) => e.type === 'button');
+  assert.ok(buttons.length && buttons.every((b) => b.style.backgroundColor === '#ff0000'), 'pattern pieces follow the standard');
+  assert.equal(popup.elements.find((e) => e.type === 'button').label, 'Close', 'a pattern keeps its own labels');
+  const other = { ...standards, toggle: { backgroundColor: '#00ff00' } };
+  assert.equal(thumbnailKey('component', 'button', other), thumbnailKey('component', 'button', standards), 'another type changing leaves the picture');
+  assert.notEqual(thumbnailKey('component', 'button', {}), thumbnailKey('component', 'button', standards));
+});

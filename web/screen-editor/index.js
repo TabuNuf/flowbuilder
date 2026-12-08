@@ -49,7 +49,7 @@ export function createScreenEditor({ selection, isTyping, isMod, isZoomWheel, no
       const dockLayers = (side) => { cols.dock(side); layersDock.set(side); };
       const list = createScreenList(cols.list, { onPick: (id) => controller.selectScreen(id) });
       const layers = createLayers(cols.layers, { onSelect: (id, mods) => controller.select(id, mods), onMove: (id, parentId, index) => controller.moveElement(id, parentId, index), onContext: openMenu, fold: layerFolds, dock: { rects: cols.rects, mark: cols.mark, commit: dockLayers } });
-      createPalette(cols.palette, { onAddComponent: (type) => controller.addComponent(type), onAddPattern: (id) => controller.addPattern(id), fold });
+      const palette = createPalette(cols.palette, { onAddComponent: (type) => controller.addComponent(type), onAddPattern: (id) => controller.addPattern(id), fold, standards: () => editor.state().standards });
       const zoomBar = createZoomBar(stage, { onZoom: (f) => { controller.view.zoomCentre(f); draw(); }, onFit: () => { controller.view.fit(); draw(); } });
       const props = createProperties(cols.props, {
         onSize: (v) => controller.setSize(v),
@@ -64,6 +64,7 @@ export function createScreenEditor({ selection, isTyping, isMod, isZoomWheel, no
 
       function draw() {
         const snap = controller.snapshot();
+        palette.update(); // redraws only a picture whose standards changed, so also after a library adopt
         wrap.dataset.cursor = snap.cursor ?? '';
         list.update(snap);
         layers.update(snap);
