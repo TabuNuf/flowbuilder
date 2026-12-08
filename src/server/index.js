@@ -1,9 +1,10 @@
-// HTTP server on 127.0.0.1: serves web/ at / and the domain at /domain/, the flow files API at /api/flows, the settings API at /api/settings, guards writes.
+// HTTP server on 127.0.0.1: serves web/ at / and the domain at /domain/, the flow files API at /api/flows, the settings API at /api/settings, the library API at /api/library, guards writes.
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { handleFlows } from './flows.js';
 import { handleSettings } from './settings.js';
+import { handleLibrary } from './library.js';
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -15,8 +16,8 @@ const TYPES = {
   '.ttf': 'font/ttf',
 };
 
-// `flows` is the flow folder (list, read, write) and `settings` the settings store, both passed in by the root.
-export function createServer({ webDir, domainDir, flows, settings }) {
+// `flows` is the flow folder (list, read, write) and `settings` and `library` the settings and library stores, all passed in by the root.
+export function createServer({ webDir, domainDir, flows, settings, library }) {
   let port = 0;
 
   // Blocks cross-site and DNS-rebinding writes: Host and Origin must be this server.
@@ -57,6 +58,7 @@ export function createServer({ webDir, domainDir, flows, settings }) {
       return send(res, 400, 'Bad request');
     }
     if (await handleSettings(req, res, pathname, settings, send)) return;
+    if (await handleLibrary(req, res, pathname, library, send)) return;
     if (await handleFlows(req, res, pathname, flows, send)) return;
     if (!isRead) return send(res, 404, 'Not found');
     if (pathname.startsWith('/domain/')) return serveFile(res, domainDir, pathname.slice('/domain/'.length));

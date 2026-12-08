@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { start } from '../src/root.js';
 import { checkFlowFileName } from '../src/domain/flow/index.js';
-import { FlowFolder } from '../src/store/index.js';
+import { FlowFolder, LibraryStore } from '../src/store/index.js';
 
 let app, port, root, dir;
 const saved = process.env.FLOWBUILDER_FLOWS;
@@ -243,4 +243,38 @@ test('settings: layersDock keeps left or right, defaults to left, and survives a
   assert.equal(cleanSettings(null).layersDock, 'left');
   const put = await request('PUT', '/api/settings', { body: '{"appearance":"dark","layersDock":"right"}', headers: { 'Content-Type': 'application/json' } });
   assert.deepEqual(JSON.parse(put.body), { appearance: 'dark', layersDock: 'right' });
+});
+
+const LIB = '.flowbuilder-library.json';
+const put = (body, headers = { 'Content-Type': 'application/json' }) => request('PUT', '/api/library', { body: typeof body === 'string' ? body : JSON.stringify(body), headers });
+
+test('library: reads as no standards when the file is missing or unreadable', async () => {
+  const lone = fs.mkdtempSync(path.join(root, 'lib-'));
+  const store = new LibraryStore(lone);
+  assert.deepEqual(await store.read(), { standards: {} });
+  fs.writeFileSync(path.join(lone, LIB), 'not json');
+  assert.deepEqual(await store.read(), { standards: {} });
+});
+
+test('library: a write reads back, and a bad entry is dropped while the rest is kept', async () => {
+  const lone = fs.mkdtempSync(path.join(root, 'lib-'));
+  const store = new LibraryStore(lone);
+  const kept = await store.write({ standards: { button: { width: '120px', label: 'Go' }, label: { width: 'wide' }, nope: {} } });
+  assert.deepEqual(Object.keys(kept.standards), ['button']);
+  assert.deepEqual(await store.read(), kept);
+  assert.equal(kept.standards.button.label, 'Go');
+  assert.deepEqual(fs.readdirSync(lone), [LIB]); // no temp file left
+});
+
+test('library: over HTTP, GET and PUT round trip, a bad body is refused and the file is never listed as a flow', async () => {
+  assert.deepEqual(JSON.parse((await request('GET', '/api/library')).body), { standards: {} });
+  const res = await put({ standards: { button: { label: 'Go' }, bogus: 1 } });
+  assert.equal(res.status, 200);
+  const kept = { standards: { button: { label: 'Go' } } };
+  assert.deepEqual(JSON.parse(res.body), kept);
+  assert.deepEqual(JSON.parse((await request('GET', '/api/library')).body), kept);
+  assert.equal((await put('not json')).status, 400);
+  assert.deepEqual(JSON.parse((await request('GET', '/api/library')).body), kept);
+  assert.ok(fs.existsSync(path.join(dir, LIB)));
+  assert.ok(!(await new FlowFolder(dir).list()).some((f) => f.name.includes('library')));
 });

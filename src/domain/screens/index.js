@@ -17,6 +17,9 @@ export { STYLE, STYLE_KEYS, ROOT_STYLE_KEYS, parseLength, checkStyle, styleDefau
 export { ROOT_ID, flatten, findElement };
 export { isShare };
 
+// Saved standards (type to flat entry) with every bad entry dropped, for the library file.
+export const cleanStandards = (data) => Standards.clean(data, COMPONENTS);
+
 const copy = (value) => JSON.parse(JSON.stringify(value));
 const emptyRoot = () => ({ id: ROOT_ID, type: 'screen', style: {}, children: [] });
 

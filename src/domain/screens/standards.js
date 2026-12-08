@@ -99,4 +99,15 @@ export class Standards {
     }
     return set;
   }
+  // The valid entries of saved standards by type; a bad entry or an unknown type is dropped and the rest kept.
+  static clean(data, types) {
+    const out = {};
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return out;
+    for (const [type, entry] of Object.entries(data)) {
+      try {
+        Object.assign(out, Standards.fromJSON({ [type]: entry }, types).list());
+      } catch { /* a bad entry is dropped */ }
+    }
+    return out;
+  }
 }

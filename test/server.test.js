@@ -72,3 +72,14 @@ test('defaultFlowsDir puts Flow Builder inside the given Documents folder', asyn
   assert.equal(defaultFlowsDir('/docs'), path.join('/docs', 'Flow Builder'));
   assert.equal(path.basename(defaultFlowsDir()), 'Flow Builder');
 });
+
+test('the library API: GET answers, a foreign Origin cannot write, an oversize body is refused', async () => {
+  assert.equal((await request('GET', '/api/library')).status, 200);
+  assert.equal((await request('PUT', '/api/library', { Origin: 'http://evil.example' })).status, 403);
+  const big = await new Promise((resolve) => {
+    const req = http.request({ host: '127.0.0.1', port, method: 'PUT', path: '/api/library' }, (res) => resolve(res.statusCode));
+    req.on('error', () => resolve('cut')); // the server may cut the connection before it answers
+    req.end('x'.repeat(1024 * 1024 + 1));
+  });
+  assert.ok(big === 413 || big === 'cut');
+});
