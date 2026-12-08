@@ -2,15 +2,15 @@
 // Every change goes through the Editor, so it is recorded; a refusal's reason goes to ui.notify.
 // The page feeds pointer positions in canvas units (page pixels divided by the scale) and, after each render, every
 // element's measured box (setBoxes). ui: {changed(), notify(text)}.
-import { COMPONENTS, SIZE_PRESETS, PATTERNS, ROOT_ID, flatten } from '/domain/screens/index.js';
+import { COMPONENTS, SIZE_PRESETS, PATTERNS, flatten } from '/domain/screens/index.js';
 import { fitScale } from '../wireframe/index.js';
-import { elementProps, leadsTo, groupProps, sharedStyle, sharedUnit } from './props-model.js';
+import { PropertyEdits } from './property-edits.js';
 import { createClipboard } from './clipboard.js';
 import { elementCommand } from './element-commands.js';
 import { ScreenView, areaOf } from './viewport.js';
 import { arrowCommandAll } from './drag.js';
 import { CanvasPointer } from './pointer.js';
-import { pathTo, parentContent } from './hits.js';
+import { pathTo } from './hits.js';
 import { PaletteDrops } from './drops.js';
 
 export class ScreenController {
@@ -22,6 +22,7 @@ export class ScreenController {
   #boxes = {};
   #pointer;
   #drops;
+  #props;
   #space = false; // Space held: a left press pans
   #view = new ScreenView(() => ({ screenId: this.screenId, size: this.screen?.size ?? null, area: areaOf(this.#getSize()), fit: this.screen ? fitScale(this.screen.size, this.#getSize()) : 1 }));
   selected = []; // the selected elements' ids, in the order picked; never the screen root
@@ -47,6 +48,8 @@ export class ScreenController {
     };
     this.#pointer = new CanvasPointer(host);
     this.#drops = new PaletteDrops(host);
+    this.#props = new PropertyEdits({ editor, screenId: () => this.screenId, screen: () => this.screen, selected: () => this.selected,
+      element: (id) => this.#element(id), elements: () => this.#elements(), boxes: () => this.#boxes, apply: host.apply, changed: host.changed });
   }
 
   screenNodes() { return this.#editor.state().flow.nodes.filter((n) => n.type === 'screen'); }
@@ -110,39 +113,15 @@ export class ScreenController {
     return { handles: this.selected.map((id) => this.#boxes[id]).filter(Boolean), insertion: this.#pointer.insertion() || this.#drops.line, split: this.#pointer.splitLabel() };
   }
 
-  // The properties panel's content for the selection; null when nothing is selected, the shared fields for several.
-  properties() {
-    if (this.selected.length > 1) return groupProps(this.#elements());
-    const e = this.#element(this.selectedId);
-    if (!e) return null;
-    return elementProps(e, this.#boxes[e.id], leadsTo(this.#editor.state().flow, this.screenId, e));
-  }
-
-  // The layout section's content: the selection's style, or the screen root's with nothing selected.
-  layout() {
-    if (this.selected.length > 1) return { id: [...this.selected], ...sharedStyle(this.#elements()), ...sharedUnit(this.#elements()), isRoot: false };
-    const e = this.#element(this.selectedId);
-    const root = this.screen?.root;
-    return e ? { id: e.id, style: e.style ?? {}, unit: e.unit ?? 'px', isRoot: false } : root ? { id: ROOT_ID, style: root.style ?? {}, isRoot: true } : null;
-  }
-
-  // One layout field committed: a partial style for the element, the root, or a list of ids (several selected); one
-  // history entry, a refusal in the notice.
-  setStyle(id, partial) {
-    if (Array.isArray(id)) this.#apply(this.#editor.setElementsStyle(this.screenId, id.filter((x) => this.#element(x)), partial));
-    else if (id === ROOT_ID || this.#element(id)) this.#apply(this.#editor.setElementStyle(this.screenId, id, partial));
-    this.#ui.changed();
-  }
-
-  // The Unit field committed on one element or a list of ids: width and height convert from the measured boxes, one entry.
-  setUnit(id, unit) {
-    const root = this.screen?.root;
-    const items = (Array.isArray(id) ? id : [id]).filter((x) => this.#element(x))
-      .map((x) => ({ id: x, measure: { box: this.#boxes[x], parent: parentContent(root, this.#boxes, x) } }));
-    if (items.length === 1) this.#apply(this.#editor.setElementUnit(this.screenId, items[0].id, unit, items[0].measure));
-    else if (items.length) this.#apply(this.#editor.setElementsUnit(this.screenId, items, unit));
-    this.#ui.changed();
-  }
+  // The properties panel's content and edits (property-edits.js); each edit is one history entry.
+  properties() { return this.#props.properties(); }
+  layout() { return this.#props.layout(); }
+  setStyle(id, partial) { this.#props.setStyle(id, partial); }
+  setUnit(id, unit) { this.#props.setUnit(id, unit); }
+  setLabel(id, text) { this.#props.setLabel(id, text); }
+  setType(id, type) { this.#props.setType(id, type); }
+  setItems(id, text) { this.#props.setItems(id, text); }
+  setSize(value) { this.#props.setSize(value); }
 
   selectScreen(id) {
     this.#selection.select(id);
@@ -200,33 +179,6 @@ export class ScreenController {
     if (!ids.length) return;
     const res = ids.length === 1 ? this.#editor.removeElement(this.screenId, ids[0]) : this.#editor.removeElements(this.screenId, ids);
     if (this.#apply(res)?.ok) this.selected = [];
-    this.#ui.changed();
-  }
-
-  setLabel(id, text) {
-    const e = this.#element(id);
-    if (e && text !== e.label) this.#apply(this.#editor.setElementLabel(this.screenId, id, text));
-    this.#ui.changed();
-  }
-
-  setType(id, type) {
-    const e = this.#element(id);
-    if (e && type !== e.type) this.#apply(this.#editor.setElementType(this.screenId, id, type));
-    this.#ui.changed();
-  }
-
-  // One line per item; empty lines are dropped.
-  setItems(id, text) {
-    const items = String(text).split('\n').map((line) => line.trim()).filter(Boolean);
-    const e = this.#element(id);
-    if (e && JSON.stringify(items) !== JSON.stringify(e.items)) this.#apply(this.#editor.setElementItems(this.screenId, id, items));
-    this.#ui.changed();
-  }
-
-  setSize(value) {
-    const preset = SIZE_PRESETS.find((s) => s.id === value);
-    const size = this.screen?.size;
-    if (preset && size && (preset.w !== size.w || preset.h !== size.h)) this.#apply(this.#editor.setCanvasSize(this.screenId, preset.w, preset.h));
     this.#ui.changed();
   }
 

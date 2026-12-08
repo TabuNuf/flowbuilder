@@ -14,7 +14,7 @@ Design: none (Architecture.md, Known hubs)
 
 ## Tasks
 
-- [ ] T-012.1 Split ScreenController below 230 lines (done when: web/screen-editor/controller.js is under 230 lines with no behaviour change; npm test passes)
+- [x] T-012.1 Split ScreenController below 230 lines (done when: web/screen-editor/controller.js is under 230 lines with no behaviour change; npm test passes)
 
 ## Test plan
 
