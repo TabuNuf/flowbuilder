@@ -3,7 +3,8 @@
 In short: Flow reads like a screen map (screen-shaped nodes, notes, labels, anchors, colours, animated direction, a screens-only view), Screens edits several elements and their colours at once, and Play's inputs respond.
 Why it exists: Tabu's narrated session of the built app, 2026-12-06, turned up 27 points; Tabu ruled on the open ones the same day. Points 8, 17 and 22 are by design and 26 is a typo in Tabu's file, so they are left out.
 
-Status: Active
+Status: Done
+Closed: 2026-12-08
 Design: Design.md, sections Flow, Screens, Play
 Order: after EPIC-008
 Source: recording `~/Documents/ScreenCaptures/Bandicam_20261206_190847.mp4` with its transcript in `~/Downloads/`; triage numbers below are from the chat that analysed it
@@ -88,7 +89,7 @@ Source: recording `~/Documents/ScreenCaptures/Bandicam_20261206_190847.mp4` with
 - [x] T-009.21 Animated direction on one-way links (done when: tests show an animated class on one-way links with Animate on and the switch on, none on both-ways, note or switched-off links, and the Animate checkbox as one command; npm test passes)
 - [x] T-009.22 Cmd-D duplicates the Flow selection (done when: a controller test shows Cmd-D calling duplicateNodes with the selection and selecting the copies; npm test passes)
 - [x] T-009.23 Hide actions shows the screens and their connections (done when: tests show screenArrows giving one arrow per action and reached screen through conditions, the snapshot hiding actions and conditions while on, and linking refused while on; npm test passes)
-- [ ] T-009.24 Check in play (done when: every check is confirmed, or its failure is a task in this epic)
+- [x] T-009.24 Check in play (done when: every check is confirmed, or its failure is a task in this epic)
 - [x] T-009.25 Play detects clicks from pointer events; typing respects isTyping (done when: tests show a linked slider following its action after a drag, and Play's typing ignored while isTyping is true; npm test passes)
 - [x] T-009.26 Class diagram matches the flow controller and PlaySession (done when: the class diagram lists CanvasController's duplicateSelection, toggleSwitch, switches, setColour and the current pointer signatures, and PlaySession's current methods; npm test passes)
 - [x] T-009.27 The drop popup and context menu stay inside the canvas (done when: the popups are placed through clampPlace after they are measured; npm test passes)
