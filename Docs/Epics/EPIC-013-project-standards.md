@@ -3,7 +3,7 @@
 In short: A right-clicked element becomes its type's standard for every flow in the flows folder, and placed elements of that type follow its style except the settings they set themselves.
 Why it exists: Tabu asked on 2026-12-08 to set the base components of a project from a component on the canvas; today "Use as default for <type>" keeps layout and colours per flow, and only elements added afterwards take them.
 
-Status: Planned
+Status: Active
 Design: Design.md, sections Screens (Standards, Element menu, Palette), Files (Library), Data
 Order: after EPIC-012
 
